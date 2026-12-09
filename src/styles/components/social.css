@@ -70,7 +70,7 @@
 .side-join h2{color:#fff}
 
 /* Skeletons */
-.skeleton .skeleton-line{height:12px;border-radius:6px;margin:10px 0;background:linear-gradient(90deg,var(--sand),#fff,var(--sand));background-size:200% 100%;animation:skeleton 1.2s infinite}
+.skeleton .skeleton-line{height:12px;border-radius:6px;margin:10px 0;background:var(--sand);animation:skeleton 1.2s ease-in-out infinite alternate}
 .skeleton-line.wide{width:90%}.skeleton-line.short{width:35%}.skeleton-line{width:65%}
 .post.skeleton{min-height:120px}
 
@@ -103,7 +103,7 @@
 
 @keyframes post-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes toast-in{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
-@keyframes skeleton{to{background-position:-200% 0}}
+@keyframes skeleton{from{opacity:1}to{opacity:.45}}
 @media (prefers-reduced-motion:reduce){.post,.app-toast,.skeleton .skeleton-line{animation:none!important}}
 
 /* The global .app input[type=file]{display:block} rule must not reveal the hidden photo picker. */

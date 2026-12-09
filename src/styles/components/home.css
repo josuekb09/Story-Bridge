@@ -109,7 +109,9 @@
 /* Live */
 .home-live{background:var(--forest-deep);color:var(--sand);max-width:none;padding-inline:max(var(--home-pad),calc((100% - var(--home-max))/2 + var(--home-pad)))}
 .home-live .home-eyebrow{color:var(--gold)}
-.home-pulse{width:9px;height:9px;border-radius:50%;background:#5BD08A;box-shadow:0 0 0 0 rgba(91,208,138,.6);animation:home-pulse 1.8s infinite}
+.home-pulse{position:relative;width:9px;height:9px;border-radius:50%;background:#5BD08A}
+/* The ring animates transform and opacity only, so it runs on the compositor instead of repainting every frame. */
+.home-pulse::after{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(91,208,138,.6);animation:home-pulse 1.8s infinite;will-change:transform,opacity}
 .home-stats{display:flex;flex-wrap:wrap;gap:clamp(24px,6vw,80px);margin:0 0 28px}
 .home-stats div{display:flex;flex-direction:column-reverse}
 .home-stats dd{margin:0;font-family:Fraunces,Georgia,serif;font-size:clamp(3rem,8vw,5rem);line-height:1;color:var(--gold)}
@@ -155,12 +157,14 @@
 .home-credits ul{padding-left:18px;line-height:1.6}
 
 /* Reveal on scroll */
+/* Sections below the first screen are laid out and painted only when they come near the viewport. */
+.home-section:not(.home-hero){content-visibility:auto;contain-intrinsic-size:auto 720px}
 .home-reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
 .home-reveal.is-visible{opacity:1;transform:none}
 
 @keyframes home-rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes home-marquee{to{transform:translateX(-50%)}}
-@keyframes home-pulse{70%{box-shadow:0 0 0 10px rgba(91,208,138,0)}100%{box-shadow:0 0 0 0 rgba(91,208,138,0)}}
+@keyframes home-pulse{0%{transform:scale(1);opacity:1}70%,100%{transform:scale(3.2);opacity:0}}
 
 /* RTL */
 [dir="rtl"] .home-hero-caption{right:auto;left:var(--home-pad);text-align:left}
