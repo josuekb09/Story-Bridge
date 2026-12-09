@@ -93,7 +93,7 @@ function Privacy() {
       <li><b>Render</b>: hosts the website and server.</li>
       <li><b>Google</b>: only if you choose "Continue with Google". Fonts are served by Story Bridge itself, not by Google.</li>
       <li><b>OpenAI</b>: only when an author presses "Draft with AI"; the story text is sent to draft a translation and is not saved by Story Bridge unless the author approves it.</li>
-      <li><b>Reading in your language:</b> when you choose a language under "Read in", the post text is sent through our server to a machine translation service (Google Translate, with MyMemory as a backup). Nothing about you is sent with it. The result is machine output and is labelled as such.</li>
+      <li><b>Reading in your language:</b> when you choose a language under "Read in", your browser sends the post text to Google Translate; if that fails, our server sends it to Google Translate or MyMemory instead. No account details are sent with it. The result is machine output and is labelled as such.</li>
     </ul>
     <h2>On your device</h2>
     <p>We use your browser's storage to keep you signed in and remember your interface language. No advertising or analytics trackers.</p>

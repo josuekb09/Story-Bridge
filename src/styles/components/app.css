@@ -175,7 +175,7 @@
   .app-header-primary a,.app-header-icon-link,.app-avatar-dropdown>button,.app-mobile-nav button{scroll-behavior:auto;transition:none}
 }
 
-.app>main{overflow-x:clip}
+.app>main{overflow-x:clip;min-height:100vh;min-height:100svh} /* the footer starts below the first screen, so late content never pushes it (CLS) */
 
 .app input:not([type=checkbox]):not([type=radio]),.app textarea,.app select,.app audio{box-sizing:border-box;min-width:0;max-width:100%}
 

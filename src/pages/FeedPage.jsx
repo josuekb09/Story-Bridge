@@ -114,7 +114,7 @@ export default function FeedPage({ accountConfig, visibleStories, ownedStoryIds 
         {regions.length > 0 && <label className="feed-region"><span className="home-visually-hidden">{t('feed.region')}</span><select value={regionFilter} onChange={event => setRegionFilter(event.target.value)}><option value="all">{t('feed.allRegions')}</option>{regions.map(region => <option key={region}>{region}</option>)}</select></label>}
       </div>
 
-      {listState.stories === 'loading' && <div aria-busy="true">{[0, 1, 2].map(index => <div className="post skeleton" key={index}><div className="skeleton-line short"/><div className="skeleton-line wide"/><div className="skeleton-line"/></div>)}<p className="home-visually-hidden" role="status">Loading stories…</p></div>}
+      {listState.stories === 'loading' && <div className="feed-loading" aria-busy="true">{[0, 1, 2].map(index => <div className="post skeleton" key={index}><div className="skeleton-line short"/><div className="skeleton-line wide"/><div className="skeleton-line"/></div>)}<p className="home-visually-hidden" role="status">Loading stories…</p></div>}
       {listState.stories === 'error' && <section className="panel" role="alert"><p>{listErrors.stories}</p><button className="secondary" onClick={() => retryList('stories')}>Try again</button></section>}
 
       {listState.stories === 'ready' && filteredStories.length === 0 && <section className="feed-empty">

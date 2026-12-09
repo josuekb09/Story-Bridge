@@ -60,7 +60,7 @@ The app keeps working before they are applied.
 | 0. Ground rules | done | `f35cc74` | | |
 | 1. Never go down | done | `a5aa5e6` | health ok, smoke 24/24 | `/api/stories` 2.5 s → 0.3 s; outage: posts in 0.9–1.5 s |
 | 2. Fast everywhere | part A live, more to do | `f23b600` | Lighthouse ×3 median | `/` Perf 40 → 59, LCP 5.1 → 3.3 s; `/discover` 36 → 55, LCP 5.6 → 3.4 s |
-| 3. Safe for the public | planned | | | |
+| 3. Safe for the public | done | `80aef15` | headers live, smoke 24/24 | 130 unit tests (was 116); npm audit 0 |
 | 4. First visit | planned | | | |
 | 5. Search and sharing | planned | | | |
 | 6. Quality net | planned | | | |
@@ -107,14 +107,14 @@ Raw reports: `docs/quality/launch/before/`. Live API on the same day: `/api/stor
 - Done when: mobile Performance ≥ 90 on `/` and `/discover`, LCP < 2.5 s, CLS < 0.1, TBT < 200 ms.
 
 ### 3. Safe for the public
-- [ ] Rate limits per IP and per account on OTP, posts, uploads, reports, read-translate, admin; friendly 429s.
-- [ ] Uploads: magic bytes, size limits, EXIF/GPS stripped, re-encoded, SVG/executables rejected (audio too).
-- [ ] RLS/access audit as automated tests: signed-out and other-user can never read drafts, private,
+- [x] Rate limits per IP and per account on OTP (Supabase, owner action E), posts, uploads, reports, read-translate, admin; friendly 429s.
+- [x] Uploads: magic bytes, size limits, EXIF/GPS stripped, re-encoded, SVG/executables rejected (audio too).
+- [x] RLS/access audit as automated tests: signed-out and other-user can never read drafts, private,
       members-only, emails or admin data.
-- [ ] Admin endpoints only for configured admin ids; tests.
-- [ ] `npm audit` highs fixed; CSP strict; HSTS, nosniff, Referrer-Policy, Permissions-Policy (microphone=self).
-- [ ] New accounts: first post in review (kept), daily post limit, link-count limit.
-- [ ] Account deletion removes posts, media, profile, auth user; Privacy page lists what is stored.
+- [x] Admin endpoints only for configured admin ids; tests.
+- [x] `npm audit` highs fixed; CSP strict; HSTS, nosniff, Referrer-Policy, Permissions-Policy (microphone=self).
+- [x] New accounts: first post in review (kept), daily post limit, link-count limit.
+- [x] Account deletion removes posts, media, profile, auth user; Privacy page lists what is stored. `80aef15`
 
 ### 4. First visit
 - [ ] Browser language → interface language (visible switcher) and default "Read in" language.
@@ -227,10 +227,15 @@ What changed:
 - Deleting an account already removed posts, photos, audio, avatar, profile and the sign-in user (reports, comments and
   reactions cascade in the database). Now the saved public copy also deletes photos and author photos that are no longer in the
   public feed, and the public feed drops the posts at once. Privacy page corrected: fonts are self-hosted; "Read in" sends post
-  text through our server to Google Translate/MyMemory; the saved copy and how long it lasts; addresses used only in memory.
+  text from the browser to Google Translate, with our server (Google, then MyMemory) as fallback; the saved copy and how long it lasts; addresses used only in memory.
 
 Tests: `test/abuse-limits.test.js` (client address, per-IP and per-account windows, 429 + Retry-After, daily limit for new vs established
 accounts, link limit on create and edit, report limit, admin list), `test/migration-audit.test.js` (every table has RLS and revokes anon and
 authenticated, no browser grants or policies, private bucket, no destructive SQL, idempotent DDL), saved-copy pruning, account deletion
 drops the post from the public feed, security headers. Existing tests already cover other-user and signed-out access to drafts, private,
 withdrawn and members-only posts, audio and admin queues.
+
+Live check (deployed `80aef15`): `/api/health` ok; headers `permissions-policy: microphone=(self), camera=(), …`, `strict-transport-security`,
+`cross-origin-opener-policy: same-origin` present; live smoke (12 routes × desktop + phone) all 200, 0 console errors, no overflow.
+Found while checking: the server fallback for "Read in" answers 502 on Render (both providers refuse Render's shared address; both
+work from a home connection). Readers are not affected while the browser-side call works. Tracked in section 6.

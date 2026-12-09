@@ -7,6 +7,8 @@
 .feed-title{font-size:clamp(1.8rem,4vw,2.4rem);margin:.2em 0 .5em}
 .feed-side{display:grid;gap:16px;align-content:start}
 @media (max-width:960px){.feed-layout{grid-template-columns:minmax(0,640px)}.feed-side{position:static}}
+/* While posts load, keep everything below the feed out of the first screen so it does not jump (CLS). */
+.feed-loading{min-height:100vh;min-height:100svh}
 
 /* Composer prompt */
 .composer{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;margin-bottom:14px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:var(--shadow);cursor:pointer;text-align:left;color:var(--ink-soft);font:inherit}
