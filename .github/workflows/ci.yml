@@ -30,6 +30,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Scratch folders the tests expect (git-ignored)
+        run: mkdir -p _tmp _npm-cache .test-data
       - name: Build
         run: npm run build
       - name: No secrets in the build
