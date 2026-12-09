@@ -362,3 +362,7 @@ Translation, paid per character) or a paid Render instance with a different addr
 - Server-side "Read in" fallback on Render (above).
 - Interface text in 18 languages and the new strings in them are machine drafts (marked beta); a speaker should review them.
 - The legacy `npm run test:browser` suite still has its 8 pre-existing failures; CI uses the focused suite instead.
+
+Final live check on `347edc2` (GitHub `ci` green): live smoke on 3 screen sizes passed again; one Lighthouse run per route at 2× CPU:
+`/` Performance 92, Accessibility **100**; story 86 / **100**; `/cultures` 88 / 96; Best practices and SEO 100 and CLS 0 on all. The
+`/discover` run crashed on this machine and has no new number (last measured: 93 at 2× CPU, 68 at 4×).
