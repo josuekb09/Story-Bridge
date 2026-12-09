@@ -15,6 +15,20 @@ import { cultureThumb } from '../lib/image-variants.js';
 
 const PAGE_SIZE = 10;
 
+// First-visit explainer: three short steps, shown until dismissed (remembered on this device).
+const EXPLAINER_KEY = 'story-bridge-explainer-dismissed';
+function explainerDismissed() { try { return localStorage.getItem(EXPLAINER_KEY) === '1'; } catch { return false; } }
+function FirstVisitExplainer({ t }) {
+  const [hidden, setHidden] = useState(explainerDismissed);
+  if (hidden) return null;
+  const dismiss = () => { setHidden(true); try { localStorage.setItem(EXPLAINER_KEY, '1'); } catch { /* private mode */ } };
+  return <section className="first-visit" aria-labelledby="first-visit-title">
+    <h2 id="first-visit-title">{t('explainer.title')}</h2>
+    <ol>{[1, 2, 3].map(step => <li key={step}>{t(`explainer.s${step}`)}</li>)}</ol>
+    <button type="button" className="secondary" onClick={dismiss}>{t('explainer.dismiss')}</button>
+  </section>;
+}
+
 let relativeFormat;
 function timeAgo(value) {
   const date = value ? new Date(value) : null;
@@ -100,6 +114,7 @@ export default function FeedPage({ accountConfig, visibleStories, ownedStoryIds 
   return <main className="social-main feed-layout">
     <div className="feed-column">
       <h1 className="feed-title">{accountConfig.account ? t('nav.discover') : t('feed.listen')}</h1>
+      <FirstVisitExplainer t={t}/>
 
       <button type="button" className="composer" onClick={share}>
         <span className="post-avatar" aria-hidden="true">✎</span>

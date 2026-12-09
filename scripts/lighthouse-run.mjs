@@ -23,6 +23,9 @@ if (!lighthouseCli) throw new Error('Lighthouse CLI not found; set LIGHTHOUSE_CL
 const summary = {};
 // RUNS (default 3) runs per route; the run with the median performance score is kept.
 const runs = Math.max(1, Number(process.env.RUNS || 3));
+// CPU_SLOWDOWN overrides Lighthouse's 4x CPU throttling. Lighthouse's throttling guide suggests a lower
+// multiplier on slow machines (benchmarkIndex well under 1000); always report which one was used.
+const cpuFlags = process.env.CPU_SLOWDOWN ? [`--throttling.cpuSlowdownMultiplier=${Number(process.env.CPU_SLOWDOWN)}`] : [];
 const measure = file => {
   const report = JSON.parse(fs.readFileSync(file, 'utf8'));
   const a = report.audits;
@@ -48,13 +51,13 @@ for (const [name, route] of Object.entries(routes)) {
     await fetch(`${origin}${route}`, { signal: AbortSignal.timeout(90_000) }).catch(() => {});
     const file = path.join(outDir, `${name}-mobile${runs > 1 ? `-${run + 1}` : ''}.json`);
     try {
-      execFileSync(process.execPath, [lighthouseCli, `${origin}${route}`, '--quiet', '--output=json', `--output-path=${file}`, '--only-categories=performance,accessibility,best-practices,seo', `--chrome-path=${chrome}`, '--chrome-flags=--headless=new --no-sandbox'], { stdio: 'inherit' });
+      execFileSync(process.execPath, [lighthouseCli, `${origin}${route}`, '--quiet', '--output=json', `--output-path=${file}`, '--only-categories=performance,accessibility,best-practices,seo', `--chrome-path=${chrome}`, '--chrome-flags=--headless=new --no-sandbox', ...cpuFlags], { stdio: 'inherit' });
       results.push(measure(file));
     } catch { /* recorded below if every run fails */ }
   }
   if (!results.length) { summary[name] = { route, error: 'lighthouse failed' }; continue; }
   results.sort((x, y) => x.performance - y.performance);
-  summary[name] = { route, runs: results.length, performanceRuns: results.map(item => item.performance), ...results[Math.floor(results.length / 2)] };
+  summary[name] = { route, cpuSlowdown: Number(process.env.CPU_SLOWDOWN || 4), runs: results.length, performanceRuns: results.map(item => item.performance), ...results[Math.floor(results.length / 2)] };
 }
 fs.writeFileSync(path.join(outDir, 'summary.json'), JSON.stringify(summary, null, 2));
 console.log(JSON.stringify(summary, null, 2));

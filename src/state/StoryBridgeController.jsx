@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import FeedPage from '../pages/FeedPage.jsx';
 import { AppHeader, AppMobileNav } from '../components/AppHeader.jsx';
-import { api, apiResponse, ownerToken, setAccountSessionToken, authorizedObjectUrl } from '../lib/api.js';
+import { api, apiResponse, apiUpload, ownerToken, setAccountSessionToken, authorizedObjectUrl } from '../lib/api.js';
 import { editAiTranslationDraft, translationApprovalCanContinue } from '../translation-draft.js';
 import { OBJECT_RECORDS, CULTURAL_GROUP_RECORD, OBJECT_IDS, objectRecordView } from '../object-records.js';
 import { prepareImageMetadata, validateTranslationEntry } from '../share-validation.js';
@@ -26,6 +26,11 @@ const SearchPage = lazy(() => import('../pages/SearchPage.jsx'));
 const AdminPostsPage = lazy(() => import('../pages/AdminPostsPage.jsx'));
 const pageLoading = <main className="page-loading" aria-busy="true"><p role="status">Loading page…</p></main>;
 
+// Unsaved share text is kept on this device per account (never files or audio), so a dropped
+// connection, a closed tab or a sign-in detour does not lose it. Cleared after saving and on sign-out.
+const SHARE_DRAFT_PREFIX = 'story-bridge-share-draft:';
+function readShareDraft(userId) { try { const value = JSON.parse(localStorage.getItem(SHARE_DRAFT_PREFIX + userId) || 'null'); return value && typeof value === 'object' && value.form && value.postMeta ? value : null; } catch { return null; } }
+function writeShareDraft(userId, value) { try { if (value) localStorage.setItem(SHARE_DRAFT_PREFIX + userId, JSON.stringify(value)); else localStorage.removeItem(SHARE_DRAFT_PREFIX + userId); } catch { /* storage full or blocked */ } }
 const EMPTY_POST_META = {title:'',kind:'story',section:'stories',trustLabel:'Told by a community member',licence:'All rights reserved',region:'',people:'',tags:'',sources:'',access:'Public',audience:'private',consentConfirmed:false};
 const googleDisplayName = session => {
   const user = session?.user;
@@ -79,6 +84,8 @@ export default function App() {
   const [audioSaved, setAudioSaved] = useState(false);
   const [captureBusy, setCaptureBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [draftRestored, setDraftRestored] = useState(false);
   const mutationBusyRef = useRef(false);
   const [review, setReview] = useState(null);
   const [reviewAudience, setReviewAudience] = useState('private');
@@ -465,6 +472,7 @@ export default function App() {
         setError('Sign out could not be completed. Try again.'); refresh(oldIdentity); loadProfile(oldIdentity, identityEpoch.current);
         return;
       }
+      if (oldIdentity) writeShareDraft(oldIdentity, null);
       setSession(null); setShowSignIn(true); transitionTo('landing');
     } catch {
       currentSession.current = oldIdentity; identityEpoch.current += 1; setAccountSessionToken(session?.access_token || '');
@@ -473,7 +481,7 @@ export default function App() {
     }
   }
   async function deleteAccount() {
-    try { await api('/api/account',{method:'DELETE'}); }
+    try { await api('/api/account',{method:'DELETE'}); writeShareDraft(session?.user?.id || '', null); }
     catch(cause) { setProfileError(cause.message||'Your account could not be deleted. Try again.');return false; }
     try { await supabase?.auth.signOut({scope:'local'}); } catch { /* The server already deleted this account. */ }
     currentSession.current='';identityEpoch.current+=1;setAccountSessionToken('');setSession(null);setShowSignIn(true);
@@ -509,6 +517,24 @@ export default function App() {
     : page.startsWith('object:') ? `${objectTitle || 'Objects'} — Story Bridge`
       : ({ landing: 'Story Bridge — Your story, in your own voice', discover: 'Discover — Story Bridge', listen: 'Discover — Story Bridge', cultures: 'Cultures — Story Bridge', search: 'Search — Story Bridge', admin: 'Admin — Story Bridge', share: 'Share a story — Story Bridge', mine: 'My stories — Story Bridge', workspace: 'My workspace — Story Bridge', profile: 'Profile — Story Bridge', review: 'Review — Story Bridge', detail: 'Story — Story Bridge', objects: 'Objects — Story Bridge', 'group-record': 'Luluwa — Story Bridge', terms: 'Terms — Story Bridge', privacy: 'Privacy — Story Bridge', guidelines: 'Community guidelines — Story Bridge', 'not-found': 'Page not found — Story Bridge', welcome: 'Welcome — Story Bridge' }[page] || 'Story Bridge');
   useEffect(() => { document.title = documentTitle; }, [documentTitle]);
+  // Autosave share text (debounced) and restore it when the share page opens empty.
+  const shareUserId = session?.user?.id || '';
+  useEffect(() => {
+    if (page !== 'share' || !shareUserId) return undefined;
+    const hasText = Object.values(form).some(value => typeof value === 'string' && value.trim()) || ['title','region','people','tags','sources'].some(key => String(postMeta[key] || '').trim());
+    const timer = setTimeout(() => writeShareDraft(shareUserId, hasText ? { form: { ...form, translationApproved: false }, postMeta, savedAt: Date.now() } : null), 500);
+    return () => clearTimeout(timer);
+  }, [page, shareUserId, form, postMeta]);
+  useEffect(() => {
+    if (page !== 'share' || !shareUserId) return;
+    if (JSON.stringify(form) !== JSON.stringify(emptyForm) || JSON.stringify(postMeta) !== JSON.stringify(EMPTY_POST_META)) return;
+    const saved = readShareDraft(shareUserId);
+    if (!saved) return;
+    setForm({ ...emptyForm, ...saved.form, translationApproved: false });
+    setPostMeta({ ...EMPTY_POST_META, ...saved.postMeta });
+    setDraftRestored(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, shareUserId]);
   const policyFooter = <footer className="site-policy-footer"><span>{t('footer.tagline')}</span><nav aria-label={t('policy.navLabel')}><a href="/guidelines">{t('policy.guidelines')}</a><span aria-hidden="true"> · </span><a href="/terms">{t('policy.terms')}</a><span aria-hidden="true"> · </span><a href="/privacy">{t('policy.privacy')}</a></nav></footer>;
   const appHeader = <AppHeader page={page} signedIn={!!session} accountEnabled={!!accountConfig?.account} adminEnabled={adminAccess==='available'} profileName={profileName || savedProfileName} profileAvatar={profileAvatar} onNavigate={navigate} onSignIn={() => setShowSignIn(true)} onSignOut={signOut} onSettings={openSettings}/>;
   const mobileNav = <AppMobileNav page={page} onNavigate={navigate}/>;
@@ -558,6 +584,11 @@ export default function App() {
     if (page === 'review' && review && reviewBaseline) return review.text !== reviewBaseline.text || review.translation !== reviewBaseline.translation || reviewAudience !== reviewBaseline.audience;
     if (page === 'profile' && ['ready','saving'].includes(profileState)) return profileName !== savedProfileName;
     return false;
+  }
+
+  function discardRestoredDraft() {
+    writeShareDraft(shareUserId, null);
+    setForm(emptyForm); setPostMeta(EMPTY_POST_META); setShareStep(1); setDraftRestored(false);
   }
 
   function change(key, value) {
@@ -637,8 +668,13 @@ export default function App() {
     postImages.forEach(image=>formData.append('images',image));
     if (objectContext && OBJECT_IDS.includes(objectContext.id)) formData.append('objectId', objectContext.id);
     if (file) formData.append('audio', file);
+    const userAtSubmit = session?.user?.id || '';
     try {
-      const story = await api('/api/stories', { method: 'POST', body: formData });
+      const withFiles = !!file || postImages.length > 0;
+      if (withFiles) setUploadProgress(0);
+      const story = withFiles ? await apiUpload('/api/stories', formData, value => setUploadProgress(value)) : await api('/api/stories', { method: 'POST', body: formData });
+      if (userAtSubmit) writeShareDraft(userAtSubmit, null);
+      setDraftRestored(false);
       if (!scopeIsCurrent(scope) || mutationRequest.current !== requestId) return;
       const savedAudio = !!file && !!story.audio;
       setForm(emptyForm); setFile(null); setFileKind(''); setPostImages([]); setImageDetails([]);setPostMeta(EMPTY_POST_META);setShareStep(1);setShareSubmitError('');
@@ -654,6 +690,7 @@ export default function App() {
     } catch (cause) {
       if (scopeIsCurrent(scope) && mutationRequest.current === requestId) setShareSubmitError(cause.message || 'Your story could not be saved. Try again.');
     } finally {
+      setUploadProgress(null);
       if (identityEpoch.current === scope.epoch && currentSession.current === scope.identity && mutationRequest.current === requestId) {
         mutationBusyRef.current = false; setSaving(false);
       }
@@ -798,7 +835,7 @@ export default function App() {
       {page === 'objects' && <ObjectsPage objectSettings={objectSettings} visibleObjects={visibleObjects} museumFilter={museumFilter} setMuseumFilter={setMuseumFilter} museumChoices={museumChoices} objectTypeFilter={objectTypeFilter} setObjectTypeFilter={setObjectTypeFilter} typeChoices={typeChoices} transitionTo={transitionTo} retry={() => setObjectSettings(null)}/>}
       {page === 'group-record' && <CulturalGroupPage record={CULTURAL_GROUP_RECORD} navigate={navigate} onAddVoice={addVoiceToObject}/>}
       {page.startsWith('object:') && <ObjectRecordPage source={OBJECT_RECORDS.find(item => item.id === page.slice(7))} objectSettings={objectSettings} session={session} objectAccessSaving={objectAccessSaving} objectAccessError={objectAccessError} saveObjectAccess={saveObjectAccess} linkedStories={objectStories(page.slice(7))} showStory={showStory} addVoiceToObject={addVoiceToObject} navigate={navigate}/>}
-      {page === 'share' && <SharePage objectContext={objectContext} form={form} setForm={setForm} change={change} postMeta={postMeta} setPostMeta={setPostMeta} file={file} fileKind={fileKind} audioSaved={audioSaved} saving={saving} captureBusy={captureBusy} onAudioChange={onAudioChange} onCaptureBusyChange={onCaptureBusyChange} shareStep={shareStep} setShareStep={setShareStep} postImages={postImages} setPostImages={setPostImages} imageDetails={imageDetails} setImageDetails={setImageDetails} translationBusy={translationBusy} translationError={translationError} requestTranslationDraft={requestTranslationDraft} translationApprovalCanContinue={translationApprovalCanContinue} createDraft={createDraft} profileName={profileName || savedProfileName} profileAvatar={profileAvatar} requireAuthorName={!!accountConfig.account} onSaveAuthorName={saveShareAuthorName} submissionError={shareSubmitError} clearSubmissionError={()=>setShareSubmitError('')} onEditProfile={()=>navigate('profile')}/>}
+      {page === 'share' && <SharePage objectContext={objectContext} form={form} setForm={setForm} change={change} postMeta={postMeta} setPostMeta={setPostMeta} file={file} fileKind={fileKind} audioSaved={audioSaved} saving={saving} captureBusy={captureBusy} onAudioChange={onAudioChange} onCaptureBusyChange={onCaptureBusyChange} shareStep={shareStep} setShareStep={setShareStep} postImages={postImages} setPostImages={setPostImages} imageDetails={imageDetails} setImageDetails={setImageDetails} translationBusy={translationBusy} translationError={translationError} requestTranslationDraft={requestTranslationDraft} translationApprovalCanContinue={translationApprovalCanContinue} createDraft={createDraft} profileName={profileName || savedProfileName} profileAvatar={profileAvatar} requireAuthorName={!!accountConfig.account} onSaveAuthorName={saveShareAuthorName} submissionError={shareSubmitError} clearSubmissionError={()=>setShareSubmitError('')} onEditProfile={()=>navigate('profile')} uploadProgress={uploadProgress} draftRestored={draftRestored} onDiscardDraft={discardRestoredDraft}/>}
       {page === 'review' && review && <ReviewPage review={review} setReview={setReview} saving={saving} saveReviewEdits={saveReviewEdits} checkedBy={checkedBy} setCheckedBy={setCheckedBy} reviewAudience={reviewAudience} setReviewAudience={setReviewAudience} saveReview={saveReview} objectContext={objectContext} transitionTo={transitionTo} navigate={navigate}/>}
       {page === 'mine' && <MyStoriesPage accountConfig={accountConfig} listState={listState} listErrors={listErrors} retryList={retryList} collectionFilter={collectionFilter} setCollectionFilter={setCollectionFilter} visibleMine={visibleMine} sortedMine={sortedMine} counts={counts} category={category} showStory={showStory} startReview={startReview} withdrawConfirmationId={withdrawConfirmationId} setWithdrawConfirmationId={setWithdrawConfirmationId} saving={saving} withdrawStory={withdrawStory} onChangeAuthorVisibility={changeAuthorVisibility} deleteConfirmationId={deleteConfirmationId} setDeleteConfirmationId={setDeleteConfirmationId} deleteStory={deleteStory} deletingId={deletingId} profileAvatar={profileAvatar}/>}
       {page === 'cultures' && <CulturesPage stories={publicStories} showStory={showStory} navigate={navigate}/>}

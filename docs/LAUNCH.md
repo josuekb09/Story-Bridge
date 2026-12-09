@@ -239,3 +239,18 @@ Live check (deployed `80aef15`): `/api/health` ok; headers `permissions-policy: 
 `cross-origin-opener-policy: same-origin` present; live smoke (12 routes × desktop + phone) all 200, 0 console errors, no overflow.
 Found while checking: the server fallback for "Read in" answers 502 on Render (both providers refuse Render's shared address; both
 work from a home connection). Readers are not affected while the browser-side call works. Tracked in section 6.
+
+### Section 4: first visit
+What changed:
+- Interface language already followed the browser (`navigator.languages`) and "Read in" already defaulted to it; kept. Machine-translated
+  interface languages are now marked **(beta)** in both language pickers (they were marked with a dot).
+- Landing hero was already a one-screen pitch with one primary button ("Explore stories"); kept.
+- Discover shows a dismissible three-step explainer ("Open a story", "Use Read in", "Share something"), remembered on the device and
+  rendered from the first paint, so it never shifts the page. Strings in all 20 interface languages.
+- Sign-in screen translated (it was English only, even for a French phone); on phones the headline is smaller so the form is on the first screen.
+- Share flow: text fields autosave on the device per account (never photos or audio), are restored with a "Start over" option, and are
+  cleared after saving, on sign-out and on account deletion. Posts with photos or audio show an upload progress bar. A dropped connection
+  says so in plain words instead of "Failed to fetch".
+- Fallback error messages are plain language for every status (no more "Request failed (500)").
+- `scripts/new-visitor.mjs`: French phone (390×844, `fr-FR`), read-only: home → Explore → "Read in" French on a non-French post →
+  Share → sign-in. Checks interface language, explainer, machine-translation label, French sign-in, overflow, console errors, taps < 6.

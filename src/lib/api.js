@@ -21,11 +21,28 @@ export async function apiResponse(url, options = {}) {
   return fetch(url, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
 }
 
+// Messages people see when the server gives no friendly error of its own.
+export function friendlyStatusMessage(status) {
+  if (status === 0) return 'No connection. Check your internet and try again.';
+  if (status === 401) return 'Please sign in again.';
+  if (status === 403) return 'You do not have access to this.';
+  if (status === 404) return 'This could not be found. It may have been removed.';
+  if (status === 413) return 'This file is too large.';
+  if (status === 429) return 'Too many requests. Please wait a little and try again.';
+  if (status >= 500) return 'Story Bridge is having trouble right now. Please try again in a minute.';
+  return 'Something went wrong. Please try again.';
+}
+
 export async function api(url, options = {}) {
-  const response = await apiResponse(url, options);
+  let response;
+  try { response = await apiResponse(url, options); }
+  catch (cause) {
+    if (cause?.name === 'AbortError') throw cause;
+    throw Object.assign(Error(friendlyStatusMessage(0)), { status: 0 });
+  }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    const error = Error(data.error || `Request failed (${response.status})`);
+    const error = Error(data.error || friendlyStatusMessage(response.status));
     error.status = response.status;
     throw error;
   }
@@ -38,4 +55,27 @@ export async function authorizedObjectUrl(url) {
   const response = await fetch(url, { headers: headers(), cache: 'no-store' });
   if (!response.ok) throw Error(`Request failed (${response.status})`);
   return URL.createObjectURL(await response.blob());
+}
+
+// POST a FormData body and report upload progress (0..1). fetch() cannot report upload
+// progress, so this uses XMLHttpRequest. Errors match api(): an Error with .status.
+export function apiUpload(url, body, onProgress = () => {}) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', url);
+    for (const [name, value] of Object.entries(headers())) request.setRequestHeader(name, value);
+    request.upload.onprogress = event => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
+    request.onload = () => {
+      let data = {};
+      try { data = request.responseText ? JSON.parse(request.responseText) : {}; } catch { /* not JSON */ }
+      if (request.status >= 200 && request.status < 300) { onProgress(1); resolve(request.status === 204 ? null : data); return; }
+      const error = Error(data.error || friendlyStatusMessage(request.status));
+      error.status = request.status;
+      reject(error);
+    };
+    request.onerror = () => reject(Object.assign(Error('The connection was lost while uploading. Your text is saved on this device; try again.'), { status: 0 }));
+    request.ontimeout = request.onerror;
+    request.timeout = 180_000;
+    request.send(body);
+  });
 }

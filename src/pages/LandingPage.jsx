@@ -207,7 +207,7 @@ export default function Landing({ onListen, onShare, onObjects, onCulture, onSig
         <button type="button" onClick={() => run(onObjects)}>{t('nav.collections')}</button>
         <label className="home-lang"><span className="home-visually-hidden">{t('nav.language')}</span>
           <select value={lang} onChange={event => setLanguage(event.target.value)} aria-label={t('nav.language')}>
-            {UI_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.nativeName}{language.uiStatus === 'machine' ? ' •' : ''}</option>)}
+            {UI_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.nativeName}{language.uiStatus === 'machine' ? ' (beta)' : ''}</option>)}
           </select>
         </label>
         {showSignIn && <button type="button" className="home-btn home-btn-small" onClick={() => run(onSignIn)}>{t('nav.signIn')}</button>}

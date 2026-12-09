@@ -14,3 +14,8 @@ p{line-height:1.65}
 footer{text-align:center;color:var(--ink-soft);font-size:.85rem;padding:18px}
 /* Keep compact mobile navigation and progress labels comfortably readable. */
 @media(max-width:520px){.app .bottom-nav button,.app .share-progress li{font-size:12px}}
+
+/* Share flow: restored-draft notice and upload progress */
+.link-button{min-height:44px;padding:0 4px;border:0;background:none;color:var(--forest);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.upload-progress{display:flex;align-items:center;gap:12px;margin-top:12px}
+.upload-progress progress{flex:1;height:10px;accent-color:var(--forest)}

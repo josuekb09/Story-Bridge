@@ -20,7 +20,7 @@ function LanguagePicker({ lang, setLanguage, label, compact = false }) {
   return <label translate="no" className={`app-language-picker notranslate${compact ? ' is-compact' : ''}`}>
     <span className="visually-hidden">{label}</span>
     <select translate="no" className="notranslate" value={lang} onChange={event => setLanguage(event.target.value)} aria-label={label}>
-      {UI_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.nativeName}{language.uiStatus === 'machine' ? ' •' : ''}</option>)}
+      {UI_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.nativeName}{language.uiStatus === 'machine' ? ' (beta)' : ''}</option>)}
     </select>
   </label>;
 }

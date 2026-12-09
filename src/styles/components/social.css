@@ -10,6 +10,13 @@
 /* While posts load, keep everything below the feed out of the first screen so it does not jump (CLS). */
 .feed-loading{min-height:100vh;min-height:100svh}
 
+/* First-visit explainer */
+.first-visit{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 16px;margin:0 0 14px;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--sand)}
+.first-visit h2{grid-column:1/-1;margin:0;font-size:1.05rem}
+.first-visit ol{margin:4px 0 0;padding-inline-start:1.3em;line-height:1.5}
+.first-visit button{align-self:end;min-height:44px}
+@media (max-width:520px){.first-visit{grid-template-columns:1fr}.first-visit button{justify-self:start}}
+
 /* Composer prompt */
 .composer{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;margin-bottom:14px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:var(--shadow);cursor:pointer;text-align:left;color:var(--ink-soft);font:inherit}
 .composer:hover{border-color:var(--moss)}
