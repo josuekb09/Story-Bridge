@@ -240,7 +240,7 @@ export default function Landing({ onListen, onShare, onObjects, onCulture, onSig
 
       <section className="home-section home-languages home-reveal" aria-labelledby="home-languages-title">
         <div className="home-heading"><p className="home-eyebrow">{t('langs.eyebrow')}</p><h2 id="home-languages-title">{t('langs.title')}</h2><p className="home-lede">{t('langs.lede')}</p></div>
-        <ul className="home-language-list">{LANGUAGES.map(language => <li key={language.code} lang={language.code} dir={language.dir} title={language.name}>{language.nativeName}{language.uiStatus === 'machine' && <span className="home-dot" aria-label="machine translated interface"/>}</li>)}</ul>
+        <ul className="home-language-list">{LANGUAGES.map(language => <li key={language.code} lang={language.code} dir={language.dir} title={language.name}>{language.nativeName}{language.uiStatus === 'machine' && <span className="home-dot" role="img" aria-label="machine translated interface (beta)"/>}</li>)}</ul>
       </section>
 
       <section className="home-section home-rights home-reveal" aria-labelledby="home-rights-title">

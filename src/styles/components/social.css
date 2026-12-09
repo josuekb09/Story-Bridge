@@ -38,7 +38,7 @@
 .post-who b{color:var(--ink)}
 .post-who span{font-size:.82rem;color:var(--ink-soft)}
 .post-lang{flex:none;background:var(--sand);color:var(--forest);font-size:.75rem;font-weight:800;padding:4px 10px;border-radius:999px;letter-spacing:.02em}
-.post-trust{margin:10px 0 2px;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--clay)}
+.post-trust{margin:10px 0 2px;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9c4a28} /* darker clay: 5.6:1 on white */
 .post-title{font-family:Fraunces,Georgia,serif;font-size:1.3rem;line-height:1.2;margin:2px 0 6px;color:var(--forest-deep)}
 .post-text{margin:4px 0;white-space:pre-line;line-height:1.6}
 .post-text.is-clamped{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}

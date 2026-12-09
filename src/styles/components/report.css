@@ -17,6 +17,7 @@
 .site-policy-footer{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:18px 20px;margin-top:24px;background:var(--forest-deep);color:var(--paper);text-align:center;font-size:.9rem}
 .site-policy-footer nav{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
 .site-policy-footer a{color:var(--paper);text-underline-offset:3px}
+.app .site-policy-footer span{color:var(--paper)} /* page styles must not darken the footer text on its dark background */
 .danger-zone{width:min(100% - 32px,860px);margin:28px auto 96px;padding:20px;border:1px solid #b64032;border-radius:16px;background:#fff7f4}
 .danger-zone h2{margin:0 0 8px;color:#8b231b}
 .danger-zone>p{margin:0 0 16px}

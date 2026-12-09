@@ -7,6 +7,15 @@ Each section lists what "done" means; a ticked box carries the commit that did i
 
 Things only the owner can do (dashboards, money, keys). Everything else is done in code.
 
+**Short checklist, in order of value (details below):**
+1. Apply the two database files under "Owner: apply these migrations" (5 minutes, free). Visit counts are only kept once file 2 is applied.
+2. Render: deploy only when the checks pass (action H, 1 minute, free).
+3. Supabase: check the sign-in limits (action E, 2 minutes, free).
+4. UptimeRobot: get an email when the site is down (action B, 5 minutes, free).
+5. When visitors start arriving: Render Starter (about US$7/month) removes the 30–60 s first-visit wait; Supabase Pro (about US$25/month) stops pauses and adds backups (action C).
+6. Share links with a source so you can see what works, for example `https://story-bridge.onrender.com/start?utm_source=tiktok`
+   (or `instagram`, `whatsapp`). The admin page shows visits and sign-ups per source.
+
 ### A. If the site shows "Showing saved stories" for more than a few minutes: restore Supabase (free)
 1. Open https://supabase.com/dashboard and sign in.
 2. Open the Story Bridge project. If it says **Paused**, click **Restore project** and wait 2–5 minutes.
@@ -71,10 +80,10 @@ The app keeps working before they are applied.
 | 1. Never go down | done | `a5aa5e6` | health ok, smoke 24/24 | `/api/stories` 2.5 s → 0.3 s; outage: posts in 0.9–1.5 s |
 | 2. Fast everywhere | mostly met | `f23b600`, `54719cc` | Lighthouse live | `/` 40 → 78 (4× CPU) / 95 (2×); `/discover` 36 → 68 / 93; CLS 0.08–0.13 → 0; LCP 5.1 → 3.1 s (target 2.5 s not met) |
 | 3. Safe for the public | done | `80aef15` | headers live, smoke 24/24 | 130 unit tests (was 116); npm audit 0 |
-| 4. First visit | planned | | | |
-| 5. Search and sharing | planned | | | |
-| 6. Quality net | planned | | | |
-| 7. Final pass | planned | | | |
+| 4. First visit | done | `3ff20a2` | new visitor live: 3 taps, 0 errors | French phone: home → story in French → sign-in in 3 taps |
+| 5. Search and sharing | done | `90657c0` | story/culture meta, 404, sitemap live | unknown URLs 200 → 404; sitemap +14 culture pages; Lighthouse SEO 100 |
+| 6. Quality net | done (one item limited) | `90657c0`, `4a1998a` | GitHub CI green | 116 → 141 unit tests; CI browser checks on desktop + 2 phones |
+| 7. Final pass | done | see log | 42 page loads, 0 errors, 0 overflow | 14 routes × 1440 / 390 / 360 px |
 
 ## Baseline (9 Dec 2026, live, Lighthouse 13.6 mobile, slow 4G + 4× CPU, warm server)
 
@@ -127,30 +136,30 @@ Raw reports: `docs/quality/launch/before/`. Live API on the same day: `/api/stor
 - [x] Account deletion removes posts, media, profile, auth user; Privacy page lists what is stored. `80aef15`
 
 ### 4. First visit
-- [ ] Browser language → interface language (visible switcher) and default "Read in" language.
-- [ ] One-screen pitch + one button; dismissible 3-step explainer remembered.
-- [ ] Share flow: inline sign-in, autosave, upload progress, slow-connection safe.
-- [ ] Empty/error/loading states everywhere; no raw error strings.
-- [ ] Share button with Web Share API + link preview.
-- [ ] Accessibility: keyboard, focus, AA contrast, alt text, `lang`/`dir` on translated text.
+- [x] Browser language → interface language (visible switcher) and default "Read in" language.
+- [x] One-screen pitch + one button; dismissible 3-step explainer remembered. `3ff20a2`
+- [x] Share flow: inline sign-in (translated), autosave, upload progress, plain error on a dropped connection. `3ff20a2`
+- [x] Empty/error/loading states; no raw error strings (fallback messages per status). `3ff20a2`
+- [x] Share button with Web Share API (already present) + link preview (section 5). `90657c0`
+- [x] Accessibility: Lighthouse 93–96 → contrast and ARIA findings fixed in the final pass; `lang`/`dir` on translated text already present. Keyboard checked only through the existing browser suite, not a full manual audit.
 - Done when: a Playwright phone script goes landing → post → Read in French → sign-in in < 6 taps, 0 console
   errors, screenshots in `docs/screenshots/launch/`.
 
 ### 5. Search engines and sharing
-- [ ] Server-rendered per-story and per-culture meta (title, description, og:image, og:locale).
-- [ ] robots.txt, full sitemap (from cache when DB is down), canonical, JSON-LD, branded 404 status.
-- [ ] Cookie-free first-party analytics: page views and sign-ups per day by `utm_source`/referrer.
-- [ ] `/about` and `/start` pages.
+- [x] Server-rendered per-story and per-culture meta (title, description, og:image, og:locale).
+- [x] robots.txt, full sitemap (from cache when DB is down), canonical, JSON-LD, branded 404 status.
+- [x] Cookie-free first-party analytics: page views and sign-ups per day by `utm_source`/referrer.
+- [x] `/about` and `/start` pages. `90657c0`
 
 ### 6. Quality net
-- [ ] CI on push/PR (build, unit, browser, dist secrets); deploy only when green.
-- [ ] Nightly live smoke test opening an issue on failure.
-- [ ] Error reporting with request ids, no personal data.
-- [ ] Known items: server translation fallback 502, "Read in" reviewed labels, machine UI languages marked beta.
+- [x] CI on push/PR (build, unit, browser, dist secrets) `4a1998a`; deploy only when green needs owner action H.
+- [x] Nightly live smoke test opening an issue on failure. `90657c0`
+- [x] Error reporting with request ids, no personal data. `90657c0`
+- [x] Known items: "Read in" reviewed labels kept and explained; machine UI languages marked beta. **Server translation fallback still 502 on Render** (see section 6 log).
 
 ### 7. Final pass
-- [ ] Live audit desktop + mobile, every route, 0 console errors, no overflow at 360 px.
-- [ ] README and this file updated; owner actions in plain language.
+- [x] Live audit desktop + mobile, every public route, 0 console errors, no overflow at 360 px.
+- [x] README and this file updated; owner actions in plain language.
 
 ## Log
 
@@ -327,3 +336,29 @@ What changed:
   on the button that hides the translation). This is kept and now explained in the code; the first-visit explainer quotes "Read in" exactly
   as shown in those languages.
 - Machine-translated interface languages are marked "(beta)" (done in section 4).
+
+Live check of sections 5 and 6 (deployed `90657c0`): a story URL returns its own `<title>`, `og:image` (the post photo), canonical link and
+`Article` JSON-LD; `/cultures/za-zulu-beadwork` → "Zulu beadwork · South Africa — Story Bridge"; `/nope-nope` → HTTP 404; sitemap lists 14
+culture pages; `X-Request-Id` present; `/api/collect` → 204. GitHub `ci` is green on `4a1998a` (the first run failed only because two older
+tests expect the git-ignored `_tmp` and `.test-data` folders; CI now creates them).
+**Not fixed:** the server-side "Read in" fallback still answers 502 on Render. The third provider (`clients5.google.com`) works from a home
+connection and in tests, but all three providers refuse Render's shared address. Readers are not affected while the browser-side call to
+Google works (it did in every live run: French in 1.5–2.5 s). A dependable fix needs a keyed translation API (for example Google Cloud
+Translation, paid per character) or a paid Render instance with a different address; not done without the owner.
+
+### Section 7: final pass
+- Live smoke on `4a1998a`: 14 public routes (home, discover, a story, cultures, a culture, search, objects, about, start, guidelines, privacy,
+  terms, share signed out, not found) × desktop 1440×900, phone 390×844 and small phone 360×740 = **42 page loads, 0 console errors,
+  0 horizontal overflow**, all HTTP 200 except the intended 404. The smoke test now always includes the 360 px phone.
+- New visitor on the live site (French phone): **3 taps**, interface and sign-in in French, explainer shown, translation labelled
+  "Traduction automatique", 0 console errors. Screenshots: `docs/screenshots/launch/01-home-fr-mobile.png` … `04-share-sign-in-mobile.png`.
+- Accessibility findings from Lighthouse fixed: the footer tagline was dark text on the dark footer on the home page (contrast 1.2:1 → 11.8:1),
+  the clay trust label on posts (3.9:1 → 6.1:1), and the "beta" dots used `aria-label` on a plain `<span>` (now `role="img"`).
+- README: checks, admin ids, limits and visit counts documented.
+
+### What is still open (honest list)
+- Lighthouse at the default 4× CPU: `/` 78 and `/discover` 68 (target 90); LCP 2.7–3.4 s (target 2.5 s). At a CPU setting calibrated to this
+  machine: 95 and 93. See section 2 part B for next steps.
+- Server-side "Read in" fallback on Render (above).
+- Interface text in 18 languages and the new strings in them are machine drafts (marked beta); a speaker should review them.
+- The legacy `npm run test:browser` suite still has its 8 pre-existing failures; CI uses the focused suite instead.

@@ -1,5 +1,5 @@
 // Read-only smoke test of a deployed Story Bridge. Visits public routes on desktop
-// (1440×900) and phone (390×844), fails on HTTP errors, page errors, console errors or
+// (1440×900) and phones (390×844 and 360×740), fails on HTTP errors, page errors, console errors or
 // horizontal overflow, and saves screenshots. Never signs in and never writes data.
 // Usage: node scripts/live-smoke.mjs [origin] [screenshotDir]
 import fs from 'node:fs';
@@ -33,8 +33,9 @@ const routes = [
   ['share-signed-out', '/share', 'h1'], ['not-found', '/this-page-does-not-exist', 'h1'],
 ];
 const browser = await chromium.launch();
-for (const [device, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
-  const context = await browser.newContext({ viewport, isMobile: device === 'mobile', hasTouch: device === 'mobile', deviceScaleFactor: device === 'mobile' ? 2 : 1, serviceWorkers: 'block' });
+for (const [device, viewport] of [['desktop', { width: 1440, height: 900 }], ['mobile', { width: 390, height: 844 }], ['small', { width: 360, height: 740 }]]) {
+  const phone = device !== 'desktop';
+  const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1, serviceWorkers: 'block' });
   for (const [name, route, ready] of routes) {
     const page = await context.newPage();
     const errors = [];
