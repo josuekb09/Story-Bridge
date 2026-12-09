@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
+    "compression": "^1.8.2",
     "express": "^5.1.0",
     "jose": "^6.2.15",
     "multer": "^2.0.2",

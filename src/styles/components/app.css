@@ -286,3 +286,6 @@
 .mine-author{display:flex;align-items:center;gap:10px}
 .mine-author-avatar{display:block;flex:none;width:42px;height:42px;border-radius:50%;object-fit:cover;background:var(--sand)}
 .mine-author-initials{display:grid;place-items:center;background:linear-gradient(135deg,var(--forest),var(--moss));color:var(--gold);font-family:Fraunces,Georgia,serif;font-weight:800}
+/* Shown only while the server serves its saved copy. Fixed, so it never shifts the page. */
+.saved-feed-banner{position:fixed;top:auto;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;width:min(560px,calc(100% - 24px));transform:translateX(-50%);border-radius:12px;box-shadow:0 6px 20px rgba(29,43,36,.18);font-size:.92rem;line-height:1.35}
+@media(max-width:759px){.saved-feed-banner{bottom:calc(76px + env(safe-area-inset-bottom))}}

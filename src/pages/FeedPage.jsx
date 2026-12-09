@@ -11,20 +11,22 @@ import { SHOWCASE } from '../data/showcase.js';
 import AFRICA_IMAGES from '../data/africa-images.json';
 import '../styles/components/social.css';
 import '../styles/components/cultures.css';
+import { cultureThumb } from '../lib/image-variants.js';
 
 const PAGE_SIZE = 10;
 
+let relativeFormat;
 function timeAgo(value) {
   const date = value ? new Date(value) : null;
   if (!date || Number.isNaN(date.getTime())) return '';
   const seconds = Math.round((date.getTime() - Date.now()) / 1000);
   const units = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]];
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  const format = relativeFormat ||= new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
   for (const [unit, size] of units) if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
   return format.format(0, 'minute');
 }
 
-function PostCard({ story, showStory, translationStoryId, setTranslationStoryId, signedIn, isAuthor, onReportSignIn, onReported, uiLanguage, t }) {
+function PostCard({ priority = false, story, showStory, translationStoryId, setTranslationStoryId, signedIn, isAuthor, onReportSignIn, onReported, uiLanguage, t }) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const author = authorName(story);
@@ -67,7 +69,7 @@ function PostCard({ story, showStory, translationStoryId, setTranslationStoryId,
     {!text && !story.audio && !images.length && <p className="post-text muted">No written text.</p>}
 
       {images.length > 0 && <div className={`post-images count-${Math.min(images.length, 4)}`}>
-      {images.slice(0, 4).map(image => <figure key={image.id}><PostImage image={image} story={story}/></figure>)}
+      {images.slice(0, 4).map((image, imageIndex) => <figure key={image.id}><PostImage image={image} story={story} priority={priority && imageIndex === 0} sizes={images.length === 1 ? '(max-width: 700px) 100vw, 640px' : images.length === 3 && imageIndex === 0 ? '(max-width: 700px) 67vw, 430px' : '(max-width: 700px) 50vw, 320px'}/></figure>)}
     </div>}
 
     {story.audio && <div className="post-audio"><AudioPlayer story={story}/></div>}
@@ -125,7 +127,7 @@ export default function FeedPage({ accountConfig, visibleStories, ownedStoryIds 
       </section>}
 
       {listState.stories === 'ready' && filteredStories.length > 0 && <>
-        <div className="feed-list">{filteredStories.slice(0, shown).map(story => <PostCard key={story.id} story={story} showStory={showStory} translationStoryId={translationStoryId} setTranslationStoryId={setTranslationStoryId} signedIn={signedIn} isAuthor={ownedStoryIds.has(story.id)||(signedIn&&listState.mine==='loading')} onReportSignIn={onReportSignIn} onReported={onReported} uiLanguage={uiLanguage} t={t}/>)}</div>
+        <div className="feed-list">{filteredStories.slice(0, shown).map((story, storyIndex) => <PostCard key={story.id} priority={storyIndex === 0} story={story} showStory={showStory} translationStoryId={translationStoryId} setTranslationStoryId={setTranslationStoryId} signedIn={signedIn} isAuthor={ownedStoryIds.has(story.id)||(signedIn&&listState.mine==='loading')} onReportSignIn={onReportSignIn} onReported={onReported} uiLanguage={uiLanguage} t={t}/>)}</div>
         {shown < filteredStories.length || hasMoreStories ? <><button type="button" className="secondary feed-more" disabled={storiesMoreLoading} onClick={() => { if (shown < filteredStories.length) setShown(value => value + PAGE_SIZE); else { setShown(value => value + PAGE_SIZE); loadMoreStories(); } }}>{storiesMoreLoading ? 'Loading stories…' : 'Show more stories'}</button>{storiesMoreError && <p role="status">{storiesMoreError}</p>}</> : <p className="feed-end">You're all caught up ✓</p>}
       </>}
     </div>
@@ -133,7 +135,7 @@ export default function FeedPage({ accountConfig, visibleStories, ownedStoryIds 
     <aside className="feed-side" aria-label="Explore">
       <section className="side-card">
         <h2>{t('feed.exploreCultures')}</h2>
-        <ul className="side-cultures">{cultures.map(item => { const image = AFRICA_IMAGES[item.id] || item.local; return <li key={item.id}><button type="button" onClick={() => onCulture(item.id)}>{image ? <img src={image.src} width={46} height={46} alt="" loading="lazy" decoding="async"/> : <span className="side-culture-fallback" aria-hidden="true">{item.culture.slice(0, 1)}</span>}<span><b>{item.culture}</b><small>{item.country}</small></span></button></li>; })}</ul>
+        <ul className="side-cultures">{cultures.map(item => { const image = AFRICA_IMAGES[item.id] || item.local; return <li key={item.id}><button type="button" onClick={() => onCulture(item.id)}>{image ? <img src={cultureThumb(item.id) || image.src} width={46} height={46} alt="" loading="lazy" decoding="async"/> : <span className="side-culture-fallback" aria-hidden="true">{item.culture.slice(0, 1)}</span>}<span><b>{item.culture}</b><small>{item.country}</small></span></button></li>; })}</ul>
       </section>
       <section className="side-card">
         <h2>{t('feed.collections')}</h2>

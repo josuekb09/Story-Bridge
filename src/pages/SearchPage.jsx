@@ -7,6 +7,7 @@ import { SHOWCASE } from '../data/showcase.js';
 import AFRICA_IMAGES from '../data/africa-images.json';
 import { cultureHref } from './CulturesPage.jsx';
 import '../styles/components/cultures.css';
+import { cultureThumb } from '../lib/image-variants.js';
 
 const normalise = value => String(value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // The controller may rewrite the URL to a bare /search before this page mounts, so also
@@ -55,7 +56,7 @@ export default function SearchPage({ stories = [], showStory = () => {} }) {
     {results.cultures.length > 0 && <section aria-labelledby="search-cultures" className="culture-section">
       <h2 id="search-cultures">Cultures</h2>
       <ul className="search-cultures">{results.cultures.map(item => { const image = AFRICA_IMAGES[item.id] || item.local; return <li key={item.id}><a href={cultureHref(item.id)}>
-        {image ? <img src={image.src} alt="" loading="lazy" width="56" height="56"/> : <span className="search-culture-letter" aria-hidden="true">{item.culture.slice(0, 1)}</span>}
+        {image ? <img src={cultureThumb(item.id) || image.src} alt="" loading="lazy" decoding="async" width="56" height="56"/> : <span className="search-culture-letter" aria-hidden="true">{item.culture.slice(0, 1)}</span>}
         <span><b>{item.culture}</b><small>{item.country} · {item.region}</small></span>
       </a></li>; })}</ul>
     </section>}

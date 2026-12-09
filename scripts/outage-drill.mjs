@@ -5,14 +5,20 @@
 //    fake keys, so every database and storage call fails.
 // 3. Opens /discover on a 390x844 phone in Playwright and measures how fast saved posts
 //    appear, the slowest request, the health endpoint and console errors.
-// Usage: npm run build && node scripts/outage-drill.mjs [source-origin]
+// Usage: npm run build && node scripts/outage-drill.mjs [source-origin] [--serve [port]]
+// --serve keeps the server running (Ctrl+C to stop) so Lighthouse can measure the real
+// public content locally without touching the live database.
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
-const source = (process.argv[2] || 'https://story-bridge.onrender.com').replace(/\/$/, '');
+const args = process.argv.slice(2);
+const serveIndex = args.indexOf('--serve');
+const serveOnly = serveIndex >= 0;
+const servePort = serveOnly && /^\d+$/.test(args[serveIndex + 1] || '') ? Number(args[serveIndex + 1]) : 0;
+const source = (args.find(value => /^https?:/.test(value)) || 'https://story-bridge.onrender.com').replace(/\/$/, '');
 const root = process.cwd();
 const work = path.join(root, '_tmp', `outage-drill-${Date.now()}`);
 const snapshotDir = path.join(work, 'snapshot');
@@ -37,7 +43,7 @@ for (const image of posts.flatMap(post => post.images || [])) {
   try { fs.writeFileSync(path.join(snapshotDir, 'media', `${key}-640.webp`), Buffer.from(await (await fetch(`${source}${image.url}?variant=640`, { signal: AbortSignal.timeout(30_000) })).arrayBuffer())); } catch {}
 }
 
-const port = await new Promise(resolve => { const probe = net.createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
+const port = servePort || await new Promise(resolve => { const probe = net.createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
 const env = {
   ...process.env, NODE_ENV: 'production', STORY_SKIP_DOTENV: '1', HOST: '127.0.0.1', PORT: String(port),
   STORY_BACKEND: 'supabase', STORY_AUTH_MODE: 'account', SUPABASE_BUCKET: 'story-bridge-audio',
@@ -49,6 +55,11 @@ const server = spawn(process.execPath, ['server/start.js'], { env, stdio: ['igno
 const origin = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${origin}/api/account/config`)).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
 
+if (serveOnly) {
+  console.log(`serving saved feed (${posts.length} posts) with an unreachable database at ${`http://127.0.0.1:${port}`}`);
+  server.stdout.pipe(process.stdout); server.stderr.pipe(process.stderr);
+  await new Promise(() => {});
+}
 const browser = await chromium.launch();
 const result = { source, savedPosts: posts.length };
 try {

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'story-bridge-shell-v2';
+const CACHE_NAME = 'story-bridge-shell-v3';
+const FEED_CACHE = 'story-bridge-feed-v1';
 const STATIC_FILES = [
   '/',
   '/robots.txt',
@@ -15,6 +16,8 @@ const STATIC_FILES = [
   '/assets/icons/bell.svg',
   '/assets/icons/bookmark.svg',
   '/assets/logo/story-bridge-mark.svg',
+  '/assets/fonts/inter-latin-3100e775.woff2',
+  '/assets/fonts/fraunces-latin-7234ed86.woff2',
 ];
 
 self.addEventListener('install', event => {
@@ -31,7 +34,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('story-bridge-') && key !== CACHE_NAME).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key => key.startsWith('story-bridge-') && key !== CACHE_NAME && key !== FEED_CACHE).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -39,7 +42,27 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // Signed-out public feed only: answer from the network when it is quick, otherwise from the
+  // last copy on this device, and refresh that copy in the background. Requests with a sign-in
+  // token, private lists, media and every other API call are never cached.
+  if (url.pathname === '/api/stories' && !request.headers.has('authorization')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(FEED_CACHE);
+      const network = fetch(request).then(response => {
+        if (response.ok && !response.headers.get('x-story-bridge-saved') && !/private|no-store/.test(response.headers.get('cache-control') || '')) cache.put(request, response.clone());
+        return response;
+      });
+      event.waitUntil(network.then(() => undefined, () => undefined));
+      const cached = await cache.match(request);
+      if (!cached) return network;
+      const quick = await Promise.race([network.catch(() => null), new Promise(resolve => setTimeout(() => resolve(null), 1500))]);
+      return quick?.ok ? quick : cached;
+    })());
+    return;
+  }
+  if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     // Network first: after a deploy every visitor gets the new page (and its new asset

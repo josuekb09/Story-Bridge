@@ -4,7 +4,7 @@ import { isPublicPostMedia } from '../lib/post-media.js';
 import { getPostImagePresentation, isPostImageLoaded } from '../lib/post-image-presentation.js';
 import '../styles/components/post-media.css';
 
-export default function PostImage({ image, story, className = '', sizes, variant = 'feed' }) {
+export default function PostImage({ image, story, className = '', sizes, variant = 'feed', priority = false }) {
   const direct = isPublicPostMedia(story);
   const presentation = getPostImagePresentation(variant, image);
   const imageRef = useRef(null);
@@ -54,6 +54,6 @@ export default function PostImage({ image, story, className = '', sizes, variant
   if (state === 'error') return <span className={`${classes} post-image-unavailable`} role="img" aria-label="Photo unavailable" style={{ aspectRatio: presentation.aspectRatio }}>{presentation.showUnavailableText && <span>Photo unavailable</span>}</span>;
   return <span className={classes} style={{ aspectRatio: presentation.aspectRatio }} aria-busy={state === 'loading' ? 'true' : undefined}>
     {state === 'loading' && presentation.showLoadingLabel && <span className="post-image-placeholder" role="status">Loading photo…</span>}
-    {src && <img ref={imageRef} className="post-image-content" src={src} srcSet={srcSet} alt={image.altText || ''} width={width} height={height} sizes={sizes || '(max-width: 700px) 100vw, 640px'} loading="lazy" decoding="async" onLoad={event => { if (isPostImageLoaded(event.currentTarget)) setState('ready'); }} onError={() => { if (src.startsWith('blob:')) URL.revokeObjectURL(src); setSrc(''); setState('error'); }} />}
+    {src && <img ref={imageRef} className="post-image-content" src={src} srcSet={srcSet} alt={image.altText || ''} width={width} height={height} sizes={sizes || '(max-width: 700px) 100vw, 640px'} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding={priority ? 'sync' : 'async'} onLoad={event => { if (isPostImageLoaded(event.currentTarget)) setState('ready'); }} onError={() => { if (src.startsWith('blob:')) URL.revokeObjectURL(src); setSrc(''); setState('error'); }} />}
   </span>;
 }

@@ -11,9 +11,13 @@ import AFRICA_IMAGES from '../data/africa-images.json';
 import { COUNTRY_LANGUAGES } from '../data/country-languages.js';
 import { findLanguage } from '../lib/languages.js';
 import '../styles/components/cultures.css';
+import { objectImage } from '../lib/image-variants.js';
 
 function imageFor(item) {
-  return AFRICA_IMAGES[item.id] || (item.local ? { ...item.local, srcset: '' } : null);
+  const image = AFRICA_IMAGES[item.id] || (item.local ? { ...item.local, srcset: '' } : null);
+  if (!image || image.srcset) return image;
+  const variant = objectImage(image.src);
+  return variant.srcSet ? { ...image, src: variant.src, srcset: variant.srcSet } : image;
 }
 
 function idFromPath() {

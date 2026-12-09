@@ -1,5 +1,6 @@
 import './env.js';
 import express from 'express';
+import compression from 'compression';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -167,6 +168,8 @@ app.use((req, res, next) => {
   if (process.env.STORY_HTTPS === '1') res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 });
+// gzip/brotli for HTML, JSON, JS, CSS and SVG. Images, audio and fonts are already compressed.
+app.use(compression({ threshold: 1024, filter: (req, res) => !/^(image|audio|video|font)\//.test(String(res.getHeader('Content-Type') || '')) && compression.filter(req, res) }));
 app.use(express.json({ limit: '256kb' }));
 mountReadTranslate(app);
 
@@ -405,12 +408,24 @@ if (MODE.backend === 'file' && MODE.authMode === 'legacy') app.get('/api/stories
 
 if (process.env.NODE_ENV === 'production' || process.env.STORY_SERVE_STATIC === '1') {
   const buildDir = path.resolve(process.env.STORY_BRIDGE_BUILD_DIR || path.join(ROOT, 'dist'));
-  app.use(express.static(buildDir));
+  // Vite file names carry a content hash, so they never change: cache them for a year.
+  // Other public files keep a shorter cache; index.html and sw.js are always revalidated.
+  app.use(express.static(buildDir, { index: false, setHeaders(res, file) {
+    const name = file.split(path.sep).join('/');
+    if (/\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css)$/.test(name) || /\/assets\/fonts\/[^/]+-[a-f0-9]{8}\.woff2$/.test(name)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    else if (/\/assets\/(?:photos|icons|logo|illustrations|social)\//.test(name)) res.set('Cache-Control', 'public, max-age=604800');
+    else res.set('Cache-Control', 'no-cache');
+  } }));
   // Serve the SPA shell for deep links after static assets have had a chance to match.
   // Reading the shell explicitly avoids sendFile's path resolution treating deep URLs
   // as missing files on the Windows test host.
-  const appShell = fs.readFileSync(path.join(buildDir, 'index.html'));
-  app.get(/.*/, (_req, res) => res.type('html').send(appShell));
+  const appShell = fs.readFileSync(path.join(buildDir, 'index.html'), 'utf8');
+  // The home page's largest image is the first hero photo: let the browser start it with the HTML.
+  const hero = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/africa-images.json'), 'utf8'))['za-table-mountain'];
+  const heroSet = String(hero?.srcset || '').split(',').map(item => item.trim()).filter(item => /\s(?:640|1280)w$/.test(item)).join(', ');
+  const homeShell = hero && heroSet ? appShell.replace('</head>', `<link rel="preload" as="image" href="${hero.src}" imagesrcset="${heroSet}" imagesizes="100vw" fetchpriority="high" /></head>`) : appShell;
+  app.get('/', (_req, res) => res.set('Cache-Control', 'no-cache').type('html').send(homeShell));
+  app.get(/.*/, (_req, res) => res.set('Cache-Control', 'no-cache').type('html').send(appShell));
 }
 
 export function safeErrorHandler(error, req, res, _next) {

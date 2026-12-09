@@ -12,14 +12,16 @@ import AuthorAvatar, { authorName } from '../components/AuthorAvatar.jsx';
 import PostImage from '../components/PostImage.jsx';
 import { preloadImage } from '../lib/preload-image.js';
 import '../styles/components/home.css';
+import { objectImage } from '../lib/image-variants.js';
 
 const SLIDE_MS = 7000;
 const FIRST_SLIDE_MS = 12000; // Table Mountain opens the page and stays a little longer.
 
 function imageFor(item) {
   const fetched = AFRICA_IMAGES[item.id];
+  if (fetched && !fetched.srcset) { const variant = objectImage(fetched.src); return variant.srcSet ? { ...fetched, src: variant.src, srcset: variant.srcSet } : fetched; }
   if (fetched) return fetched;
-  if (item.local) return { ...item.local, srcset: '' };
+  if (item.local) { const variant = objectImage(item.local.src); return { ...item.local, src: variant.src, srcset: variant.srcSet || '' }; }
   return null;
 }
 
@@ -82,7 +84,7 @@ function Hero({ t, onListen, onShare, reduced }) {
   return <section className="home-hero" aria-labelledby="home-hero-title" onMouseEnter={() => setHovering(true)} onMouseLeave={() => setHovering(false)} onFocus={() => setHovering(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHovering(false); }}>
     <div className="home-hero-media" aria-hidden="true">
       {slides.length === 0 && <div className="home-hero-fallback"/>}
-      {slides.map((slide, slideIndex) => <img key={slide.item.id} className={slideIndex === index ? 'is-active' : ''} src={slide.image.src} srcSet={slide.image.srcset || undefined} sizes="100vw" width={slide.image.width} height={slide.image.height} alt="" loading={slideIndex === 0 ? 'eager' : 'lazy'} fetchPriority={slideIndex === 0 ? 'high' : undefined} decoding="async" onLoad={() => setLoadedSlides(current => current.has(slideIndex) ? current : new Set(current).add(slideIndex))}/>)}
+      {slides.map((slide, slideIndex) => (slideIndex === index || loadedSlides.has(slideIndex)) && <img key={slide.item.id} className={slideIndex === index ? 'is-active' : ''} src={slide.image.src} srcSet={slide.image.srcset || undefined} sizes="100vw" width={slide.image.width} height={slide.image.height} alt="" loading={slideIndex === 0 ? 'eager' : 'lazy'} fetchPriority={slideIndex === 0 ? 'high' : undefined} decoding="async" onLoad={() => setLoadedSlides(current => current.has(slideIndex) ? current : new Set(current).add(slideIndex))}/>)}
     </div>
     <div className="home-hero-shade" aria-hidden="true"/>
     <div className="home-hero-inner">
@@ -233,7 +235,7 @@ export default function Landing({ onListen, onShare, onObjects, onCulture, onSig
           <div><p className="home-eyebrow">{t('collections.eyebrow')}</p><h2 id="home-collection-title">{t('collections.title')}</h2><p className="home-lede">{t('collections.lede')}</p></div>
           <button type="button" className="home-btn home-btn-outline" onClick={onObjects}>{t('collections.browse')}</button>
         </div>
-        <ul className="home-objects">{OBJECT_RECORDS.map(record => <li key={record.id}><button type="button" onClick={onObjects}><img src={record.image} alt={record.imageCaption} width={record.imageWidth} height={record.imageHeight} loading="lazy" decoding="async"/><span>{record.title}</span></button></li>)}</ul>
+        <ul className="home-objects">{OBJECT_RECORDS.map(record => <li key={record.id}><button type="button" onClick={onObjects}><img {...objectImage(record.image)} sizes="(max-width: 700px) 46vw, 240px" alt={record.imageCaption} width={record.imageWidth} height={record.imageHeight} loading="lazy" decoding="async"/><span>{record.title}</span></button></li>)}</ul>
       </section>
 
       <section className="home-section home-languages home-reveal" aria-labelledby="home-languages-title">

@@ -130,6 +130,16 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     return { selected, nextCursor: rows.length > limit ? Buffer.from(JSON.stringify({ createdAt: createdAt(selected.at(-1)), id: selected.at(-1).id })).toString('base64url') : '' };
   };
   const thumbnailJobs = new Map();
+  // Author photos are shown at 44 px or less; a 128 px copy is a few KB instead of 100–250 KB.
+  const smallAvatars = new Map();
+  const smallAvatar = async (key, buffer) => {
+    if (smallAvatars.has(key)) return smallAvatars.get(key);
+    let small = buffer;
+    try { small = (await createImageVariant(buffer, 128, 74)).buffer; } catch { /* keep the stored copy */ }
+    if (smallAvatars.size >= 500) smallAvatars.delete(smallAvatars.keys().next().value);
+    smallAvatars.set(key, small);
+    return small;
+  };
   const audioUpload = multer({ ...UTF8_MULTIPART, storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 }, fileFilter: (_req, file, cb) => /^audio\/[a-z0-9.+-]+$/i.test(file.mimetype) ? cb(null, true) : cb(Object.assign(new Error('invalid audio'), { code: 'INVALID_AUDIO' })) });
   const avatarUpload = multer({ ...UTF8_MULTIPART, storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 }, fileFilter: (_req, file, cb) => /^image\/(jpeg|png|webp)$/i.test(file.mimetype) ? cb(null, true) : cb(Object.assign(new Error('invalid image'), { code: 'INVALID_IMAGE' })) });
   const postUpload = multer({ ...UTF8_MULTIPART, storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:7},fileFilter:(_req,file,cb)=>/^(audio\/[a-z0-9.+-]+|image\/(jpeg|png|webp))$/i.test(file.mimetype)?cb(null,true):cb(Object.assign(new Error('invalid media'),{code:'INVALID_MEDIA'})) });
@@ -503,8 +513,10 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const metadata=cleanName(profile.display_name)?new Map():await authMetadataFor(store,[row.owner_user_id]);
       if(!authorNameFor(row,profile,metadata.get(row.owner_user_id)))return res.sendStatus(404);
       const image=await store.getProfileAvatar(profile.avatar_key);
-      if(/^[a-f0-9]{12}$/.test(String(req.query.v||'')))snapshot.writeMedia(`avatar-${row.id}-${req.query.v}`,'',image.buffer);
-      res.set('X-Content-Type-Options','nosniff').set('Cache-Control','public, max-age=86400').type(image.mime||'image/webp').send(image.buffer);
+      const small=await smallAvatar(profile.avatar_key,image.buffer);
+      if(/^[a-f0-9]{12}$/.test(String(req.query.v||'')))snapshot.writeMedia(`avatar-${row.id}-${req.query.v}`,'',small);
+      // The URL carries a version of the photo key, so a changed photo gets a new URL.
+      res.set('X-Content-Type-Options','nosniff').set('Cache-Control',/^[a-f0-9]{12}$/.test(String(req.query.v||''))?'public, max-age=604800':'public, max-age=86400').type('image/webp').send(small);
     } catch {
       // Saved copy only for authors whose photo is part of the saved public feed.
       const saved=snapshot.find(req.params.id);

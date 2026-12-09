@@ -477,7 +477,7 @@ test('public posts use current profile identity unless a community-member choice
   assert.doesNotMatch(JSON.stringify(publicStories),/user-a|dan@example\.test/);
 
   const photo=await fetch(`${base}${named.authorAvatarUrl}`);
-  assert.equal(photo.status,200);assert.match(photo.headers.get('content-type'),/image\/webp/);assert.equal(photo.headers.get('cache-control'),'public, max-age=86400');assert.equal(photo.headers.get('x-content-type-options'),'nosniff');
+  assert.equal(photo.status,200);assert.match(photo.headers.get('content-type'),/image\/webp/);assert.equal(photo.headers.get('cache-control'),'public, max-age=604800');assert.equal(photo.headers.get('x-content-type-options'),'nosniff');
   assert.deepEqual(Buffer.from(await photo.arrayBuffer()),image);
   for(const id of ['explicit-community-public','community-public','restricted-object','private-story']) assert.equal((await fetch(`${base}/api/stories/${id}/author-avatar`)).status,404,id);
 
