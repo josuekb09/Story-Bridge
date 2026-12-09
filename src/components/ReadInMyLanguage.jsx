@@ -69,6 +69,7 @@ function defaultTarget(uiLang, source) {
 export default function ReadInMyLanguage({ text, sourceLanguage, className = '' }) {
   const { lang: uiLang, t } = useUiLanguage();
   const tr = (key, fallback) => {
+    // The reader controls use reviewed English/French labels; unreviewed machine drafts of these few words fall back to English.
     if (key === 'showOriginal' && uiLang !== 'en' && uiLang !== 'fr') return fallback;
     const value = t(key);
     return !value || value === key ? fallback : value;

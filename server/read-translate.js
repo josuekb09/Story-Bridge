@@ -43,6 +43,27 @@ async function google(text, source, target, fetchImpl) {
   return { translation: parts.join(/\n$/.test(parts[0] || '') ? '' : ' ').replace(/ +\n/g, '\n').trim(), detected };
 }
 
+// Second Google endpoint (the one Chrome's dictionary extension uses). It is often still
+// available when translate.googleapis.com refuses a shared datacenter address.
+async function googleDict(text, source, target, fetchImpl) {
+  let detected = '';
+  const parts = [];
+  for (const part of chunks(text, 600)) {
+    if (!part.trim()) { parts.push(part); continue; }
+    const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(source || 'auto')}&tl=${encodeURIComponent(target)}&q=${encodeURIComponent(part)}`;
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Mozilla/5.0 StoryBridge/1.0' } });
+    if (!res.ok) throw new Error(`google-dict-${res.status}`);
+    const data = await res.json();
+    // sl=auto -> [["translation","en"]]; a known source -> ["translation"]
+    const first = Array.isArray(data) ? data[0] : null;
+    const value = Array.isArray(first) ? first[0] : first;
+    if (typeof value !== 'string') throw new Error('google-dict-shape');
+    if (!detected && Array.isArray(first) && typeof first[1] === 'string') detected = first[1];
+    parts.push(value);
+  }
+  return { translation: parts.join(' ').replace(/ +\n/g, '\n').trim(), detected };
+}
+
 async function myMemory(text, source, target, fetchImpl) {
   const parts = [];
   for (const part of chunks(text, 450)) {
@@ -62,7 +83,7 @@ export async function readTranslate({ text, source, target }, fetchImpl = fetch)
   const key = `${source}|${target}|${text}`;
   if (cache.has(key)) return cache.get(key);
   const errors = [];
-  for (const [provider, run] of [['google', google], ['mymemory', myMemory]]) {
+  for (const [provider, run] of [['google', google], ['google-dict', googleDict], ['mymemory', myMemory]]) {
     try {
       const { translation, detected } = await run(text, source, target, fetchImpl);
       if (!translation) throw new Error(`${provider}-empty`);

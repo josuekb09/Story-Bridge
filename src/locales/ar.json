@@ -107,7 +107,7 @@
  "savedFeed.banner": "تُعرض القصص المحفوظة. التحديثات المباشرة متوقفة مؤقتًا؛ قد لا يعمل النشر وتسجيل الدخول بعد.",
  "explainer.title": "جديد هنا؟ ثلاثة أشياء لتجربتها",
  "explainer.s1": "افتح قصة لقراءتها أو الاستماع إليها.",
- "explainer.s2": "استخدم «اقرأ باللغة» لقراءتها بلغتك.",
+ "explainer.s2": "استخدم «Read in» لقراءتها بلغتك.",
  "explainer.s3": "شارك شيئًا من ثقافتك.",
  "explainer.dismiss": "فهمت",
  "signin.tagline": "قصتك، بصوتك، تنتقل بين اللغات.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "تسجيل الدخول غير مُعدّ. تواصل مع مسؤول Story Bridge.",
  "signin.back": "العودة إلى Story Bridge",
  "signin.dismiss": "إغلاق",
- "signin.googleError": "تعذّر بدء تسجيل الدخول عبر Google. حاول لاحقًا."
+ "signin.googleError": "تعذّر بدء تسجيل الدخول عبر Google. حاول لاحقًا.",
+ "footer.about": "حول"
 }

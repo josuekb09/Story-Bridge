@@ -44,6 +44,12 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
     <section className="admin-stats" aria-label="Platform numbers">
       {stats ? [['Accounts',stats.accounts],['Completed profiles',stats.profilesCompleted],['Public posts',stats.publicPosts],['Pending first posts',stats.pendingFirstPosts],['Open reports',stats.openReports]].map(([label,value])=><article className="admin-stat" key={label}><b>{value}</b><span>{label}</span></article>) : <p className="muted" role={statsError?'alert':'status'}>{statsError||'Loading platform numbers…'}</p>}
     </section>
+    {stats?.traffic && <section className="admin-traffic" aria-labelledby="admin-traffic-title">
+      <h2 id="admin-traffic-title">Where visitors come from (last {stats.traffic.days} days)</h2>
+      {!stats.traffic.stored && <p className="muted">Counts since the last server restart only: apply the analytics migration to keep them.</p>}
+      {stats.traffic.sources.length ? <table><thead><tr><th scope="col">Source</th><th scope="col">Visits</th><th scope="col">Page views</th><th scope="col">Sign-ups</th></tr></thead>
+        <tbody>{stats.traffic.sources.map(row=><tr key={row.source}><th scope="row">{row.source}</th><td>{row.visits}</td><td>{row.views}</td><td>{row.signups}</td></tr>)}</tbody></table> : <p className="muted">No visits counted yet.</p>}
+    </section>}
     <div className="admin-tabs" role="tablist" aria-label="Moderation queues">
       <button type="button" role="tab" aria-selected={tab==='posts'} onClick={()=>setTab('posts')}>First posts</button>
       <button type="button" role="tab" aria-selected={tab==='reports'} onClick={()=>setTab('reports')}>Reports</button>

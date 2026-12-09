@@ -107,7 +107,7 @@
  "savedFeed.banner": "Tiri kuratidza nyaya dzakachengetwa. Zvitsva zvamiswa kwechinguva; kutumira nekupinda zvingasashanda parizvino.",
  "explainer.title": "Muri mutsva pano? Zvinhu zvitatu zvekuedza",
  "explainer.s1": "Vhura nyaya kuti uiverenge kana kuiteerera.",
- "explainer.s2": "Shandisa “Verenga mu” kuti uiverenge mumutauro wako.",
+ "explainer.s2": "Shandisa “Read in” kuti uiverenge mumutauro wako.",
  "explainer.s3": "Govera chimwe chinhu chetsika yako.",
  "explainer.dismiss": "Ndanzwisisa",
  "signin.tagline": "Nyaya yako, nezwi rako, ichiyambuka mitauro.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Kupinda hakuna kugadzirwa. Bata maneja weStory Bridge.",
  "signin.back": "Dzokera kuStory Bridge",
  "signin.dismiss": "Vhara",
- "signin.googleError": "Kupinda neGoogle hakuna kutanga. Edza zvakare gare gare."
+ "signin.googleError": "Kupinda neGoogle hakuna kutanga. Edza zvakare gare gare.",
+ "footer.about": "Nezvedu"
 }

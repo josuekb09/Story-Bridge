@@ -107,7 +107,7 @@
  "savedFeed.banner": "Gestoorde stories word gewys. Lewendige opdaterings is vir 'n oomblik onderbreek; nuwe plasings en aanmelding werk dalk nog nie.",
  "explainer.title": "Nuut hier? Drie dinge om te probeer",
  "explainer.s1": "Maak ’n storie oop om dit te lees of daarna te luister.",
- "explainer.s2": "Gebruik “Lees in” om dit in jou taal te lees.",
+ "explainer.s2": "Gebruik “Read in” om dit in jou taal te lees.",
  "explainer.s3": "Deel iets uit jou eie kultuur.",
  "explainer.dismiss": "Verstaan",
  "signin.tagline": "Jou storie, in jou eie stem, oor tale heen.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Aanmelding is nie opgestel nie. Kontak die Story Bridge-administrateur.",
  "signin.back": "Terug na Story Bridge",
  "signin.dismiss": "Maak toe",
- "signin.googleError": "Google-aanmelding kon nie begin nie. Probeer later weer."
+ "signin.googleError": "Google-aanmelding kon nie begin nie. Probeer later weer.",
+ "footer.about": "Oor ons"
 }

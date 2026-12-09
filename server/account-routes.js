@@ -12,7 +12,8 @@ import { sendSitemap } from './sitemap.js';
 import { createAdminEmail, isAdminNotifyConfigured, notifyAdmin, scheduleAdminNotification } from './admin-notify.js';
 import { withDeadline } from './resilience.js';
 import { createPublicSnapshot } from './public-snapshot.js';
-import { createAccountRateLimits, countLinks, DAILY_POST_LIMIT, MAX_LINKS_IN_TEXT } from './rate-limit.js';
+import { createAccountRateLimits, createRateLimit, countLinks, DAILY_POST_LIMIT, MAX_LINKS_IN_TEXT } from './rate-limit.js';
+import { createAnalytics } from './analytics.js';
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 // Busboy uses defCharset for text field values and defParamCharset for part-header parameters.
@@ -101,6 +102,8 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   // Admins: STORY_BRIDGE_OBJECT_ADMIN_ID plus an optional comma-separated STORY_BRIDGE_ADMIN_IDS.
   const admins = new Set([objectAdminId, ...String(adminIds).split(',')].map(value => String(value || '').trim()).filter(Boolean));
   const isAdmin = id => !!id && admins.has(id);
+  const analytics = createAnalytics({ persist: rows => store.trackAnalytics ? store.trackAnalytics(rows) : false, load: day => store.analyticsSince ? store.analyticsSince(day) : null });
+  const collectLimit = createRateLimit('collect', { ip: [120, 10 * 60_000] }, { message: 'Too many requests.' });
   // Signed-out feed: every public post as signed-out visitors see it, newest first. It is
   // cached for 30 s, shared by concurrent requests, and each good copy is saved to the
   // snapshot that is served (labelled as saved) whenever the database cannot answer.
@@ -297,9 +300,19 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       return res.json(reports.map(report=>({id:report.id,postId:report.target_id,postTitle:posts.get(report.target_id)?.title||'Post unavailable',reason:report.reason,details:report.details||'',created_at:report.created_at,reportCount:counts.get(report.target_id)})));
     }catch{return res.status(503).json({error:'The reports queue is temporarily unavailable.'})}
   });
+  // Cookie-free counts: { event: visit|view|signup, source, path }. Nothing personal is stored.
+  app.post('/api/collect',collectLimit,(req,res)=>{
+    const { event, source, path } = req.body || {};
+    if(typeof event!=='string'||!analytics.record(event, typeof source==='string'?source:'', typeof path==='string'?path:'/'))return res.sendStatus(400);
+    return res.sendStatus(204);
+  });
   app.get('/api/admin/stats',session,limits.admin,async(req,res)=>{
     if(!isAdmin(req.account.id))return res.sendStatus(403);
-    try{return res.json(await store.adminStats())}catch{return res.status(503).json({error:'Admin statistics are temporarily unavailable.'})}
+    let stats;
+    try{stats=await store.adminStats()}catch{return res.status(503).json({error:'Admin statistics are temporarily unavailable.'})}
+    let traffic=null;
+    try{traffic=await analytics.summary(30)}catch{traffic=null}
+    return res.json({...stats,traffic});
   });
   app.post('/api/admin/notify-test',session,rateLimit,limits.admin,async(req,res)=>{
     if(!isAdmin(req.account.id))return res.sendStatus(403);

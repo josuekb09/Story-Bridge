@@ -19,6 +19,7 @@ import { sendSitemap } from './sitemap.js';
 import { mountReadTranslate } from './read-translate.js';
 import { createPublicSnapshot } from './public-snapshot.js';
 import { clientIp } from './rate-limit.js';
+import { metaForPath, renderShell } from './seo.js';
 
 export const MODE = parseAccountConfig();
 
@@ -42,6 +43,8 @@ const writeWindows = new Map();
 const draftTranslation = createTranslationDraftService();
 export const VERSION = (process.env.RENDER_GIT_COMMIT || process.env.STORY_VERSION || 'dev').slice(0, 12);
 const SNAPSHOT_DIR = path.resolve(process.env.STORY_SNAPSHOT_DIR || path.join(ROOT, '.snapshot'));
+// The saved public feed also feeds link previews (server-rendered meta tags) for story pages.
+const publicSnapshot = createPublicSnapshot({ directory: SNAPSHOT_DIR });
 
 function positiveInteger(value, fallback) {
   const parsed = Number.parseInt(value || '', 10);
@@ -162,6 +165,9 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.STORY_TRUST_PROXY === '1');
 app.use((req, res, next) => {
+  // A short id on every response: quote it from an error message to find the server log line.
+  req.id = crypto.randomBytes(6).toString('hex');
+  res.set('X-Request-Id', req.id);
   res.set('Content-Security-Policy', contentSecurityPolicy(MODE));
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('X-Frame-Options', 'DENY');
@@ -174,11 +180,24 @@ app.use((req, res, next) => {
 // gzip/brotli for HTML, JSON, JS, CSS and SVG. Images, audio and fonts are already compressed.
 app.use(compression({ threshold: 1024, filter: (req, res) => !/^(image|audio|video|font)\//.test(String(res.getHeader('Content-Type') || '')) && compression.filter(req, res) }));
 app.use(express.json({ limit: '256kb' }));
+// Browser errors from real visitors, logged without personal data (see src/lib/error-report.js).
+const clientErrorWindows = new Map();
+app.post('/api/client-error', express.json({ limit: '4kb' }), (req, res) => {
+  const ip = clientIp(req), now = Date.now();
+  const window = clientErrorWindows.get(ip);
+  if (window && window.until > now && window.count >= 20) return res.sendStatus(429);
+  clientErrorWindows.set(ip, window && window.until > now ? { ...window, count: window.count + 1 } : { count: 1, until: now + 10 * 60_000 });
+  if (clientErrorWindows.size > 5000) clientErrorWindows.clear();
+  const field = (value, length) => String(value || '').replace(/\s+/g, ' ').replace(/[^\x20-\x7e]/g, '?').replace(/[^\s@]+@[^\s@]+/g, '[email]').slice(0, length);
+  const { kind, reference, message, route } = req.body || {};
+  console.error(`Story Bridge client error (${field(kind, 12)}, ref ${field(reference, 12)}, ${field(route, 80)}, build ${VERSION}): ${field(message, 300)}`);
+  res.sendStatus(204);
+});
 mountReadTranslate(app);
 
 if (MODE.authMode === 'account') {
   const accountStore = MODE.backend === 'supabase' ? undefined : createFileAccountStore(path.resolve(process.env.STORY_ACCOUNT_DATA_DIR || path.join(ROOT,'account-data')));
-  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: createPublicSnapshot({ directory: SNAPSHOT_DIR }), version: VERSION });
+  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: publicSnapshot, version: VERSION });
   app.use('/api', (_req, res) => res.status(503).json({ error: 'This account operation is not available.' }));
 } else {
   app.get('/api/health', (_req, res) => { let db = 'ok'; try { readDb(); } catch { db = 'down'; } res.set('Cache-Control', 'no-store').status(db === 'ok' ? 200 : 503).json({ app: 'ok', db, storage: db, version: VERSION }); });
@@ -424,11 +443,18 @@ if (process.env.NODE_ENV === 'production' || process.env.STORY_SERVE_STATIC === 
   // as missing files on the Windows test host.
   const appShell = fs.readFileSync(path.join(buildDir, 'index.html'), 'utf8');
   // The home page's largest image is the first hero photo: let the browser start it with the HTML.
-  const hero = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/africa-images.json'), 'utf8'))['za-table-mountain'];
+  const africaImages = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/africa-images.json'), 'utf8'));
+  const hero = africaImages['za-table-mountain'];
   const heroSet = String(hero?.srcset || '').split(',').map(item => item.trim()).filter(item => /\s(?:640|1280)w$/.test(item)).join(', ');
   const homeShell = hero && heroSet ? appShell.replace('</head>', `<link rel="preload" as="image" href="${hero.src}" imagesrcset="${heroSet}" imagesizes="100vw" fetchpriority="high" /></head>`) : appShell;
-  app.get('/', (_req, res) => res.set('Cache-Control', 'no-cache').type('html').send(homeShell));
-  app.get(/.*/, (_req, res) => res.set('Cache-Control', 'no-cache').type('html').send(appShell));
+  // Every page gets its own title, description, preview image, canonical link and JSON-LD;
+  // unknown addresses answer HTTP 404 (the app shows its branded "Page not found").
+  const sendPage = (req, res, shell) => {
+    const { status, meta } = metaForPath(req.path, { findPost: id => publicSnapshot.find(id), images: africaImages });
+    res.status(status).set('Cache-Control', 'no-cache').type('html').send(renderShell(shell, meta));
+  };
+  app.get('/', (req, res) => sendPage(req, res, homeShell));
+  app.get(/.*/, (req, res) => sendPage(req, res, appShell));
 }
 
 export function safeErrorHandler(error, req, res, _next) {
@@ -444,8 +470,8 @@ export function safeErrorHandler(error, req, res, _next) {
   if (error?.type === 'entity.parse.failed' || error?.status === 400) return res.status(400).json({ error: 'The request could not be read.' });
   // Never log request bodies, URL parameters, owner tokens, story content, or raw error messages.
   const safeCode = typeof error?.code === 'string' && /^[A-Z0-9_]+$/.test(error.code) ? error.code : 'UNEXPECTED';
-  console.error(`Story Bridge request failed (${req.method}, ${Number.isInteger(error?.status) ? error.status : 'unexpected'}, ${safeCode}).`);
-  res.status(500).json({ error: 'The request could not be completed.' });
+  console.error(`Story Bridge request failed (${req.method}, ${Number.isInteger(error?.status) ? error.status : 'unexpected'}, ${safeCode}, request ${req.id || 'unknown'}).`);
+  res.status(500).json(req.id ? { error: `The request could not be completed. Reference: ${req.id}.`, requestId: req.id } : { error: 'The request could not be completed.' });
 }
 app.use(safeErrorHandler);
 

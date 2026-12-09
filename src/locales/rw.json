@@ -107,7 +107,7 @@
  "savedFeed.banner": "Turerekana inkuru zabitswe. Amakuru mashya yahagaze akanya gato; gushyiraho inkuru no kwinjira bishobora kutakora ubu.",
  "explainer.title": "Uri mushya hano? Ibintu bitatu wagerageza",
  "explainer.s1": "Fungura inkuru uyisome cyangwa uyumve.",
- "explainer.s2": "Koresha “Soma muri” kugira ngo uyisome mu rurimi rwawe.",
+ "explainer.s2": "Koresha “Read in” kugira ngo uyisome mu rurimi rwawe.",
  "explainer.s3": "Sangiza ikintu cyo mu muco wawe.",
  "explainer.dismiss": "Numvise",
  "signin.tagline": "Inkuru yawe, mu ijwi ryawe, yambuka indimi.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Kwinjira ntibirashyirwaho. Vugana n’umuyobozi wa Story Bridge.",
  "signin.back": "Subira kuri Story Bridge",
  "signin.dismiss": "Funga",
- "signin.googleError": "Kwinjira na Google ntibyashobotse gutangira. Ongera ugerageze nyuma."
+ "signin.googleError": "Kwinjira na Google ntibyashobotse gutangira. Ongera ugerageze nyuma.",
+ "footer.about": "Abo turi bo"
 }

@@ -162,6 +162,7 @@ test('security headers are present, HSTS is opt-in, and proxy trust defaults off
     assert.match(headers.get('permissions-policy'), /microphone=\(self\)/);
     assert.match(headers.get('permissions-policy'), /camera=\(\)/);
     assert.equal(headers.get('cross-origin-opener-policy'), 'same-origin');
+    assert.match(headers.get('x-request-id'), /^[a-f0-9]{12}$/);
   });
   await withServer('headers-https', { STORY_HTTPS: '1' }, async ({ base }) => {
     const response = await fetch(`${base}/api/stories`);
@@ -192,5 +193,21 @@ test('unexpected request and store errors return generic messages without leakin
     assert.ok(!JSON.stringify(response.body).includes(secret));
     assert.equal(logEntries.length, 1);
     assert.ok(!logEntries[0].includes(secret));
+  });
+});
+
+test('browser error reports are logged without personal data and are rate limited', async () => {
+  await withServer('client-errors', {}, async ({ base }) => {
+    const logs = [];
+    const original = console.error;
+    console.error = message => logs.push(String(message));
+    try {
+      const send = body => fetch(`${base}/api/client-error`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      assert.equal((await send({ kind: 'error', reference: 'abc123', route: '/discover', message: 'TypeError for someone@example.test\nsecond line' })).status, 204);
+      assert.ok(logs.some(line => line.includes('ref abc123') && line.includes('[email]') && !line.includes('someone@example.test') && !line.includes('\n')));
+      let last;
+      for (let i = 0; i < 21; i++) last = await send({ kind: 'error', message: 'x' });
+      assert.equal(last.status, 429);
+    } finally { console.error = original; }
   });
 });

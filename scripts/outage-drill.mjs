@@ -24,9 +24,13 @@ const work = path.join(root, '_tmp', `outage-drill-${Date.now()}`);
 const snapshotDir = path.join(work, 'snapshot');
 fs.mkdirSync(path.join(snapshotDir, 'media'), { recursive: true });
 
+const feedIndex = args.indexOf('--feed');
+const feedFile = feedIndex >= 0 ? path.resolve(args[feedIndex + 1] || '') : '';
 const posts = [];
 let cursor = '';
-for (let page = 0; page < 20; page++) {
+// --feed <file> uses a local JSON list of posts (CI: no network, no live site needed).
+if (feedFile) posts.push(...JSON.parse(fs.readFileSync(feedFile, 'utf8')));
+for (let page = 0; page < 20 && !feedFile; page++) {
   const response = await fetch(`${source}/api/stories?limit=12${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { signal: AbortSignal.timeout(90_000) });
   if (!response.ok) throw new Error(`Could not read ${source} feed (HTTP ${response.status}).`);
   posts.push(...await response.json());

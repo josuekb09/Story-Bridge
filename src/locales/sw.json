@@ -107,7 +107,7 @@
  "savedFeed.banner": "Inaonyesha hadithi zilizohifadhiwa. Masasisho ya moja kwa moja yamesimama kwa muda; kuchapisha na kuingia huenda visifanye kazi bado.",
  "explainer.title": "Mgeni hapa? Mambo matatu ya kujaribu",
  "explainer.s1": "Fungua hadithi uisome au uisikilize.",
- "explainer.s2": "Tumia “Soma katika” kuisoma kwa lugha yako.",
+ "explainer.s2": "Tumia “Read in” kuisoma kwa lugha yako.",
  "explainer.s3": "Shiriki kitu kutoka kwa utamaduni wako.",
  "explainer.dismiss": "Nimeelewa",
  "signin.tagline": "Hadithi yako, kwa sauti yako, ikivuka lugha.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Kuingia hakujawekwa. Wasiliana na msimamizi wa Story Bridge.",
  "signin.back": "Rudi Story Bridge",
  "signin.dismiss": "Funga",
- "signin.googleError": "Kuingia kwa Google hakukuweza kuanza. Jaribu tena baadaye."
+ "signin.googleError": "Kuingia kwa Google hakukuweza kuanza. Jaribu tena baadaye.",
+ "footer.about": "Kuhusu"
 }

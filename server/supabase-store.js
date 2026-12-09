@@ -46,6 +46,16 @@ export function createSupabaseStore(config, client, { breaker = createCircuitBre
     breaker,
     // Quick, secret-free check used by /api/health. Probes bypass the open circuit so a
     // recovered project is noticed straight away.
+    // Analytics counts. Returns false / null when the analytics migration is not applied yet,
+    // so the caller keeps counts in memory instead of failing.
+    async trackAnalytics(rows) {
+      const { error } = await client.rpc('story_bridge_track_analytics', { p_rows: rows });
+      return !error;
+    },
+    async analyticsSince(day) {
+      const { data, error } = await client.from('analytics_daily').select('day,event,source,path,count').gte('day', day).limit(5000);
+      return error ? null : data || [];
+    },
     async health() {
       const probe = { [PROBE_HEADER]: '1' };
       const check = async run => { try { await run(); return 'ok'; } catch { return 'down'; } };

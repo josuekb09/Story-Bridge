@@ -1,0 +1,49 @@
+# Runs on every push and pull request: build, secret scan, unit tests and focused browser
+# checks (desktop + phone) against a production build with a synthetic saved feed.
+# No secrets are needed. Render deploys main only when these checks pass once the owner
+# sets Render → story-bridge → Settings → Auto-Deploy → "After CI checks pass".
+name: ci
+
+on:
+  push:
+    branches: [main, public-launch]
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      STORY_SKIP_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      - name: No secrets in the build
+        run: npm run check:dist-secrets
+      - name: Unit and API tests
+        run: npm test
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser checks (desktop and phone)
+        run: node scripts/ci-browser.mjs _tmp/ci-browser
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-screenshots
+          path: _tmp/ci-browser
+          retention-days: 14

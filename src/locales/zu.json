@@ -107,7 +107,7 @@
  "savedFeed.banner": "Kuboniswa izindaba ezigciniwe. Ukubuyekeza okubukhoma kumisiwe isikhashana; ukuthumela nokungena kungase kungasebenzi okwamanje.",
  "explainer.title": "Umusha lapha? Izinto ezintathu ongazizama",
  "explainer.s1": "Vula indaba uyifunde noma uyilalele.",
- "explainer.s2": "Sebenzisa “Funda ku” ukuze uyifunde ngolimi lwakho.",
+ "explainer.s2": "Sebenzisa “Read in” ukuze uyifunde ngolimi lwakho.",
  "explainer.s3": "Yabelana ngokuthile okuvela esikweni lakho.",
  "explainer.dismiss": "Ngiyezwa",
  "signin.tagline": "Indaba yakho, ngezwi lakho, idlula ezilimini.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Ukungena akumisiwe. Xhumana nomlawuli we-Story Bridge.",
  "signin.back": "Buyela ku-Story Bridge",
  "signin.dismiss": "Vala",
- "signin.googleError": "Ukungena nge-Google akukwazanga ukuqala. Zama futhi kamuva."
+ "signin.googleError": "Ukungena nge-Google akukwazanga ukuqala. Zama futhi kamuva.",
+ "footer.about": "Mayelana nathi"
 }

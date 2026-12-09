@@ -107,7 +107,7 @@
  "savedFeed.banner": "A na-egosi akụkọ echekwara. Mmelite ndụ akwụsịla nwa oge; ide ọhụrụ na ịbanye nwere ike ghara ịrụ ọrụ ugbu a.",
  "explainer.title": "Ị bụ onye ọhụrụ ebe a? Ihe atọ ị ga-anwale",
  "explainer.s1": "Mepee akụkọ ka ị gụọ ya ma ọ bụ gee ya ntị.",
- "explainer.s2": "Jiri “Gụrụ na” gụọ ya n’asụsụ gị.",
+ "explainer.s2": "Jiri “Read in” gụọ ya n’asụsụ gị.",
  "explainer.s3": "Kesaa ihe sitere n’omenala gị.",
  "explainer.dismiss": "Aghọtara m",
  "signin.tagline": "Akụkọ gị, n’olu gị, na-agafe asụsụ.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Ahazibeghị nbanye. Kpọtụrụ onye nchịkwa Story Bridge.",
  "signin.back": "Laghachi na Story Bridge",
  "signin.dismiss": "Mechie",
- "signin.googleError": "Enweghị ike ịmalite nbanye Google. Nwaa ọzọ ma emechaa."
+ "signin.googleError": "Enweghị ike ịmalite nbanye Google. Nwaa ọzọ ma emechaa.",
+ "footer.about": "Maka anyị"
 }

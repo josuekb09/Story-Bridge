@@ -107,7 +107,7 @@
  "savedFeed.banner": "የተቀመጡ ታሪኮች እየታዩ ነው። ቀጥታ ዝማኔዎች ለጊዜው ቆመዋል፤ አዲስ ልጥፍ እና መግባት ላይሰሩ ይችላሉ።",
  "explainer.title": "አዲስ ነዎት? ለመሞከር ሦስት ነገሮች",
  "explainer.s1": "ታሪክ ከፍተው ያንብቡት ወይም ያዳምጡት።",
- "explainer.s2": "በቋንቋዎ ለማንበብ «… ውስጥ ያንብቡ» የሚለውን ይጫኑ።",
+ "explainer.s2": "በቋንቋዎ ለማንበብ «Read in» ይጠቀሙ።",
  "explainer.s3": "ከባህልዎ የሆነ ነገር ያጋሩ።",
  "explainer.dismiss": "ገባኝ",
  "signin.tagline": "ታሪክዎ፣ በራስዎ ድምፅ፣ በቋንቋዎች መካከል።",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "መግቢያ አልተዋቀረም። የStory Bridge አስተዳዳሪን ያነጋግሩ።",
  "signin.back": "ወደ Story Bridge ይመለሱ",
  "signin.dismiss": "ዝጋ",
- "signin.googleError": "በGoogle መግባት መጀመር አልተቻለም። ቆይተው እንደገና ይሞክሩ።"
+ "signin.googleError": "በGoogle መግባት መጀመር አልተቻለም። ቆይተው እንደገና ይሞክሩ።",
+ "footer.about": "ስለ እኛ"
 }

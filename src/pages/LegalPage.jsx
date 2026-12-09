@@ -3,7 +3,7 @@
 // They are not legal advice; have them reviewed before a public launch beyond the hackathon.
 import '../styles/components/legal.css';
 
-const UPDATED = '11 November 2026';
+const UPDATED = '9 December 2026';
 const REPO_ISSUES = 'https://github.com/josuekb09/Story-Bridge/issues';
 
 function Contact() {
@@ -96,7 +96,9 @@ function Privacy() {
       <li><b>Reading in your language:</b> when you choose a language under "Read in", your browser sends the post text to Google Translate; if that fails, our server sends it to Google Translate or MyMemory instead. No account details are sent with it. The result is machine output and is labelled as such.</li>
     </ul>
     <h2>On your device</h2>
-    <p>We use your browser's storage to keep you signed in and remember your interface language. No advertising or analytics trackers.</p>
+    <p>We use your browser's storage to keep you signed in, remember your interface language, keep unsaved text of a post you are writing, and remember which site first brought you here (for example "tiktok"). No cookies, advertising or third-party analytics.</p>
+    <h2>Visit counts</h2>
+    <p>To know whether people find Story Bridge, we count visits, page views and sign-ups per day, grouped by the site or campaign that sent the visitor (such as TikTok or Instagram) and by page (such as "stories"). Only these totals are stored: no network address, account, device identifier or cookie is attached to them. If your browser sends "Do Not Track" or "Global Privacy Control", nothing is counted.</p>
     <h2>Your rights</h2>
     <ul>
       <li>See and correct what you posted, and edit your profile, at any time. Ask us for a copy of your data.</li>

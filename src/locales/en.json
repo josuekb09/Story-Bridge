@@ -136,5 +136,6 @@
  "signin.notConfigured": "Sign-in is not configured. Contact the Story Bridge administrator.",
  "signin.back": "Back to Story Bridge",
  "signin.dismiss": "Dismiss",
- "signin.googleError": "Google sign-in could not be started. Try again later."
+ "signin.googleError": "Google sign-in could not be started. Try again later.",
+ "footer.about": "About"
 }

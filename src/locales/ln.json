@@ -107,7 +107,7 @@
  "savedFeed.banner": "Tozali kolakisa masolo oyo ebombami. Bopesi sango ya sika etelemi mwa moke; kotia sango mpe kokota ekoki kosala te sikoyo.",
  "explainer.title": "Ozali sika awa? Makambo misato ya komeka",
  "explainer.s1": "Fungola lisolo mpo na kotánga yango to koyoka yango.",
- "explainer.s2": "Salelá “Tanga na” mpo na kotánga yango na lokótá na yo.",
+ "explainer.s2": "Salelá “Read in” mpo na kotánga yango na lokótá na yo.",
  "explainer.s3": "Kabolá eloko moko ya bonkoko na yo.",
  "explainer.dismiss": "Nasosoli",
  "signin.tagline": "Lisolo na yo, na mongongo na yo, ekatisami na minoko.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Kokota ebongisami te. Benga mokambi ya Story Bridge.",
  "signin.back": "Zonga na Story Bridge",
  "signin.dismiss": "Kanga",
- "signin.googleError": "Kokota na Google ekokaki kobanda te. Meka lisusu na nsima."
+ "signin.googleError": "Kokota na Google ekokaki kobanda te. Meka lisusu na nsima.",
+ "footer.about": "Na ntina na biso"
 }

@@ -107,7 +107,7 @@
  "savedFeed.banner": "À ń ṣàfihàn àwọn ìtàn tí a fipamọ́. Àwọn ìmúdójúìwọ̀n ti dúró fún ìgbà díẹ̀; fífi ìtàn ránṣẹ́ àti wíwọlé lè má ṣiṣẹ́ báyìí.",
  "explainer.title": "Ṣé o jẹ́ tuntun níbí? Nǹkan mẹ́ta láti gbìyànjú",
  "explainer.s1": "Ṣí ìtàn kan láti kà á tàbí láti gbọ́ ọ.",
- "explainer.s2": "Lo “Ka ninu” láti kà á ní èdè rẹ.",
+ "explainer.s2": "Lo “Read in” láti kà á ní èdè rẹ.",
  "explainer.s3": "Pín nǹkan kan láti inú àṣà rẹ.",
  "explainer.dismiss": "Ó yé mi",
  "signin.tagline": "Ìtàn rẹ, ní ohùn ara rẹ, tí ń kọjá èdè.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "A kò tíì ṣètò ìwọlé. Kàn sí alábòójútó Story Bridge.",
  "signin.back": "Padà sí Story Bridge",
  "signin.dismiss": "Pa á dé",
- "signin.googleError": "Ìwọlé Google kò lè bẹ̀rẹ̀. Gbìyànjú lẹ́yìn náà."
+ "signin.googleError": "Ìwọlé Google kò lè bẹ̀rẹ̀. Gbìyànjú lẹ́yìn náà.",
+ "footer.about": "Nípa wa"
 }

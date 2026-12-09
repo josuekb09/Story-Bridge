@@ -107,7 +107,7 @@
  "savedFeed.banner": "Nuy wone ay nettali yu ñu denc. Yeesal yi taxaw nañu ab diir; yónnee ak duggu mënul a dox léegi.",
  "explainer.title": "Yaa ngi bees fii? Ñett lu ngay mën a jéem",
  "explainer.s1": "Ubbil ab léeb ngir jàng ko walla déglu ko.",
- "explainer.s2": "Jëfandikoo “Liir ci” ngir jàng ko ci sa làkk.",
+ "explainer.s2": "Jëfandikoo “Read in” ngir jàng ko ci sa làkk.",
  "explainer.s3": "Séddoo benn lu jóge ci sa aada.",
  "explainer.dismiss": "Dégg naa",
  "signin.tagline": "Sa léeb, ci sa baat, di jàll ci làkk yi.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Dugg bi defaruñu ko. Jokkool ak njiitu Story Bridge.",
  "signin.back": "Dellu ci Story Bridge",
  "signin.dismiss": "Tëj",
- "signin.googleError": "Duggu ak Google mënul a tàmbalee. Jéemaatal ci kanam."
+ "signin.googleError": "Duggu ak Google mënul a tàmbalee. Jéemaatal ci kanam.",
+ "footer.about": "Ci nun"
 }

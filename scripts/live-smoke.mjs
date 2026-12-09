@@ -14,7 +14,9 @@ const fail = message => { failures.push(message); console.log(`FAIL ${message}`)
 
 const health = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(90_000) }).then(async response => ({ status: response.status, body: await response.json().catch(() => null) })).catch(error => ({ status: 0, body: String(error) }));
 report.push({ check: 'health', ...health });
-if (health.status !== 200 || health.body?.db !== 'ok') fail(`/api/health is ${health.status} ${JSON.stringify(health.body)}`);
+// SMOKE_SAVED_FEED=1: the CI rig has no database on purpose, so only the app must be up.
+const savedFeedRig = process.env.SMOKE_SAVED_FEED === '1';
+if (savedFeedRig ? health.body?.app !== 'ok' : (health.status !== 200 || health.body?.db !== 'ok')) fail(`/api/health is ${health.status} ${JSON.stringify(health.body)}`);
 const list = await fetch(`${origin}/api/stories?limit=1`, { signal: AbortSignal.timeout(60_000) }).then(response => response.json()).catch(() => []);
 const storyId = Array.isArray(list) && list[0]?.id;
 if (!storyId) fail('No public story in /api/stories');
@@ -27,6 +29,7 @@ const routes = [
   ['home', '/', 'h1'], ['discover', '/discover', '.post:not(.skeleton)'], ['story', storyId ? `/stories/${storyId}` : '/discover', 'h1'],
   ['cultures', '/cultures', 'h1'], ['culture', '/cultures/za-zulu-beadwork', 'h1'], ['search', '/search?q=zulu', 'h1'],
   ['objects', '/objects', 'h1'], ['guidelines', '/guidelines', 'h1'], ['privacy', '/privacy', 'h1'], ['terms', '/terms', 'h1'],
+  ['about', '/about', 'h1'], ['start', '/start', 'h1'],
   ['share-signed-out', '/share', 'h1'], ['not-found', '/this-page-does-not-exist', 'h1'],
 ];
 const browser = await chromium.launch();
@@ -35,7 +38,8 @@ for (const [device, viewport] of [['desktop', { width: 1440, height: 900 }], ['m
   for (const [name, route, ready] of routes) {
     const page = await context.newPage();
     const errors = [];
-    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    // The not-found page answers HTTP 404 on purpose; Chrome reports that status for the document itself.
+    page.on('console', message => { if (message.type() === 'error' && !(name === 'not-found' && /status of 404/.test(message.text()) && message.location()?.url?.endsWith(route))) errors.push(message.text()); });
     page.on('pageerror', error => errors.push(`pageerror: ${error.message}`));
     const started = Date.now();
     let status = 0;

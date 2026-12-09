@@ -107,7 +107,7 @@
  "savedFeed.banner": "A mostrar histórias guardadas. As atualizações estão em pausa por um momento; publicar e entrar podem ainda não funcionar.",
  "explainer.title": "Novo por aqui? Três coisas para experimentar",
  "explainer.s1": "Abra uma história para ler ou ouvir.",
- "explainer.s2": "Use “Ler em” para ler no seu idioma.",
+ "explainer.s2": "Use “Read in” para ler no seu idioma.",
  "explainer.s3": "Partilhe algo da sua própria cultura.",
  "explainer.dismiss": "Entendi",
  "signin.tagline": "A sua história, na sua própria voz, levada entre línguas.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "O início de sessão não está configurado. Contacte o administrador do Story Bridge.",
  "signin.back": "Voltar ao Story Bridge",
  "signin.dismiss": "Fechar",
- "signin.googleError": "Não foi possível iniciar sessão com o Google. Tente mais tarde."
+ "signin.googleError": "Não foi possível iniciar sessão com o Google. Tente mais tarde.",
+ "footer.about": "Sobre"
 }

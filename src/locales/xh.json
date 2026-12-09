@@ -107,7 +107,7 @@
  "savedFeed.banner": "Kuboniswa amabali agciniweyo. Uhlaziyo oluthe ngqo lumisiwe okwexeshana; ukuthumela nokungena kusenokungasebenzi okwangoku.",
  "explainer.title": "Umtsha apha? Izinto ezintathu onokuzizama",
  "explainer.s1": "Vula ibali ulifunde okanye ulimamele.",
- "explainer.s2": "Sebenzisa “Funda kwi” ukuze ulifunde ngolwimi lwakho.",
+ "explainer.s2": "Sebenzisa “Read in” ukuze ulifunde ngolwimi lwakho.",
  "explainer.s3": "Yabelana ngento evela kwinkcubeko yakho.",
  "explainer.dismiss": "Ndiyaqonda",
  "signin.tagline": "Ibali lakho, ngelizwi lakho, liwela iilwimi.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Ukungena akuqwalaselwanga. Qhagamshelana nomlawuli we-Story Bridge.",
  "signin.back": "Buyela ku-Story Bridge",
  "signin.dismiss": "Vala",
- "signin.googleError": "Ukungena nge-Google akukwazanga ukuqala. Zama kwakhona kamva."
+ "signin.googleError": "Ukungena nge-Google akukwazanga ukuqala. Zama kwakhona kamva.",
+ "footer.about": "Malunga nathi"
 }

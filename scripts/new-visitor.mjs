@@ -56,7 +56,8 @@ try {
     const output = target.locator('.read-in-language-output, .read-in-language-fallback');
     await output.first().waitFor({ timeout: 20_000 });
     timings.translationMs = Date.now() - started;
-    if (!await target.locator('.read-in-language-output').isVisible()) failures.push('translation to French failed');
+    // NEW_VISITOR_TRANSLATION_OPTIONAL=1 (CI): the translation service may be unreachable; the fallback must then show.
+    if (!await target.locator('.read-in-language-output').isVisible()) { if (process.env.NEW_VISITOR_TRANSLATION_OPTIONAL === '1' && await target.locator('.read-in-language-fallback').isVisible()) console.log('note: translation service unreachable; fallback shown'); else failures.push('translation to French failed'); }
     else if (!/automatique|machine/i.test(await target.locator('.post-translation-label').innerText())) failures.push('translation is not labelled as machine output');
     await target.screenshot({ path: path.join(shots, '03-read-in-french-mobile.png') });
   }

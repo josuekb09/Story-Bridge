@@ -26,3 +26,7 @@
 .admin-report-details{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--sand-soft,#f7f2e6);padding:12px;border-radius:10px}
 .admin-report a{color:var(--forest);text-underline-offset:3px}
 @media(max-width:520px){.admin-post{padding:16px}.admin-post-heading{display:block}.admin-post time{display:block}.admin-actions>*{flex:1 1 100%;min-height:44px}}
+.admin-traffic{margin:18px 0;overflow-x:auto}
+.admin-traffic h2{font-size:1.1rem}
+.admin-traffic table{border-collapse:collapse;min-width:320px}
+.admin-traffic th,.admin-traffic td{padding:6px 12px;border-bottom:1px solid var(--line);text-align:left}

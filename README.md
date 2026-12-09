@@ -153,7 +153,7 @@ flowchart LR
   Browser["React + Vite PWA"] --> API["Express API"]
   API --> Supabase["Supabase Auth, Postgres, Storage"]
   API -. "author-requested draft, optional" .-> OpenAI["OpenAI API"]
-  Browser -. "on-demand reader translation" .-> Google["Browser translation service"]
+  Browser -. "on-demand reader translation" .-> Google["Google Translate (browser first, server fallback)"]
 ```
 
 The browser displays public stories and sends account requests to Express. The server checks sessions and access before using Supabase. OpenAI is used only when an author asks for a translation draft and the server has a configured key. Reader translation is requested on demand, leaves the original unchanged and carries a machine-translation label.
@@ -186,6 +186,7 @@ OPENAI_API_KEY
 OPENAI_TRANSLATION_MODEL
 OPENAI_TRANSLATION_FALLBACK_MODEL
 STORY_BRIDGE_OBJECT_ADMIN_ID
+STORY_BRIDGE_ADMIN_IDS    (optional, comma-separated extra admin user ids)
 RESEND_API_KEY
 NOTIFY_FROM
 ADMIN_NOTIFY_EMAIL
@@ -207,6 +208,14 @@ STORY_WRITE_RATE_WINDOW_MS
 - `GET /api/health` returns `{ app, db, storage, savedFeed, version }` (HTTP 503 when the database is down) and never includes secrets.
 - `.github/workflows/keepalive.yml` pings `/api/health` every 10 minutes in daytime (SAST) and once at night so the free Render service is warm and the free Supabase project is not paused.
 - `node scripts/outage-drill.mjs` reproduces an outage locally (unreachable Supabase URL) and measures Discover on a phone.
+- Every response carries an `X-Request-Id`; unexpected errors show it as a reference and log it. Browser errors are reported to the server without personal data.
+
+## Checks
+
+- `npm test`: unit and API tests (no network, synthetic data), including access, rate limits, migration RLS audit and link-preview meta.
+- `node scripts/ci-browser.mjs`: production build with a synthetic saved feed, public routes on desktop and phone plus the new-visitor flow. Runs in GitHub Actions (`ci`) on every push and pull request.
+- `node scripts/live-smoke.mjs` and `node scripts/new-visitor.mjs`: read-only checks of the live site; run nightly by `nightly-live`, which opens an issue on failure.
+- `node scripts/lighthouse-run.mjs <origin> <dir>`: mobile Lighthouse, median of 3 runs. Results and the launch log are in [docs/LAUNCH.md](docs/LAUNCH.md).
 
 ## Moderation & privacy
 
@@ -214,7 +223,9 @@ STORY_WRITE_RATE_WINDOW_MS
 - Signed-in readers can report a post. Moderators can hide or dismiss reports; a report does not reveal the reporter to the author.
 - Story owners can withdraw or permanently delete posts. Account deletion removes the profile, posts and associated files.
 - The server checks account sessions. Supabase row-level security protects account data; private media is served through authenticated API routes.
-- Uploaded images are re-encoded and stripped of embedded metadata. Stories can show sources, photo credit and licence.
+- Uploaded images are re-encoded and stripped of embedded metadata; audio is checked by its first bytes. Stories can show sources, photo credit and licence.
+- Requests are rate limited per address and per account; new accounts can create 3 posts a day until one is approved, and post text may contain at most 3 links.
+- Visit counts are cookie-free daily totals by source and page; no address, account or device id is stored, and Do Not Track is respected.
 
 ## Known limits
 

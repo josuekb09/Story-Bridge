@@ -588,7 +588,7 @@ test('admin statistics return file-store counts and reject non-admin accounts',a
   const {base,server}=await serverFor(store,undefined,{objectAdminId:'admin-user'});t.after(()=>{server.close();fs.rmSync(directory,{recursive:true,force:true});});
   assert.equal((await fetch(`${base}/api/admin/stats`,{headers:auth('reader')})).status,403);
   const response=await fetch(`${base}/api/admin/stats`,{headers:auth('admin-user')});assert.equal(response.status,200);
-  assert.deepEqual(await response.json(),{accounts:2,profilesCompleted:1,publicPosts:1,pendingFirstPosts:1,openReports:1});
+  const {traffic,...counts}=await response.json();assert.deepEqual(counts,{accounts:2,profilesCompleted:1,publicPosts:1,pendingFirstPosts:1,openReports:1});assert.deepEqual(traffic.sources,[]);
 });
 
 test('admin notifier sends a branded Resend payload with private configuration omitted from logs',async()=>{

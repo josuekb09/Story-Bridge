@@ -107,7 +107,7 @@
  "savedFeed.banner": "Ana nuna labaran da aka adana. An dakatar da sabuntawa na ɗan lokaci; sabbin rubutu da shiga ƙila ba za su yi aiki ba tukuna.",
  "explainer.title": "Sabon zuwa? Abubuwa uku da za ka gwada",
  "explainer.s1": "Buɗe labari don karanta shi ko sauraron sa.",
- "explainer.s2": "Yi amfani da “Karanta a cikin” don karanta shi a harshenka.",
+ "explainer.s2": "Yi amfani da “Read in” don karanta shi a harshenka.",
  "explainer.s3": "Raba wani abu daga al’adarka.",
  "explainer.dismiss": "Na gane",
  "signin.tagline": "Labarinka, da muryarka, yana ƙetare harsuna.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Ba a saita shiga ba. Tuntuɓi mai kula da Story Bridge.",
  "signin.back": "Koma zuwa Story Bridge",
  "signin.dismiss": "Rufe",
- "signin.googleError": "Ba a iya fara shiga da Google ba. Sake gwadawa daga baya."
+ "signin.googleError": "Ba a iya fara shiga da Google ba. Sake gwadawa daga baya.",
+ "footer.about": "Game da mu"
 }

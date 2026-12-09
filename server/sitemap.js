@@ -1,4 +1,5 @@
 import { OBJECT_RECORDS } from '../src/object-records.js';
+import { SHOWCASE } from '../src/data/showcase.js';
 
 const SITE_ORIGIN = 'https://story-bridge.onrender.com';
 const xmlEscape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
@@ -13,6 +14,9 @@ export function createSitemapXml(storyIds = []) {
     '/guidelines',
     '/terms',
     '/privacy',
+    '/about',
+    '/start',
+    ...SHOWCASE.map(item => `/cultures/${encodeURIComponent(item.id)}`),
     ...OBJECT_RECORDS.map(record => `/objects/${encodeURIComponent(record.id)}`),
     ...storyIds.map(id => `/stories/${encodeURIComponent(id)}`),
   ];

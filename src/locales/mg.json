@@ -107,7 +107,7 @@
  "savedFeed.banner": "Tantara voatahiry no aseho. Mijanona vetivety ny fanavaozana; mety tsy mandeha aloha ny fandefasana sy ny fidirana.",
  "explainer.title": "Vaovao eto ve ianao? Zavatra telo azo andramana",
  "explainer.s1": "Sokafy tantara iray mba hamakiana na hihainoana azy.",
- "explainer.s2": "Ampiasao ny “Vakio ao amin'ny” mba hamakiana azy amin’ny fiteninao.",
+ "explainer.s2": "Ampiasao ny “Read in” mba hamakiana azy amin’ny fiteninao.",
  "explainer.s3": "Zarao zavatra avy amin’ny kolontsainao.",
  "explainer.dismiss": "Azoko",
  "signin.tagline": "Ny tantaranao, amin’ny feonao, mamakivaky fiteny.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Tsy voaomana ny fidirana. Mifandraisa amin’ny mpitantana ny Story Bridge.",
  "signin.back": "Hiverina any amin’ny Story Bridge",
  "signin.dismiss": "Akatona",
- "signin.googleError": "Tsy afaka natomboka ny fidirana amin’ny Google. Andramo indray rehefa afaka kelikely."
+ "signin.googleError": "Tsy afaka natomboka ny fidirana amin’ny Google. Andramo indray rehefa afaka kelikely.",
+ "footer.about": "Momba anay"
 }

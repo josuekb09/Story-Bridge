@@ -107,7 +107,7 @@
  "savedFeed.banner": "Seenaawwan olkaa'aman agarsiifamaa jiru. Haaromsi kallattii yeroof dhaabateera; maxxansuu fi seenuun ammaaf hojjechuu dhiisuu danda'u.",
  "explainer.title": "Asitti haaraadhaa? Wantoota sadii yaaluuf",
  "explainer.s1": "Seenaa tokko banii dubbisi ykn dhaggeeffadhu.",
- "explainer.s2": "Afaan keetiin dubbisuuf “… keessatti dubbisi” tuqi.",
+ "explainer.s2": "Afaan keetiin dubbisuuf “Read in” fayyadami.",
  "explainer.s3": "Aadaa kee irraa waan tokko qooddadhu.",
  "explainer.dismiss": "Hubadheera",
  "signin.tagline": "Seenaa kee, sagalee keetiin, afaanota keessa darba.",
@@ -132,5 +132,6 @@
  "signin.notConfigured": "Seenni hin qindaa’in. Bulchaa Story Bridge quunnamaa.",
  "signin.back": "Gara Story Bridge deebi’i",
  "signin.dismiss": "Cufi",
- "signin.googleError": "Google’n seenuun jalqabuu hin dandeenye. Booda yaali."
+ "signin.googleError": "Google’n seenuun jalqabuu hin dandeenye. Booda yaali.",
+ "footer.about": "Waa’ee keenya"
 }
