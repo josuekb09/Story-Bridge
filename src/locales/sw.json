@@ -103,5 +103,6 @@
  "audience.heading": "Nani anaweza kuona hadithi hii?",
  "audience.whoCanSee": "Nani anaweza kuona hii: {choice}",
  "audience.pending": "Nani anaweza kuona hili: Mimi pekee (mpaka msimamizi aidhinishe kama {choice})",
- "audience.aiUnavailable": "Rasimu za AI hazipatikani kwa sasa. Andika tafsiri mwenyewe; wasomaji bado wanaweza kutumia Soma katika lugha yangu."
+ "audience.aiUnavailable": "Rasimu za AI hazipatikani kwa sasa. Andika tafsiri mwenyewe; wasomaji bado wanaweza kutumia Soma katika lugha yangu.",
+ "savedFeed.banner": "Inaonyesha hadithi zilizohifadhiwa. Masasisho ya moja kwa moja yamesimama kwa muda; kuchapisha na kuingia huenda visifanye kazi bado."
 }

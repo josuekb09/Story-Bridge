@@ -38,3 +38,6 @@ pnpm-debug.log*
 playwright-browsers/
 ms-playwright/
 playwright/.cache/
+
+# Saved public feed written at build/run time (public data only)
+/.snapshot/

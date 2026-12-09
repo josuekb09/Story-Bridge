@@ -103,5 +103,6 @@
  "audience.heading": "Ndiani angaone nyaya iyi?",
  "audience.whoCanSee": "Ndiani anogona kuona izvi: {choice}",
  "audience.pending": "Ndiani anogona kuona izvi: Ini chete (kusvikira mutongi abvumira kuti {choice})",
- "audience.aiUnavailable": "AI zvinyorwa hazvisati zvave kuwanikwa. Nyora shanduro iwe pachako; vaverengi vachiri kukwanisa kushandisa Verenga mumutauro wangu."
+ "audience.aiUnavailable": "AI zvinyorwa hazvisati zvave kuwanikwa. Nyora shanduro iwe pachako; vaverengi vachiri kukwanisa kushandisa Verenga mumutauro wangu.",
+ "savedFeed.banner": "Tiri kuratidza nyaya dzakachengetwa. Zvitsva zvamiswa kwechinguva; kutumira nekupinda zvingasashanda parizvino."
 }

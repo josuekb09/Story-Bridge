@@ -20,8 +20,10 @@ const requiredEnv = {
   npm_config_cache: path.join(root, '_npm-cache'),
   PLAYWRIGHT_BROWSERS_PATH: path.join(root, '.test-data', 'playwright-browsers'),
 };
+// Windows paths are case-insensitive and shells disagree on the drive letter's case.
+const samePath = (a, b) => process.platform === 'win32' ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
 for (const [key, value] of Object.entries(requiredEnv)) {
-  if (path.resolve(process.env[key] || '') !== path.resolve(value)) throw new Error(`${key} must point inside this project to ${value}`);
+  if (!samePath(process.env[key] || '', value)) throw new Error(`${key} must point inside this project to ${value}`);
 }
 
 const runId = new Date().toISOString().replace(/[:.]/g, '-');

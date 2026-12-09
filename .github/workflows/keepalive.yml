@@ -1,0 +1,32 @@
+# Keeps the free Render service warm in African daytime and touches Supabase daily so the
+# free project is not paused for inactivity. /api/health runs one tiny database read.
+# Free-tier facts: Render free sleeps after 15 min idle and has 750 instance hours/month;
+# 16 h/day awake ≈ 500 h. GitHub may delay scheduled runs by several minutes and disables
+# schedules after 60 days without repository activity (re-enable in the Actions tab).
+name: keep-alive
+
+on:
+  schedule:
+    - cron: '*/10 3-19 * * *'   # every 10 min, 05:00–21:59 SAST (UTC+2)
+    - cron: '17 0 * * *'        # once at night, so Supabase sees activity every day
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/health (allows a 60 s cold start)
+        env:
+          SITE: https://story-bridge.onrender.com
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -s -o body.json -w '%{http_code}' --max-time 90 "$SITE/api/health" || echo 000)
+            echo "attempt $attempt: HTTP $code $(cat body.json 2>/dev/null | head -c 300)"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "::error::Story Bridge health check failed (HTTP $code). Check Render and Supabase."
+          exit 1

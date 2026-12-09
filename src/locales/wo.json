@@ -103,5 +103,6 @@
  "audience.heading": "Kan moo mana gis jaar-jaar bii?",
  "audience.whoCanSee": "Kan moo mana gis lii: {choice}",
  "audience.pending": "Kan moo mëna gis lii: Man kese (ba moderatër bi nangu ko ni {choice})",
- "audience.aiUnavailable": "AI brochure yi amul ci diir bu gàtt. Binndal tekki bi sa bopp; jàngkat yi mën nañu ba leegi jëfandikoo Liir ci sama làkk."
+ "audience.aiUnavailable": "AI brochure yi amul ci diir bu gàtt. Binndal tekki bi sa bopp; jàngkat yi mën nañu ba leegi jëfandikoo Liir ci sama làkk.",
+ "savedFeed.banner": "Nuy wone ay nettali yu ñu denc. Yeesal yi taxaw nañu ab diir; yónnee ak duggu mënul a dox léegi."
 }

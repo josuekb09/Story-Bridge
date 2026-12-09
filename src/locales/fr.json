@@ -107,5 +107,6 @@
  "readIn": "Lire en",
  "readLanguagePicker": "Langue de lecture",
  "translationUnavailable": "La traduction n'est pas disponible pour le moment.",
- "tryAgain": "Réessayer"
+ "tryAgain": "Réessayer",
+ "savedFeed.banner": "Histoires enregistrées affichées. Les mises à jour sont en pause."
 }

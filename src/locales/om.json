@@ -103,5 +103,6 @@
  "audience.heading": "Eenyutu seenaa kana arguu danda'a?",
  "audience.whoCanSee": "Eenyuutu kana arguu danda'a: {choice} .",
  "audience.pending": "Kana eenyutu arguu danda'a: Ana qofa (hanga moderator tokko {choice} jedhee raggaasisutti)",
- "audience.aiUnavailable": "Wixineen AI yeroodhaaf hin argamu. Hiikkaa ofii keetii barreessi; dubbistoonni ammas Afaan kootiin Dubbisi fayyadamuu ni danda'u."
+ "audience.aiUnavailable": "Wixineen AI yeroodhaaf hin argamu. Hiikkaa ofii keetii barreessi; dubbistoonni ammas Afaan kootiin Dubbisi fayyadamuu ni danda'u.",
+ "savedFeed.banner": "Seenaawwan olkaa'aman agarsiifamaa jiru. Haaromsi kallattii yeroof dhaabateera; maxxansuu fi seenuun ammaaf hojjechuu dhiisuu danda'u."
 }

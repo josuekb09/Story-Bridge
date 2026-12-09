@@ -103,5 +103,6 @@
  "audience.heading": "Quem pode ver esta história?",
  "audience.whoCanSee": "Quem pode ver isto: {choice}",
  "audience.pending": "Quem pode ver isto: Somente eu (até que um moderador aprove como {choice})",
- "audience.aiUnavailable": "Os rascunhos de AI estão temporariamente indisponíveis. Escreva você mesmo a tradução; os leitores ainda podem usar o Read no meu idioma."
+ "audience.aiUnavailable": "Os rascunhos de AI estão temporariamente indisponíveis. Escreva você mesmo a tradução; os leitores ainda podem usar o Read no meu idioma.",
+ "savedFeed.banner": "A mostrar histórias guardadas. As atualizações estão em pausa por um momento; publicar e entrar podem ainda não funcionar."
 }

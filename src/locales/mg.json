@@ -103,5 +103,6 @@
  "audience.heading": "Iza no mahita ity tantara ity?",
  "audience.whoCanSee": "Iza no mahita ity: {choice}",
  "audience.pending": "Iza no mahita ity: Izaho ihany (mandra-pankatoavan'ny mpandrindra azy ho {choice})",
- "audience.aiUnavailable": "AI dia tsy misy vonjimaika. Manorata ny dikanteny ho anao; mbola afaka mampiasa ny Read amin'ny fiteniko ny mpamaky."
+ "audience.aiUnavailable": "AI dia tsy misy vonjimaika. Manorata ny dikanteny ho anao; mbola afaka mampiasa ny Read amin'ny fiteniko ny mpamaky.",
+ "savedFeed.banner": "Tantara voatahiry no aseho. Mijanona vetivety ny fanavaozana; mety tsy mandeha aloha ny fandefasana sy ny fidirana."
 }

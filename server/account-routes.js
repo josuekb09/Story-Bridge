@@ -10,6 +10,8 @@ import { validateTranslationEntry } from '../src/share-validation.js';
 import { createFeedThumbnail, createImageVariant, IMAGE_MAX_BYTES, normalizePostMetadata, validateAndReencodeImage, validateImageMetadata, validatePostMetadata } from './post-content.js';
 import { sendSitemap } from './sitemap.js';
 import { createAdminEmail, isAdminNotifyConfigured, notifyAdmin, scheduleAdminNotification } from './admin-notify.js';
+import { withDeadline } from './resilience.js';
+import { createPublicSnapshot } from './public-snapshot.js';
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 // Busboy uses defCharset for text field values and defParamCharset for part-header parameters.
@@ -59,9 +61,9 @@ const clean = (row, owner = false, profile = null, includeAvatar = false, authMe
 };
 const imageVariantStorageKey = (media, width) => `${media.sha256}-${media.storage_key}-${width}-v1`;
 const thumbnailStorageKey = media => imageVariantStorageKey(media, 640);
-const cleanPost = async (row, owner = false, store, profile = null, includeAvatar = false, authMetadata = null) => ({
+const cleanPost = async (row, owner = false, store, profile = null, includeAvatar = false, authMetadata = null, mediaRows = null) => ({
   ...clean(row, owner, profile, includeAvatar, authMetadata),
-  images:(await store.listPostMedia?.(row.id)||[]).filter(media=>media.kind==='image').map(media=>{
+  images:(mediaRows||await store.listPostMedia?.(row.id)||[]).filter(media=>media.kind==='image').map(media=>{
     const width=media.width||640,height=media.height||480,scale=Math.min(1,640/width,640/height);
     const url=`/api/posts/${row.id}/media/${encodeURIComponent(media.storage_key)}`;
     const large=Math.max(width,height)>1280;
@@ -76,8 +78,15 @@ const cleanPosts = async (rows, owner, store, includeAvatar = () => false) => {
   const profiles = new Map((profileRows || []).filter(Boolean).map(profile => [profile.user_id, profile]));
   const missingProfileNames = userIds.filter(userId => !cleanName(profiles.get(userId)?.display_name)
     && rows.some(row => row.owner_user_id === userId && !isCommunityMemberPost(row)));
-  const metadata = await authMetadataFor(store, missingProfileNames);
-  return Promise.all(rows.map(row => cleanPost(row, owner, store, profiles.get(row.owner_user_id) || null, includeAvatar(row), metadata.get(row.owner_user_id) || null)));
+  const [metadata, mediaByPost] = await Promise.all([
+    authMetadataFor(store, missingProfileNames),
+    store.listPostMediaForPosts && rows.length ? store.listPostMediaForPosts(rows.map(row => row.id)).then(list => {
+      const grouped = new Map(rows.map(row => [row.id, []]));
+      for (const media of list || []) grouped.get(media.post_id)?.push(media);
+      return grouped;
+    }) : null,
+  ]);
+  return Promise.all(rows.map(row => cleanPost(row, owner, store, profiles.get(row.owner_user_id) || null, includeAvatar(row), metadata.get(row.owner_user_id) || null, mediaByPost?.get(row.id) || null)));
 };
 const cleanSinglePost = async (row, owner, store, includeAvatar = false) => {
   const profile = row?.owner_user_id && store.profile ? await store.profile(row.owner_user_id) : null;
@@ -87,15 +96,39 @@ const cleanSinglePost = async (row, owner, store, includeAvatar = false) => {
   return cleanPost(row, owner, store, profile, includeAvatar, metadata.get(row.owner_user_id) || null);
 };
 
-export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured } = {}) {
-  let publicListCache = null;
-  const listPublicRows = async () => {
-    if (publicListCache && publicListCache.expiresAt > Date.now()) return publicListCache.rows;
-    const rows = await store.listPublic();
-    publicListCache = { rows, expiresAt: Date.now() + 30_000 };
-    return rows;
+export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured, snapshot = createPublicSnapshot(), feedDeadlineMs = 2500, version = 'dev' } = {}) {
+  // Signed-out feed: every public post as signed-out visitors see it, newest first. It is
+  // cached for 30 s, shared by concurrent requests, and each good copy is saved to the
+  // snapshot that is served (labelled as saved) whenever the database cannot answer.
+  let publicFeedCache = null, publicFeedLoad = null;
+  const buildPublicFeed = async () => {
+    const [access, sourceRows] = await Promise.all([objectAccessList(), store.listPublic()]);
+    const restricted = new Set(access.filter(item => item.access === 'Community only').map(item => item.id));
+    const rows = sourceRows.filter(row => row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review' && row.access !== 'Community only' && (!row.object_id || !restricted.has(row.object_id))).sort(newestFirst);
+    const posts = await cleanPosts(rows, false, store, () => true);
+    snapshot.save(posts, { objectAccess: access });
+    return posts;
   };
-  const invalidatePublicList = () => { publicListCache = null; };
+  const publicFeed = () => {
+    if (publicFeedCache && publicFeedCache.expiresAt > Date.now()) return Promise.resolve(publicFeedCache.posts);
+    if (!publicFeedLoad) {
+      publicFeedLoad = buildPublicFeed()
+        .then(posts => { publicFeedCache = { posts, expiresAt: Date.now() + 30_000 }; return posts; })
+        .finally(() => { publicFeedLoad = null; });
+      publicFeedLoad.catch(() => {});
+    }
+    return withDeadline(publicFeedLoad, feedDeadlineMs);
+  };
+  // A change that can hide a post rebuilds the feed (and so the saved copy) straight away,
+  // so a withdrawn or deleted post does not linger in the snapshot.
+  const invalidatePublicList = () => { publicFeedCache = null; setTimeout(() => publicFeed().catch(() => {}), 0).unref?.(); };
+  const savedFeed = () => snapshot.get();
+  const markSaved = (res, saved) => { if (saved?.savedAt) res.set('X-Story-Bridge-Saved', saved.savedAt); return res.set('Cache-Control', 'no-store'); };
+  const pageOf = (items, cursor, limit, createdAt = item => item.createdAt) => {
+    const rows = items.filter(item => !cursor || Date.parse(createdAt(item)) < cursor.createdAt || Date.parse(createdAt(item)) === cursor.createdAt && String(item.id) < cursor.id);
+    const selected = rows.slice(0, limit);
+    return { selected, nextCursor: rows.length > limit ? Buffer.from(JSON.stringify({ createdAt: createdAt(selected.at(-1)), id: selected.at(-1).id })).toString('base64url') : '' };
+  };
   const thumbnailJobs = new Map();
   const audioUpload = multer({ ...UTF8_MULTIPART, storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 }, fileFilter: (_req, file, cb) => /^audio\/[a-z0-9.+-]+$/i.test(file.mimetype) ? cb(null, true) : cb(Object.assign(new Error('invalid audio'), { code: 'INVALID_AUDIO' })) });
   const avatarUpload = multer({ ...UTF8_MULTIPART, storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 }, fileFilter: (_req, file, cb) => /^image\/(jpeg|png|webp)$/i.test(file.mimetype) ? cb(null, true) : cb(Object.assign(new Error('invalid image'), { code: 'INVALID_IMAGE' })) });
@@ -114,18 +147,35 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   const ownerOnly = async (req, res, next) => {
     try {
       const row = await store.get(req.params.id);
-      if (!row) return res.sendStatus(404);
+      const authDown = () => res.status(503).json({ error: 'Sign-in verification is temporarily unavailable.' });
+      if (!row) return req.authUnavailable ? authDown() : res.sendStatus(404);
       const owner = req.account?.id && row.owner_user_id === req.account.id;
-      if (!owner && !(row.status === 'shared' && row.visibility === 'public')) return res.sendStatus(404);
+      if (!owner && !(row.status === 'shared' && row.visibility === 'public')) return req.authUnavailable ? authDown() : res.sendStatus(404);
       req.story = row; req.isStoryOwner = !!owner; next();
-    } catch { res.status(503).json({ error: 'Story storage is unavailable.' }); }
+    } catch {
+      // Reads of a public story fall back to the saved copy; writes never do.
+      const saved = req.method === 'GET' && !req.path.endsWith('/audio') ? snapshot.find(req.params.id) : null;
+      if (saved) return markSaved(res, savedFeed()).json(saved);
+      res.status(503).json({ error: 'Story storage is unavailable.' });
+    }
   };
   const optionalSession = async (req, res, next) => {
     const match = req.get('authorization')?.match(/^Bearer ([\w.-]+)$/);
     if (!match) return next();
-    try { req.account = await verify(match[1]); next(); }
-    catch (error) { return error.message === 'key-discovery-failed' ? res.status(503).json({error:'Sign-in verification is temporarily unavailable.'}) : next(); }
+    // If keys cannot be fetched (auth outage) the visitor still gets the public view.
+    try { req.account = await verify(match[1]); }
+    catch (error) { req.account = undefined; req.authUnavailable = error.message === 'key-discovery-failed'; }
+    next();
   };
+  let healthCache = null;
+  app.get('/api/health', async (_req, res) => {
+    if (!healthCache || healthCache.expiresAt < Date.now()) {
+      const checks = store.health ? await withDeadline(store.health(), 3200).catch(() => ({ db: 'down', storage: 'down' })) : { db: 'ok', storage: 'ok' };
+      healthCache = { checks, expiresAt: Date.now() + 10_000 };
+    }
+    const saved = savedFeed();
+    res.set('Cache-Control', 'no-store').status(healthCache.checks.db === 'ok' ? 200 : 503).json({ app: 'ok', ...healthCache.checks, savedFeed: saved ? { posts: saved.posts.length, savedAt: saved.savedAt } : null, version });
+  });
   app.get('/api/account/config', (_req, res) => res.json({ account: true, url: config.url, publishableKey: config.publishableKey, google: config.google, email: config.email, emailCodeLength: config.emailCodeLength, brand: 'Story Bridge' }));
   app.post('/api/translation-draft', session, rateLimit, translationDraftHandler(draftTranslation));
   app.get('/api/account/profile', session, async (req, res) => { try { const profile=await store.profile(req.account.id)||{display_name:'',country:'',languages:[]};const {avatar_key,...safe}=profile;res.json({...safe,avatar_url:avatar_key?'/api/account/profile/avatar':''}); } catch { res.status(503).json({ error: 'Profile storage is unavailable.' }); } });
@@ -135,7 +185,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     const country=typeof req.body?.country==='string'?req.body.country.trim():'';
     const languages=req.body?.languages;
     if(country.length>100||languages!==undefined&&(!Array.isArray(languages)||languages.length>12||languages.some(item=>typeof item!=='string'||item.trim().length>60)))return res.status(400).json({error:'Check the country and language fields.'});
-    try { const saved=await store.saveProfile(req.account.id,{display_name:name,country,languages:languages||[]});const {avatar_key,...safe}=saved;res.json(safe); } catch { res.status(503).json({ error: 'Profile storage is unavailable.' }); }
+    try { const saved=await store.saveProfile(req.account.id,{display_name:name,country,languages:languages||[]});invalidatePublicList();const {avatar_key,...safe}=saved;res.json(safe); } catch { res.status(503).json({ error: 'Profile storage is unavailable.' }); }
   });
   app.post('/api/account/welcome-complete',session,rateLimit,async(req,res)=>{
     try {
@@ -149,9 +199,9 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     if(!req.file)return res.status(400).json({error:'Choose a profile photo.'});
     let prepared;try{if(req.file.buffer.length>2*1024*1024)return res.status(413).json({error:'Profile photos are limited to 2 MB.'});prepared=await validateAndReencodeImage(req.file.buffer)}catch{return res.status(400).json({error:'The photo must be a valid JPEG, PNG or WebP image.'})}
     const key=crypto.randomUUID();
-    try{const old=await store.profile(req.account.id);await store.putProfileAvatar(key,prepared.buffer);const saved=await store.saveProfile(req.account.id,{...(old||{}),avatar_key:key});if(old?.avatar_key)await store.removeProfileAvatar(old.avatar_key).catch(()=>{});res.json({avatar_url:'/api/account/profile/avatar',width:prepared.width,height:prepared.height})}catch{return res.status(503).json({error:'Profile photo could not be saved.'})}
+    try{const old=await store.profile(req.account.id);await store.putProfileAvatar(key,prepared.buffer);const saved=await store.saveProfile(req.account.id,{...(old||{}),avatar_key:key});if(old?.avatar_key)await store.removeProfileAvatar(old.avatar_key).catch(()=>{});invalidatePublicList();res.json({avatar_url:'/api/account/profile/avatar',width:prepared.width,height:prepared.height})}catch{return res.status(503).json({error:'Profile photo could not be saved.'})}
   }));
-  app.delete('/api/account/profile/avatar',session,rateLimit,async(req,res)=>{try{const profile=await store.profile(req.account.id);if(profile?.avatar_key)await store.removeProfileAvatar(profile.avatar_key);const {avatar_key,...safe}=await store.saveProfile(req.account.id,{...(profile||{}),avatar_key:null});res.json({...safe,avatar_url:''})}catch{return res.status(503).json({error:'Profile photo could not be removed.'})}});
+  app.delete('/api/account/profile/avatar',session,rateLimit,async(req,res)=>{try{const profile=await store.profile(req.account.id);if(profile?.avatar_key)await store.removeProfileAvatar(profile.avatar_key);const {avatar_key,...safe}=await store.saveProfile(req.account.id,{...(profile||{}),avatar_key:null});invalidatePublicList();res.json({...safe,avatar_url:''})}catch{return res.status(503).json({error:'Profile photo could not be removed.'})}});
   app.get('/api/account/profile/avatar',session,async(req,res)=>{try{const profile=await store.profile(req.account.id);if(!profile?.avatar_key)return res.sendStatus(404);const image=await store.getProfileAvatar(profile.avatar_key);res.set('X-Content-Type-Options','nosniff').set('Cache-Control','private, no-store').type('image/webp').send(image.buffer)}catch{return res.sendStatus(404)}});
   app.delete('/api/account',session,rateLimit,async(req,res)=>{try{await store.deleteAccount(req.account.id);invalidatePublicList();return res.sendStatus(204)}catch{return res.status(503).json({error:'Your account could not be deleted. Try again.'})}});
   app.post('/api/account/claim/:id', session, rateLimit, async (req, res) => {
@@ -178,16 +228,26 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     return OBJECT_IDS.map(id => ({ id, access: rows.find(row => row.id === id)?.access || 'Public' }));
   };
   app.get('/sitemap.xml', async (_req, res) => {
-    try {
-      const objectAccess = await objectAccessList();
-      const restricted = new Set(objectAccess.filter(item => item.access === 'Community only').map(item => item.id));
-      const rows = (await store.listPublic()).filter(row => row.visibility === 'public' && row.status === 'shared' && row.access !== 'Community only' && (!row.object_id || !restricted.has(row.object_id)));
-      return sendSitemap(res, rows.map(row => row.id));
-    } catch { return res.status(503).type('text/plain').send('Sitemap is temporarily unavailable.'); }
+    try { return sendSitemap(res, (await publicFeed()).map(post => post.id)); }
+    catch {
+      const saved = savedFeed();
+      if (saved) return sendSitemap(res, saved.posts.map(post => post.id));
+      return res.status(503).type('text/plain').send('Sitemap is temporarily unavailable.');
+    }
+  });
+  // Public data only (the signed-out feed). Used by the build step to ship a saved copy.
+  app.get('/api/public-snapshot', rateLimit, async (_req, res) => {
+    try { const posts = await publicFeed(); return res.set('Cache-Control', 'no-store').json({ savedAt: new Date().toISOString(), posts, objectAccess: savedFeed()?.objectAccess || [] }); }
+    catch { const saved = savedFeed(); return saved ? markSaved(res, saved).json(saved) : res.status(503).json({ error: 'Story storage is unavailable.' }); }
   });
   app.get('/api/objects', optionalSession, async (req, res) => {
     try { res.json({ objects: await objectAccessList(), canManage: !!objectAdminId && req.account?.id === objectAdminId }); }
-    catch { res.status(503).json({ error: 'Object access settings are unavailable.' }); }
+    catch {
+      // Use the saved settings; with none, fail closed so a members-only record stays redacted.
+      const saved = savedFeed()?.objectAccess;
+      const objects = OBJECT_IDS.map(id => ({ id, access: Array.isArray(saved) ? saved.find(item => item.id === id)?.access || 'Public' : 'Community only' }));
+      markSaved(res, savedFeed() || { savedAt: '' }).json({ objects, canManage: false });
+    }
   });
   app.put('/api/objects/:id/access', session, rateLimit, async (req, res) => {
     if (!objectAdminId || req.account.id !== objectAdminId) return res.sendStatus(403);
@@ -291,28 +351,39 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       return res.status(503).json({error:'Post could not be kept private.'});
     }
   });
-  app.get('/api/stories', optionalSession, async (req, res) => { try {
-    const limitValue=Number(req.query.limit||10),limit=Number.isInteger(limitValue)?Math.max(1,Math.min(10,limitValue)):10;
+  app.get('/api/stories', optionalSession, async (req, res) => {
+    const limitValue=Number(req.query.limit||12),limit=Number.isInteger(limitValue)?Math.max(1,Math.min(24,limitValue)):12;
     const cursorValue=typeof req.query.cursor==='string'?req.query.cursor:'';
     const cursor=cursorValue?decodeStoryCursor(cursorValue):null;
     if(cursorValue&&!cursor)return res.status(400).json({error:'Invalid story cursor.'});
-    const access = await objectAccessList();
-    const restricted = new Set(access.filter(item=>item.access==='Community only').map(item=>item.id));
-    const sourceRows = req.account ? await store.listPublic() : await listPublicRows();
-    const rows = sourceRows.filter(row => (!!req.account||row.access!=='Community only')&&(!row.object_id || !restricted.has(row.object_id) || !!req.account))
-      .sort(newestFirst)
-      .filter(row => !cursor || Date.parse(row.created_at)<cursor.createdAt || Date.parse(row.created_at)===cursor.createdAt&&String(row.id)<cursor.id);
-    const pageRows=rows.slice(0,limit+1),hasMore=pageRows.length>limit,selectedRows=pageRows.slice(0,limit);
-    const posts = await cleanPosts(selectedRows,false,store,
-      row => row.moderation_status!=='pending_review' && row.access!=='Community only' && (!row.object_id || !restricted.has(row.object_id)));
-    const payload=posts.map(post => post.objectId && restricted.has(post.objectId) ? { ...post, mediaRequiresSession: true } : post);
-    const nextCursor=hasMore?encodeStoryCursor(selectedRows.at(-1)):'';
-    if(nextCursor)res.set('X-Next-Cursor',nextCursor);
-    const etag=`"${sha256(JSON.stringify({items:payload,nextCursor}))}"`;
-    res.set('ETag',etag).set('Cache-Control',req.account?'private, no-store':'public, max-age=0, must-revalidate');
-    if(req.get('if-none-match')?.split(',').map(value=>value.trim()).includes(etag))return res.status(304).end();
-    res.json(payload);
-  } catch { res.status(503).json({ error: 'Story storage is unavailable.' }); } });
+    const sendPage=(payload,nextCursor,cacheControl)=>{
+      if(nextCursor)res.set('X-Next-Cursor',nextCursor);
+      const etag=`"${sha256(JSON.stringify({items:payload,nextCursor}))}"`;
+      res.set('ETag',etag).set('Cache-Control',cacheControl);
+      if(req.get('if-none-match')?.split(',').map(value=>value.trim()).includes(etag))return res.status(304).end();
+      return res.json(payload);
+    };
+    try {
+      if(!req.account){
+        const {selected,nextCursor}=pageOf(await publicFeed(),cursor,limit);
+        return sendPage(selected,nextCursor,'public, max-age=0, must-revalidate');
+      }
+      const [access,sourceRows]=await withDeadline(Promise.all([objectAccessList(),store.listPublic()]),feedDeadlineMs);
+      const restricted = new Set(access.filter(item=>item.access==='Community only').map(item=>item.id));
+      const rows = sourceRows.filter(row => row.moderation_status!=='pending_review').sort(newestFirst);
+      const {selected:selectedRows,nextCursor}=pageOf(rows,cursor,limit,row=>row.created_at);
+      const posts = await cleanPosts(selectedRows,false,store,
+        row => row.moderation_status!=='pending_review' && row.access!=='Community only' && (!row.object_id || !restricted.has(row.object_id)));
+      const payload=posts.map(post => post.objectId && restricted.has(post.objectId) ? { ...post, mediaRequiresSession: true } : post);
+      return sendPage(payload,nextCursor,'private, no-store');
+    } catch {
+      const saved=savedFeed();
+      if(!saved)return res.status(503).json({ error: 'Story storage is unavailable.' });
+      const {selected,nextCursor}=pageOf(saved.posts,cursor,limit);
+      if(nextCursor)res.set('X-Next-Cursor',nextCursor);
+      return markSaved(res,saved).json(selected);
+    }
+  });
   app.get('/api/mine', session, async (req, res) => { try { const rows=(await store.listMine(req.account.id)).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));const restricted=new Set((await objectAccessList()).filter(item=>item.access==='Community only').map(item=>item.id));const posts=await cleanPosts(rows,true,store);res.json(posts.map(post=>post.objectId&&restricted.has(post.objectId)?{...post,mediaRequiresSession:true}:post)); } catch { res.status(503).json({ error: 'Story storage is unavailable.' }); } });
   app.post('/api/stories', session, rateLimit, limitPostBody, parsePostUpload, async (req, res) => {
     const b = req.body || {};
@@ -393,11 +464,20 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
         if(!job){job=loadOrCreate();thumbnailJobs.set(thumbnailKey,job);}
         try{image=await job}finally{if(thumbnailJobs.get(thumbnailKey)===job)thumbnailJobs.delete(thumbnailKey)}
       }else image=await store.getPostImage(item.storage_key);
+      if(isPublic)snapshot.writeMedia(item.storage_key,variant,image.buffer);
       res.set('X-Content-Type-Options', 'nosniff')
         .set('Cache-Control', isPublic ? 'public, max-age=31536000, immutable' : 'private, no-store')
         .type(image.mime)
         .send(image.buffer);
-    } catch { return res.status(503).json({ error: 'Post media is unavailable.' }); }
+    } catch {
+      // Only images of posts in the saved public feed are served from the local copy.
+      const variant=['640','1280'].includes(req.query.variant)?req.query.variant:'';
+      const post=snapshot.find(req.params.id);
+      const known=post?.images?.some(image=>image.url.endsWith(`/media/${encodeURIComponent(req.params.key)}`));
+      const buffer=known?(snapshot.readMedia(req.params.key,variant)||(variant==='1280'?snapshot.readMedia(req.params.key,''):null)||snapshot.readMedia(req.params.key,'640')):null;
+      if(buffer)return res.set('X-Content-Type-Options','nosniff').set('Cache-Control','public, max-age=300').type('image/webp').send(buffer);
+      return res.status(503).json({ error: 'Post media is unavailable.' });
+    }
   });
   app.get('/api/stories/:id', optionalSession, ownerOnly, async (req, res) => {
     if(req.story.access==='Community only'&&!req.account)return res.sendStatus(404);
@@ -423,8 +503,15 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const metadata=cleanName(profile.display_name)?new Map():await authMetadataFor(store,[row.owner_user_id]);
       if(!authorNameFor(row,profile,metadata.get(row.owner_user_id)))return res.sendStatus(404);
       const image=await store.getProfileAvatar(profile.avatar_key);
+      if(/^[a-f0-9]{12}$/.test(String(req.query.v||'')))snapshot.writeMedia(`avatar-${row.id}-${req.query.v}`,'',image.buffer);
       res.set('X-Content-Type-Options','nosniff').set('Cache-Control','public, max-age=86400').type(image.mime||'image/webp').send(image.buffer);
-    } catch { res.sendStatus(404); }
+    } catch {
+      // Saved copy only for authors whose photo is part of the saved public feed.
+      const saved=snapshot.find(req.params.id);
+      const buffer=saved?.authorAvatarUrl&&/^[a-f0-9]{12}$/.test(String(req.query.v||''))&&saved.authorAvatarUrl.endsWith(`v=${req.query.v}`)?snapshot.readMedia(`avatar-${req.params.id}-${req.query.v}`,''):null;
+      if(buffer)return res.set('X-Content-Type-Options','nosniff').set('Cache-Control','public, max-age=300').type('image/webp').send(buffer);
+      res.sendStatus(404);
+    }
   });
   // Permanent delete: the owner removes the story, its audio and its images. Nothing is kept.
   app.delete('/api/stories/:id', session, rateLimit, ownerOnly, async (req, res) => {

@@ -27,6 +27,7 @@ export function createFileAccountStore(directory) {
     catch (error) { await fs.rm(temporary,{force:true}); throw new Error('storage-unavailable',{cause:error}); }
   }
   return {
+    async health() { try { await read(storiesFile); return { db:'ok', storage:'ok' }; } catch { return { db:'down', storage:'down' }; } },
     async listPublic() { return (await read(storiesFile)).filter(row=>row.status==='shared'&&row.visibility==='public'); },
     async listMine(userId) { return (await read(storiesFile)).filter(row=>row.owner_user_id===userId); },
     async listPending() { return (await read(storiesFile)).filter(row=>row.moderation_status==='pending_review'); },

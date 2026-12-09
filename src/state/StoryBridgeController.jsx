@@ -112,6 +112,7 @@ export default function App() {
   const [showSignIn, setShowSignIn] = useState(false);
   const [profileAccountOpen, setProfileAccountOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  const [feedSavedAt, setFeedSavedAt] = useState('');
   const [languageFilter, setLanguageFilter] = useState('all');
   const [regionFilter, setRegionFilter] = useState('all');
   const [audioOnly, setAudioOnly] = useState(false);
@@ -353,7 +354,7 @@ export default function App() {
       setListErrors(previous => ({ ...previous, stories: '' }));
       setStoriesCursor(''); storiesCursorRef.current = ''; setStoriesMoreError(''); storiesMoreRequest.current = 0; setStoriesMoreLoading(false);
       try {
-        const response = await apiResponse('/api/stories?limit=10');
+        const response = await apiResponse('/api/stories?limit=12');
         if (!response.ok) {
           const data = await response.json().catch(() => ({}));
           throw Error(data.error || `Request failed (${response.status})`);
@@ -362,6 +363,7 @@ export default function App() {
         if (!Array.isArray(data)) throw Error('Invalid list response');
         if (generation.current !== requestGeneration || listRequest.current.stories !== requestId || currentSession.current !== sessionKey) return;
         const nextCursor = response.headers.get('x-next-cursor') || '';
+        setFeedSavedAt(response.headers.get('x-story-bridge-saved') || '');
         setStories(data); setStoriesCursor(nextCursor); storiesCursorRef.current = nextCursor;
         setListOwner(sessionKey); setListState(previous => ({ ...previous, stories: 'ready' }));
       } catch {
@@ -399,7 +401,7 @@ export default function App() {
     const sessionKey = currentSession.current;
     storiesMoreRequest.current = moreRequestId; setStoriesMoreLoading(true); setStoriesMoreError('');
     try {
-      const response = await apiResponse(`/api/stories?limit=10&cursor=${encodeURIComponent(cursor)}`);
+      const response = await apiResponse(`/api/stories?limit=12&cursor=${encodeURIComponent(cursor)}`);
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw Error(data.error || `Request failed (${response.status})`);
@@ -780,10 +782,11 @@ export default function App() {
   }
 
   return page === 'landing'
-    ? <div className="app">{appHeader}{!isOnline && <p className="offline-banner" role="status">You’re offline. Some app files may still be available on this device.</p>}<Suspense fallback={pageLoading}><Landing showSignIn={!!accountConfig.account} repoUrl="https://github.com/josuekb09/Story-Bridge" onListen={()=>navigate('listen')} onObjects={()=>navigate('objects')} onShare={()=>navigate('share')} onCulture={openCulture} onSignIn={()=>setShowSignIn(true)}/></Suspense>{policyFooter}{mobileNav}</div>
+    ? <div className="app">{appHeader}{!isOnline && <p className="offline-banner" role="status">You’re offline. Some app files may still be available on this device.</p>}{feedSavedAt && isOnline && <p className="offline-banner saved-feed-banner" role="status">{t('savedFeed.banner')}</p>}<Suspense fallback={pageLoading}><Landing showSignIn={!!accountConfig.account} repoUrl="https://github.com/josuekb09/Story-Bridge" onListen={()=>navigate('listen')} onObjects={()=>navigate('objects')} onShare={()=>navigate('share')} onCulture={openCulture} onSignIn={()=>setShowSignIn(true)}/></Suspense>{policyFooter}{mobileNav}</div>
     : <div className="app">
       {appHeader}
       {!isOnline && <p className="offline-banner" role="status">You’re offline. Some app files may still be available on this device.</p>}
+      {feedSavedAt && isOnline && <p className="offline-banner saved-feed-banner" role="status">{t('savedFeed.banner')}</p>}
       {error && page !== 'share' && <div className="error" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss">Dismiss</button></div>}
 
       <Suspense fallback={pageLoading}>

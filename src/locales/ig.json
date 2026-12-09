@@ -103,5 +103,6 @@
  "audience.heading": "Ònye ga-ahụ akụkọ a?",
  "audience.whoCanSee": "Ònye nwere ike ịhụ nke a: {choice}",
  "audience.pending": "Onye nwere ike ịhụ nke a: Naanị m (ruo mgbe onye nhazi kwadoro ya dị ka {choice})",
- "audience.aiUnavailable": "AI draft adịghị adị nwa oge. Dee ntụgharị asụsụ n'onwe gị; ndị na-agụ akwụkwọ ka nwere ike iji Gụọ n'asụsụ m."
+ "audience.aiUnavailable": "AI draft adịghị adị nwa oge. Dee ntụgharị asụsụ n'onwe gị; ndị na-agụ akwụkwọ ka nwere ike iji Gụọ n'asụsụ m.",
+ "savedFeed.banner": "A na-egosi akụkọ echekwara. Mmelite ndụ akwụsịla nwa oge; ide ọhụrụ na ịbanye nwere ike ghara ịrụ ọrụ ugbu a."
 }

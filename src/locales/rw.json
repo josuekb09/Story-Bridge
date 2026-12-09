@@ -103,5 +103,6 @@
  "audience.heading": "Ni nde ushobora kubona iyi nkuru?",
  "audience.whoCanSee": "Ni nde ushobora kubona ibi: {choice}",
  "audience.pending": "Ni nde ushobora kubona ibi: Gusa njye (kugeza igihe umuyobozi abyemeje nka {choice})",
- "audience.aiUnavailable": "AI imishinga ntishobora kuboneka by'agateganyo. Andika ibisobanuro wenyine; abasomyi barashobora gukoresha Soma mururimi rwanjye."
+ "audience.aiUnavailable": "AI imishinga ntishobora kuboneka by'agateganyo. Andika ibisobanuro wenyine; abasomyi barashobora gukoresha Soma mururimi rwanjye.",
+ "savedFeed.banner": "Turerekana inkuru zabitswe. Amakuru mashya yahagaze akanya gato; gushyiraho inkuru no kwinjira bishobora kutakora ubu."
 }

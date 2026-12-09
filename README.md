@@ -193,9 +193,20 @@ HOST
 PORT
 STORY_TRUST_PROXY
 STORY_HTTPS
+STORY_SNAPSHOT_DIR        (optional, default .snapshot)
+STORY_SNAPSHOT_FETCH      (optional, 1 = save the live feed during a non-Render build)
+STORY_SNAPSHOT_SOURCE     (optional, default https://story-bridge.onrender.com)
 STORY_WRITE_RATE_LIMIT
 STORY_WRITE_RATE_WINDOW_MS
 ```
+
+## Reliability
+
+- Every Supabase call has a short timeout (3 s for reads) and a circuit breaker, so an unreachable database fails fast instead of hanging.
+- The server keeps the last good public feed in memory and in `.snapshot/` (refreshed at runtime and saved during the Render build). If the database is down, Discover, story pages, the sitemap and public photos are served from that copy with a "Showing saved stories" banner. Drafts, private and members-only posts are never saved there.
+- `GET /api/health` returns `{ app, db, storage, savedFeed, version }` (HTTP 503 when the database is down) and never includes secrets.
+- `.github/workflows/keepalive.yml` pings `/api/health` every 10 minutes in daytime (SAST) and once at night so the free Render service is warm and the free Supabase project is not paused.
+- `node scripts/outage-drill.mjs` reproduces an outage locally (unreachable Supabase URL) and measures Discover on a phone.
 
 ## Moderation & privacy
 

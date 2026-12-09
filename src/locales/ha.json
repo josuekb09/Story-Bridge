@@ -103,5 +103,6 @@
  "audience.heading": "Wa zai iya ganin wannan labari?",
  "audience.whoCanSee": "Wa zai iya ganin wannan: {choice}",
  "audience.pending": "Wane ne zai iya ganin wannan: Ni kaɗai (har sai mai gudanarwa ya amince da shi a matsayin {choice})",
- "audience.aiUnavailable": "AI daftarin aiki ba su da samuwa na ɗan lokaci. Rubuta fassarar da kanku; masu karatu har yanzu suna iya amfani da Karatu a cikin yarena."
+ "audience.aiUnavailable": "AI daftarin aiki ba su da samuwa na ɗan lokaci. Rubuta fassarar da kanku; masu karatu har yanzu suna iya amfani da Karatu a cikin yarena.",
+ "savedFeed.banner": "Ana nuna labaran da aka adana. An dakatar da sabuntawa na ɗan lokaci; sabbin rubutu da shiga ƙila ba za su yi aiki ba tukuna."
 }

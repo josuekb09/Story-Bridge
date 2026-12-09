@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { createCircuitBreaker, createTimedFetch, PROBE_HEADER } from './resilience.js';
 
 function stablePostReportId(reporterId,postId){
   const hex=crypto.createHash('sha256').update(`story-bridge\0post-report\0${reporterId}\0${postId}`).digest('hex').slice(0,32).split('');
@@ -8,8 +9,13 @@ function stablePostReportId(reporterId,postId){
 }
 
 // All methods are async so the route layer does not depend on a particular storage engine.
-export function createSupabaseStore(config, client = createClient(config.url, config.secretKey, { auth: { autoRefreshToken: false, persistSession: false } })) {
+// Every request goes through a timed fetch with a circuit breaker (server/resilience.js), so an
+// unreachable or paused project fails in about 3 s once and then instantly, never in 7–11 s.
+export function createSupabaseStore(config, client, { breaker = createCircuitBreaker(), fetchImpl = globalThis.fetch } = {}) {
+  const timedFetch = createTimedFetch({ fetchImpl, breaker });
+  client ||= createClient(config.url, config.secretKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: timedFetch }, db: { retry: false } });
   const fail = (error) => { if (error) throw new Error('storage-unavailable', { cause:error }); };
+  const storageHeaders = extra => ({ apikey: config.secretKey, authorization: `Bearer ${config.secretKey}`, ...extra });
   let authUserMetadataCache = new Map(), authUserMetadataCacheUntil = 0, authUserMetadataLoad = null;
   async function allAuthUserMetadata() {
     if (authUserMetadataCacheUntil > Date.now()) return authUserMetadataCache;
@@ -37,6 +43,18 @@ export function createSupabaseStore(config, client = createClient(config.url, co
     } finally { authUserMetadataLoad = null; }
   }
   return {
+    breaker,
+    // Quick, secret-free check used by /api/health. Probes bypass the open circuit so a
+    // recovered project is noticed straight away.
+    async health() {
+      const probe = { [PROBE_HEADER]: '1' };
+      const check = async run => { try { await run(); return 'ok'; } catch { return 'down'; } };
+      const [db, storage] = await Promise.all([
+        check(async () => { const response = await timedFetch(`${config.url}/rest/v1/stories?select=id&limit=1`, { headers: { ...storageHeaders(), ...probe } }); if (!response.ok) throw new Error('db'); await response.arrayBuffer(); }),
+        check(async () => { const response = await timedFetch(`${config.url}/storage/v1/bucket/${encodeURIComponent(config.bucket)}`, { headers: { ...storageHeaders(), ...probe } }); if (!response.ok) throw new Error('storage'); await response.arrayBuffer(); }),
+      ]);
+      return { db, storage };
+    },
     async listPublic() { const { data, error } = await client.from('stories').select('*').eq('status', 'shared').eq('visibility', 'public'); fail(error); return data; },
     async listMine(userId) { const { data, error } = await client.from('stories').select('*').eq('owner_user_id', userId); fail(error); return data; },
     async listPending() { const { data, error } = await client.from('stories').select('*').eq('moderation_status','pending_review'); fail(error); return data || []; },
@@ -58,7 +76,7 @@ export function createSupabaseStore(config, client = createClient(config.url, co
     async countMine(userId) { const { count, error } = await client.from('stories').select('id', { count:'exact', head:true }).eq('owner_user_id',userId); fail(error); return count || 0; },
     async getAudio(id) { const { data, error } = await client.storage.from(config.bucket).download(id); fail(error); return data; },
     async audioResponse(id) {
-      const response = await fetch(`${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/${encodeURIComponent(id)}`, { headers: { apikey: config.secretKey, authorization: `Bearer ${config.secretKey}` } });
+      const response = await timedFetch(`${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/${encodeURIComponent(id)}`, { headers: storageHeaders() });
       if (!response.ok || !response.body) throw new Error('storage-unavailable');
       return response;
     },
@@ -66,8 +84,14 @@ export function createSupabaseStore(config, client = createClient(config.url, co
     async removeAudio(id) { const { error } = await client.storage.from(config.bucket).remove([id]); fail(error); },
     async putPostImage(key,buffer) { const {error}=await client.storage.from(config.bucket).upload(`posts/${key}.webp`,buffer,{upsert:false,contentType:'image/webp'});fail(error); },
     async createPostMedia(rows) { const {data,error}=await client.from('post_media').insert(rows).select('*');fail(error);return data||[]; },
+    // One query for a whole feed page instead of one per post.
+    async listPostMediaForPosts(postIds) {
+      const ids=[...new Set(postIds)].filter(Boolean);const rows=[];
+      for(let index=0;index<ids.length;index+=100){const {data,error}=await client.from('post_media').select('*').in('post_id',ids.slice(index,index+100)).eq('kind','image').order('created_at');fail(error);rows.push(...(data||[]));}
+      return rows;
+    },
     async listPostMedia(postId) { const {data,error}=await client.from('post_media').select('*').eq('post_id',postId).eq('kind','image').order('created_at');fail(error);return data||[]; },
-    async getPostImage(key) { const response=await fetch(`${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/posts/${encodeURIComponent(key)}.webp`,{headers:{apikey:config.secretKey,authorization:`Bearer ${config.secretKey}`}});if(!response.ok)throw new Error('storage-unavailable');return{buffer:Buffer.from(await response.arrayBuffer()),mime:'image/webp'}; },
+    async getPostImage(key) { const response=await timedFetch(`${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/posts/${encodeURIComponent(key)}.webp`,{headers:storageHeaders()});if(!response.ok)throw new Error('storage-unavailable');return{buffer:Buffer.from(await response.arrayBuffer()),mime:'image/webp'}; },
     async audioUsage() {
       let offset = 0, total = 0;
       while (true) {

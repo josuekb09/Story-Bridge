@@ -8,7 +8,7 @@
     "server": "node server/dev.js",
     "start": "node server/start.js",
     "client": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-snapshot.mjs",
     "check:dist-secrets": "node scripts/check-dist-secrets.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "test:browser": "node scripts/run-browser-tests.js",

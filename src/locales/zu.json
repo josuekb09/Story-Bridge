@@ -103,5 +103,6 @@
  "audience.heading": "Ubani ongabona le ndaba?",
  "audience.whoCanSee": "Ubani ongabona lokhu: {choice}",
  "audience.pending": "Ubani ongabona lokhu: Yimina kuphela (kuze kube umongameli ekugunyaza njengokuthi {choice})",
- "audience.aiUnavailable": "I okusalungiswa akutholakali okwamanje. Bhala okuhunyushiwe ngokwakho; abafundi basengasebenzisa Funda ngolimi lwami."
+ "audience.aiUnavailable": "I okusalungiswa akutholakali okwamanje. Bhala okuhunyushiwe ngokwakho; abafundi basengasebenzisa Funda ngolimi lwami.",
+ "savedFeed.banner": "Kuboniswa izindaba ezigciniwe. Ukubuyekeza okubukhoma kumisiwe isikhashana; ukuthumela nokungena kungase kungasebenzi okwamanje."
 }

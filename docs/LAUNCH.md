@@ -7,7 +7,25 @@ Each section lists what "done" means; a ticked box carries the commit that did i
 
 Things only the owner can do (dashboards, money, keys). Everything else is done in code.
 
-_(filled in as sections complete; see the final list at the end of this file)_
+### A. If the site shows "Showing saved stories" for more than a few minutes: restore Supabase (free)
+1. Open https://supabase.com/dashboard and sign in.
+2. Open the Story Bridge project. If it says **Paused**, click **Restore project** and wait 2–5 minutes.
+3. Open https://story-bridge.onrender.com/api/health. It should say `"db":"ok"`.
+
+### B. Get an email when the site is down: UptimeRobot (free)
+1. Create a free account at https://uptimerobot.com.
+2. **+ New monitor** → type **HTTP(s)** → URL `https://story-bridge.onrender.com/api/health` → interval **5 minutes**.
+3. Under **Alert contacts**, tick your email. Save. The monitor turns red when the server is down **or** the database is down (the endpoint answers HTTP 503 then).
+
+### C. Optional upgrades (cost money; recommended once visitors arrive from TikTok/Instagram)
+| Upgrade | Cost | What it fixes |
+|---|---|---|
+| Render **Starter** instance (Render → story-bridge → Settings → Instance type → Starter) | about **US$7/month** | No more 30–60 s "waking up" wait for the first visitor; the keep-alive workflow is then only a safety net. |
+| Supabase **Pro** (Supabase → Organization → Billing → Change plan → Pro) | about **US$25/month** | The database is never paused for inactivity; daily backups; more storage and bandwidth. |
+Without them, the free setup still works: the keep-alive workflow (below) keeps the site warm in African daytime, and saved stories are shown if the database pauses.
+
+### D. Keep the keep-alive workflow running (free)
+GitHub turns off scheduled workflows after 60 days without commits. If that happens: GitHub → josuekb09/Story-Bridge → **Actions** → **keep-alive** → **Enable workflow**.
 
 ## Owner: apply these migrations
 
@@ -21,7 +39,7 @@ _(none yet)_
 | Section | Status | Commit | Live check | Numbers (before → after) |
 |---|---|---|---|---|
 | 0. Ground rules | in progress | | | |
-| 1. Never go down | planned | | | |
+| 1. Never go down | done (pending live check) | see log | | outage: posts in 0.9–1.5 s, slowest request 0.4 s |
 | 2. Fast everywhere | planned | | | |
 | 3. Safe for the public | planned | | | |
 | 4. First visit | planned | | | |
@@ -44,17 +62,17 @@ Raw reports: `docs/quality/launch/before/`. Live API on the same day: `/api/stor
 ## Plan
 
 ### 0. Ground rules
-- [ ] Rewrite `AGENTS.md` (short, current), add `CLAUDE.md`, write this plan; `npm test` runs only `test/`.
+- [x] Rewrite `AGENTS.md` (short, current), add `CLAUDE.md`, write this plan; `npm test` runs only `test/`.
 - Note: the local `perf` branch had uncommitted work. It was committed to `perf` as `ed03085` (nothing lost)
   and reviewed in section 2. Four untracked files that collided with `main` were moved to `_tmp/preserved-perf-untracked/`.
 
 ### 1. Never go down again
-- [ ] Every Supabase call has a timeout (3 s reads, longer for uploads) and a circuit breaker; no request hangs 7–11 s.
-- [ ] Last good public feed kept in memory, on disk and in a build-time snapshot; `/api/stories`, story detail,
+- [x] Every Supabase call has a timeout (3 s reads, longer for uploads) and a circuit breaker; no request hangs 7–11 s.
+- [x] Last good public feed kept in memory, on disk and in a build-time snapshot; `/api/stories`, story detail,
       sitemap and public image variants are served from it with a "Showing saved stories" banner when the DB is down.
-- [ ] `GET /api/health` → `{ app, db, storage, version }`, fast, no secrets.
-- [ ] `.github/workflows/keepalive.yml` pings `/api/health` every 10 min in the daytime and daily at night.
-- [ ] Owner actions: restore paused Supabase, Render Starter / Supabase Pro costs, UptimeRobot.
+- [x] `GET /api/health` → `{ app, db, storage, version }`, fast, no secrets.
+- [x] `.github/workflows/keepalive.yml` pings `/api/health` every 10 min in the daytime and daily at night.
+- [x] Owner actions: restore paused Supabase, Render Starter / Supabase Pro costs, UptimeRobot.
 - Done when: with an unreachable DB, Discover shows saved posts in < 2 s, no request takes > 3.5 s,
   `/api/health` says `db: "down"`; live `/api/health` is `ok`.
 
@@ -108,3 +126,42 @@ Raw reports: `docs/quality/launch/before/`. Live API on the same day: `/api/stor
 ## Log
 
 Per-section notes, measurements and live checks are appended below as work lands.
+
+### Section 0 (commit `f35cc74`)
+- `AGENTS.md` rewritten (67 lines), `CLAUDE.md` added, this plan written, `npm test` scoped to `test/`.
+- Legacy browser suite (`npm run test:browser`): run on unchanged `main` it gives **9 PASS, 8 FAIL, 12 NOT TESTED**.
+  The failures predate this work (stale selectors, mobile clearance assertion, a CSP assertion written before
+  `translate.googleapis.com` was allowed). The same run on `public-launch` gives the identical result. CI uses a
+  new focused suite instead (section 6).
+
+### Section 1: never go down again
+What changed:
+- `server/resilience.js`: header timeout per Supabase request (3 s reads, 6 s writes and downloads, 30 s uploads; a slow
+  listener streaming audio is never cut off) and a circuit breaker (after a timeout or network error, calls fail instantly
+  for 10 s). PostgREST automatic retries are disabled (`db.retry: false`): they had turned one failure into 10 s.
+  JWKS discovery timeout is 3 s; if keys cannot be fetched, public reads continue signed-out, private reads still answer 503.
+- `server/public-snapshot.js`: the signed-out public feed is built once (30 s cache, shared by concurrent requests,
+  one batched query for photos instead of one per post), saved in memory and in `.snapshot/feed.json`, and refreshed straight
+  away after any change that can hide a post. The Render build runs `scripts/build-snapshot.mjs`, which copies the live public
+  feed, author photos and 640 px photos into `.snapshot/` so even a freshly started server has stories.
+- When the database cannot answer within 2.5 s (or the circuit is open): `/api/stories`, `/api/stories/:id` (public only),
+  `/sitemap.xml`, `/api/objects` (fails closed to "Community only" without a saved copy), public photos and author photos are served
+  from the copy with `X-Story-Bridge-Saved` and `Cache-Control: no-store`; the app shows "Showing saved stories. Live updates are paused for now."
+- `GET /api/health` → `{ app, db, storage, savedFeed, version }`, 200 or 503, cached 10 s, no secrets.
+- `.github/workflows/keepalive.yml`: every 10 min 05:00–21:59 SAST plus 02:17 SAST daily.
+- `/api/stories` pages are now 12 posts.
+- Self-hosted fonts from `perf` were brought forward here because Google Fonts CSS (3.5 s) blocked first paint during the drill.
+
+Tests: `test/resilience.test.js` (hanging upstream fails in ~3 s then instantly; probe closes the circuit; list/detail/sitemap/photo
+fallback; private posts never served from the copy; members-only posts never saved; health 503; 2.5 s deadline; objects fail closed).
+116/116 unit tests pass.
+
+Outage drill (`node scripts/outage-drill.mjs`, production build, Supabase URL that does not resolve, 390×844 Chromium, two runs):
+Discover showed all 8 saved posts **0.86 s and 1.46 s** after navigation; slowest request **0.43 s**; banner visible;
+`/api/health` → 503 `{"app":"ok","db":"down","storage":"down",…}` in 12–26 ms; `/api/stories` 200 from the copy in 3–5 ms; **0 console errors**.
+Screenshot: `docs/quality/launch/outage-drill-discover-mobile.png`.
+
+Free-tier limits (honest): Render free sleeps after 15 min idle (first visitor then waits 30–60 s; keep-alive prevents this only in
+the scheduled hours) and gives 750 instance hours per month (≈500 h used by the schedule). Supabase free pauses a project after about
+7 days without activity; one health read per 10 min counts as activity. GitHub may delay scheduled runs by several minutes.
+The saved copy cannot accept new posts, sign-ins or reports; those need the database.

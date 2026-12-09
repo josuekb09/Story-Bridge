@@ -63,7 +63,8 @@ test('object-linked public story keeps author and fingerprint and is hidden with
     assert.equal((await fetch(`${base}/api/stories`)).status,200);
     assert.equal((await fetch(`${base}/api/stories`).then(r=>r.json())).length,1);
     assert.equal((await fetch(`${base}/api/stories/${story.id}`)).status,200);
-    access.set('luluwa-mask','Community only');
+    assert.equal((await fetch(`${base}/api/objects/luluwa-mask/access`,{method:'PUT',headers:{authorization:'Bearer admin-token','content-type':'application/json'},body:JSON.stringify({access:'Community only'})})).status,200);
+    assert.equal(access.get('luluwa-mask'),'Community only');
     assert.deepEqual(await fetch(`${base}/api/stories`).then(r=>r.json()),[]);
     assert.equal((await fetch(`${base}/api/stories/${story.id}`)).status,404);
     const memberStories=await fetch(`${base}/api/stories`,{headers:{authorization:'Bearer member-token'}}).then(r=>r.json());

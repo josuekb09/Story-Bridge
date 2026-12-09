@@ -103,5 +103,6 @@
  "audience.heading": "Ngubani onokulibona eli bali?",
  "audience.whoCanSee": "Ngubani ongabona oku: {choice}",
  "audience.pending": "Ngubani onokubona oku: ndim kuphela (de imodareyitha ivume njenge {choice})",
- "audience.aiUnavailable": "Iiidrafti zeAI azifumaneki okwexeshana. Bhala inguqulelo ngokwakho; abafundi basenako ukusebenzisa Funda kulwimi lwam."
+ "audience.aiUnavailable": "Iiidrafti zeAI azifumaneki okwexeshana. Bhala inguqulelo ngokwakho; abafundi basenako ukusebenzisa Funda kulwimi lwam.",
+ "savedFeed.banner": "Kuboniswa amabali agciniweyo. Uhlaziyo oluthe ngqo lumisiwe okwexeshana; ukuthumela nokungena kusenokungasebenzi okwangoku."
 }

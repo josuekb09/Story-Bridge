@@ -103,5 +103,6 @@
  "audience.heading": "Wie kan hierdie storie sien?",
  "audience.whoCanSee": "Wie kan dit sien: {choice}",
  "audience.pending": "Wie kan dit sien: Net ek (totdat 'n moderator dit as {choice} goedkeur)",
- "audience.aiUnavailable": "AI konsepte is tydelik onbeskikbaar. Skryf self die vertaling; lesers kan steeds Lees in my taal gebruik."
+ "audience.aiUnavailable": "AI konsepte is tydelik onbeskikbaar. Skryf self die vertaling; lesers kan steeds Lees in my taal gebruik.",
+ "savedFeed.banner": "Gestoorde stories word gewys. Lewendige opdaterings is vir 'n oomblik onderbreek; nuwe plasings en aanmelding werk dalk nog nie."
 }

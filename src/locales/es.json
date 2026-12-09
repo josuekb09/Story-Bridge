@@ -103,5 +103,6 @@
  "audience.heading": "¿Quién puede ver esta historia?",
  "audience.whoCanSee": "Quién puede ver esto: {choice}",
  "audience.pending": "Quién puede ver esto: Solo yo (hasta que un moderador lo apruebe como {choice})",
- "audience.aiUnavailable": "Los borradores AI no están disponibles temporalmente. Escribe la traducción tú mismo; Los lectores aún pueden usar Leer en mi idioma."
+ "audience.aiUnavailable": "Los borradores AI no están disponibles temporalmente. Escribe la traducción tú mismo; Los lectores aún pueden usar Leer en mi idioma.",
+ "savedFeed.banner": "Mostrando historias guardadas. Las actualizaciones están en pausa un momento; publicar e iniciar sesión pueden no funcionar todavía."
 }

@@ -103,5 +103,6 @@
  "audience.heading": "Nani akoki komona lisolo oyo?",
  "audience.whoCanSee": "Nani akoki komona likambo oyo: {choice} .",
  "audience.pending": "Nani akoki komona likambo oyo: Kaka ngai (kino mokambi akondima yango lokola {choice})",
- "audience.aiUnavailable": "Ba projets ya AI ezali mpo na mwa ntango te. Komá yo moko libongoli yango; batangi bakoki kaka kosalela Tanga na monoko na ngai."
+ "audience.aiUnavailable": "Ba projets ya AI ezali mpo na mwa ntango te. Komá yo moko libongoli yango; batangi bakoki kaka kosalela Tanga na monoko na ngai.",
+ "savedFeed.banner": "Tozali kolakisa masolo oyo ebombami. Bopesi sango ya sika etelemi mwa moke; kotia sango mpe kokota ekoki kosala te sikoyo."
 }

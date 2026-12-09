@@ -481,17 +481,20 @@ test('public posts use current profile identity unless a community-member choice
   assert.deepEqual(Buffer.from(await photo.arrayBuffer()),image);
   for(const id of ['explicit-community-public','community-public','restricted-object','private-story']) assert.equal((await fetch(`${base}/api/stories/${id}/author-avatar`)).status,404,id);
 
-  await store.saveProfile('user-a',{display_name:'Dan Renamed'});
+  // Profile changes go through the routes, which refresh the cached public feed.
+  assert.equal((await fetch(`${base}/api/account/profile`,{method:'PUT',headers:{...auth('user-a'),'content-type':'application/json'},body:JSON.stringify({displayName:'Dan Renamed'})})).status,200);
   const renamed=await fetch(`${base}/api/stories`).then(response=>response.json());
   const renamedStory=renamed.find(story=>story.id==='friend-like-public');
   assert.equal(renamedStory.author.name,'Dan Renamed');
-  await store.putProfileAvatar('avatar-key-2',Buffer.from('updated synthetic avatar'));
-  await store.saveProfile('user-a',{avatar_key:'avatar-key-2'});
+  const newAvatar=await sharp({create:{width:8,height:8,channels:3,background:'#336699'}}).png().toBuffer();
+  const avatarForm=new FormData();avatarForm.set('avatar',new Blob([newAvatar],{type:'image/png'}),'avatar.png');
+  assert.equal((await fetch(`${base}/api/account/profile/avatar`,{method:'POST',headers:auth('user-a'),body:avatarForm})).status,200);
+  const newAvatarKey=(await store.profile('user-a')).avatar_key;
   const updated=await fetch(`${base}/api/stories`).then(response=>response.json());
   const updatedStory=updated.find(story=>story.id==='friend-like-public');
   assert.notEqual(updatedStory.authorAvatarUrl,named.authorAvatarUrl,'Profile photo changes produce a fresh cache URL on existing posts.');
   const updatedPhoto=await fetch(`${base}${updatedStory.authorAvatarUrl}`);
-  assert.deepEqual(Buffer.from(await updatedPhoto.arrayBuffer()),Buffer.from('updated synthetic avatar'));
+  assert.equal(updatedPhoto.status,200);assert.ok(newAvatarKey&&newAvatarKey!=='avatar-key');
   const detail=await fetch(`${base}/api/stories/friend-like-public`).then(response=>response.json());
   assert.equal(detail.author.name,'Dan Renamed');
   assert.doesNotMatch(JSON.stringify(detail),/user-a|dan@example\.test/);

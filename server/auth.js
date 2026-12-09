@@ -50,7 +50,7 @@ export function createTokenVerifier(config, { fetchImpl = fetch, clock = () => D
         const response = await fetchImpl(config.jwksUrl || `${config.url}/auth/v1/.well-known/jwks.json`, {
           headers: { apikey: config.publishableKey },
           redirect: 'error',
-          signal: AbortSignal.timeout(5_000),
+          signal: AbortSignal.timeout(3_000),
         });
         if (!response.ok) throw new Error('key-discovery-failed');
         keys = (await response.json()).keys;

@@ -103,5 +103,6 @@
  "audience.heading": "Tani o le ri itan yii?",
  "audience.whoCanSee": "Tani o le wo eyi: {choice}",
  "audience.pending": "Ta ni o le rii eyi: Emi nikan (titi di olutọsọna yoo fọwọsi bi {choice})",
- "audience.aiUnavailable": "AI Akọpamọ ko si fun igba die. Kọ itumọ naa funrararẹ; Awọn onkawe si tun le lo Ka ni ede mi."
+ "audience.aiUnavailable": "AI Akọpamọ ko si fun igba die. Kọ itumọ naa funrararẹ; Awọn onkawe si tun le lo Ka ni ede mi.",
+ "savedFeed.banner": "À ń ṣàfihàn àwọn ìtàn tí a fipamọ́. Àwọn ìmúdójúìwọ̀n ti dúró fún ìgbà díẹ̀; fífi ìtàn ránṣẹ́ àti wíwọlé lè má ṣiṣẹ́ báyìí."
 }

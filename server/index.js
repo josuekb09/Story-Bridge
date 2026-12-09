@@ -16,6 +16,7 @@ import { validateTranslationEntry } from '../src/share-validation.js';
 import { IMAGE_MAX_BYTES, normalizePostMetadata, validateAndReencodeImage, validateImageMetadata, validatePostMetadata } from './post-content.js';
 import { sendSitemap } from './sitemap.js';
 import { mountReadTranslate } from './read-translate.js';
+import { createPublicSnapshot } from './public-snapshot.js';
 
 export const MODE = parseAccountConfig();
 
@@ -37,6 +38,8 @@ const BACKUP_COUNT = 3;
 const uploadReservations = new Map();
 const writeWindows = new Map();
 const draftTranslation = createTranslationDraftService();
+export const VERSION = (process.env.RENDER_GIT_COMMIT || process.env.STORY_VERSION || 'dev').slice(0, 12);
+const SNAPSHOT_DIR = path.resolve(process.env.STORY_SNAPSHOT_DIR || path.join(ROOT, '.snapshot'));
 
 function positiveInteger(value, fallback) {
   const parsed = Number.parseInt(value || '', 10);
@@ -169,9 +172,10 @@ mountReadTranslate(app);
 
 if (MODE.authMode === 'account') {
   const accountStore = MODE.backend === 'supabase' ? undefined : createFileAccountStore(path.resolve(process.env.STORY_ACCOUNT_DATA_DIR || path.join(ROOT,'account-data')));
-  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation });
+  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: createPublicSnapshot({ directory: SNAPSHOT_DIR }), version: VERSION });
   app.use('/api', (_req, res) => res.status(503).json({ error: 'This account operation is not available.' }));
 } else {
+  app.get('/api/health', (_req, res) => { let db = 'ok'; try { readDb(); } catch { db = 'down'; } res.set('Cache-Control', 'no-store').status(db === 'ok' ? 200 : 503).json({ app: 'ok', db, storage: db, version: VERSION }); });
   app.get('/api/account/config', (_req, res) => res.json({ account: false, brand: 'Story Bridge' }));
   app.get('/api/objects', (_req,res)=>res.json({objects:OBJECT_RECORDS.map(({id,access})=>({id,access})),canManage:false}));
   app.post('/api/translation-draft', rateLimitWrites, (req, res, next) => {

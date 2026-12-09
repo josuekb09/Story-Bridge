@@ -103,5 +103,6 @@
  "audience.heading": "Yaa arki kara sheekadan?",
  "audience.whoCanSee": "Yaa arki kara tan: {choice}",
  "audience.pending": "Yaa arki kara kan: Aniga oo keliya (illaa dhexdhexaadiyaha u oggolaado {choice})",
- "audience.aiUnavailable": "Qabyada AI si ku meel gaar ah lama heli karo. Qor tarjumaada naftaada; Akhristayaashu wali way isticmaali karaan Read in my language."
+ "audience.aiUnavailable": "Qabyada AI si ku meel gaar ah lama heli karo. Qor tarjumaada naftaada; Akhristayaashu wali way isticmaali karaan Read in my language.",
+ "savedFeed.banner": "Sheekooyin la keydiyey ayaa la muujinayaa. Cusboonaysiinta tooska ah waa la hakiyey wax yar; dhajinta iyo galitaanku hadda ma shaqayn karaan."
 }
