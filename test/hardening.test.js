@@ -159,6 +159,9 @@ test('security headers are present, HSTS is opt-in, and proxy trust defaults off
     assert.equal(headers.get('x-frame-options'), 'DENY');
     assert.equal(headers.get('referrer-policy'), 'no-referrer');
     assert.equal(headers.has('strict-transport-security'), false);
+    assert.match(headers.get('permissions-policy'), /microphone=\(self\)/);
+    assert.match(headers.get('permissions-policy'), /camera=\(\)/);
+    assert.equal(headers.get('cross-origin-opener-policy'), 'same-origin');
   });
   await withServer('headers-https', { STORY_HTTPS: '1' }, async ({ base }) => {
     const response = await fetch(`${base}/api/stories`);

@@ -48,6 +48,24 @@ export function createPublicSnapshot({ directory, maxMediaBytes = 150 * 1024 * 1
     return mediaBytes;
   }
 
+  // Remove saved copies of images and avatars no longer referenced by the public feed:
+  // a deleted post, hidden post or deleted account must not linger on disk.
+  function pruneMedia(body) {
+    if (!mediaDir) return;
+    let names = [];
+    try { names = fs.readdirSync(mediaDir); } catch { return; }
+    for (const name of names) {
+      const base = name.replace(/\.webp$/, '');
+      const avatar = /^avatar-(.+)-([a-f0-9]{12})$/.exec(base);
+      const keep = avatar
+        ? body.includes(`/${avatar[1]}/author-avatar?v=${avatar[2]}`)
+        : body.includes(base.replace(/-(640|1280)$/, ''));
+      if (keep) continue;
+      try { fs.rmSync(path.join(mediaDir, name), { force: true }); } catch {}
+    }
+    mediaBytes = -1;
+  }
+
   return {
     get() {
       if (!current) current = readDisk();
@@ -59,7 +77,7 @@ export function createPublicSnapshot({ directory, maxMediaBytes = 150 * 1024 * 1
       const hash = crypto.createHash('sha256').update(body).digest('hex');
       const value = { savedAt: new Date(clock()).toISOString(), posts, ...extra };
       current = value;
-      if (hash !== currentHash) { currentHash = hash; writeDisk(value); }
+      if (hash !== currentHash) { currentHash = hash; writeDisk(value); pruneMedia(body); }
       return value;
     },
     find(id) { return this.get()?.posts.find(post => post.id === id) || null; },

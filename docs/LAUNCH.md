@@ -27,20 +27,39 @@ Without them, the free setup still works: the keep-alive workflow (below) keeps 
 ### D. Keep the keep-alive workflow running (free)
 GitHub turns off scheduled workflows after 60 days without commits. If that happens: GitHub → josuekb09/Story-Bridge → **Actions** → **keep-alive** → **Enable workflow**.
 
+### E. Limit sign-in code emails (free, 2 minutes)
+Story Bridge's own server limits posts, uploads, reports, translations and admin actions. Sign-in codes are sent by
+Supabase directly, so their limits live in Supabase:
+1. Supabase → Story Bridge project → **Authentication** → **Rate Limits**.
+2. Check **Rate limit for sign-ups and sign-ins** and **Rate limit for token verifications** (both are per IP address, per 5 minutes):
+   **30** is plenty for real people. (With Supabase's built-in email sender, the email limit is fixed and very low; it can only be
+   raised after adding your own SMTP sender under Authentication → Emails → SMTP Settings.)
+3. Under **Authentication → Attack Protection**, turn on **CAPTCHA protection** later if bots start requesting codes (needs a free hCaptcha or Turnstile key).
+
+### F. More admins (optional)
+Render → story-bridge → **Environment** → add `STORY_BRIDGE_ADMIN_IDS` = comma-separated Supabase user ids
+(Supabase → Authentication → Users → copy the user's UID). The existing `STORY_BRIDGE_OBJECT_ADMIN_ID` keeps working.
+
+### G. Exact PageSpeed numbers (optional, free)
+The keyless PageSpeed Insights quota is shared and often exhausted. To let the scripts use Google's servers:
+Google Cloud console → APIs & Services → **Enable** "PageSpeed Insights API" → **Credentials** → **Create API key**,
+then give it to the developer (do not commit it). Local Lighthouse runs are used meanwhile.
+
 ## Owner: apply these migrations
 
 Open Supabase → SQL editor → New query, paste the file, Run. Each file is idempotent (safe to run twice).
 The app keeps working before they are applied.
 
-_(none yet)_
+1. `supabase/migrations/202612090001_feed_indexes.sql`: three indexes for the public feed, "My stories" and the review queue.
+   Before: the feed query scans the stories table. Nothing else changes.
 
 ## Summary
 
 | Section | Status | Commit | Live check | Numbers (before → after) |
 |---|---|---|---|---|
-| 0. Ground rules | in progress | | | |
-| 1. Never go down | done (pending live check) | see log | | outage: posts in 0.9–1.5 s, slowest request 0.4 s |
-| 2. Fast everywhere | planned | | | |
+| 0. Ground rules | done | `f35cc74` | | |
+| 1. Never go down | done | `a5aa5e6` | health ok, smoke 24/24 | `/api/stories` 2.5 s → 0.3 s; outage: posts in 0.9–1.5 s |
+| 2. Fast everywhere | part A live, more to do | `f23b600` | Lighthouse ×3 median | `/` Perf 40 → 59, LCP 5.1 → 3.3 s; `/discover` 36 → 55, LCP 5.6 → 3.4 s |
 | 3. Safe for the public | planned | | | |
 | 4. First visit | planned | | | |
 | 5. Search and sharing | planned | | | |
@@ -77,14 +96,14 @@ Raw reports: `docs/quality/launch/before/`. Live API on the same day: `/api/stor
   `/api/health` says `db: "down"`; live `/api/health` is `ok`.
 
 ### 2. Fast everywhere
-- [ ] Lighthouse before/after on `/`, `/discover`, a story, `/cultures` (table above).
-- [ ] Review `perf` (`ed03085`): bring over self-hosted fonts and any still-valid changes.
-- [ ] Responsive images (`srcset`/`sizes`, width/height, lazy below the fold, one `fetchpriority=high`).
-- [ ] Hero: one small first image on mobile, the rest after idle.
-- [ ] JS < 170 KB gzip on `/discover` first load; only the active locale loads.
-- [ ] API: 12 per page, batched media lookup (no N+1), compression, ETag/Cache-Control, feed index migration.
-- [ ] Service worker: shell + fonts precached, stale-while-revalidate for the public feed only, never auth responses.
-- [ ] Fonts self-hosted, `font-display: swap`, subset.
+- [x] Lighthouse before/after on `/`, `/discover`, a story, `/cultures` (tables above and in the log). `f23b600`
+- [x] Review `perf` (`ed03085`): self-hosted fonts brought over; its reader tweaks were superseded by `main`. `a5aa5e6`
+- [x] Responsive images (`srcset`/`sizes`, width/height, lazy below the fold, one `fetchpriority=high`). `f23b600`
+- [x] Hero: one small first image on mobile (preloaded 640 px), the rest only when shown. `f23b600`
+- [x] JS < 170 KB gzip on first load (live: 160–165 KB). `f23b600`
+- [x] API: 12 per page, batched media lookup (no N+1), compression, ETag/Cache-Control, feed index migration. `a5aa5e6`, `f23b600`
+- [x] Service worker: shell + fonts precached; network-first (1.5 s) then saved copy for the signed-out feed only; never auth responses. `f23b600`
+- [x] Fonts self-hosted, `font-display: swap`, latin subsets preloaded. `a5aa5e6`
 - Done when: mobile Performance ≥ 90 on `/` and `/discover`, LCP < 2.5 s, CLS < 0.1, TBT < 200 ms.
 
 ### 3. Safe for the public
@@ -165,3 +184,53 @@ Free-tier limits (honest): Render free sleeps after 15 min idle (first visitor t
 the scheduled hours) and gives 750 instance hours per month (≈500 h used by the schedule). Supabase free pauses a project after about
 7 days without activity; one health read per 10 min counts as activity. GitHub may delay scheduled runs by several minutes.
 The saved copy cannot accept new posts, sign-ins or reports; those need the database.
+
+Live check (deployed `a5aa5e6`, 9 Dec 2026 ~21:00 UTC): `/api/health` → `{"app":"ok","db":"ok","storage":"ok","savedFeed":{"posts":8,…},"version":"a5aa5e630174"}`;
+`/api/stories` 200 in **0.30–0.32 s** (was 2.46 s), `/sitemap.xml` 0.31 s (was 1.11 s). `node scripts/live-smoke.mjs` (desktop 1440×900 + phone 390×844,
+12 routes each): all 200, **0 console errors, no horizontal overflow**. The first Render build could not copy a snapshot because the previous
+live version had no `/api/public-snapshot`; later builds do.
+
+### Section 2: fast everywhere (part A, commit `f23b600`)
+What changed: gzip/brotli compression for text; hashed JS/CSS and fonts cached for a year, photos for 7 days, HTML `no-cache`;
+`/` preloads the first hero photo (640/1280 px WebP); hero slides render only when shown; culture thumbnails 160 px and object
+photos 480/960 px WebP variants (`scripts/make-image-variants.mjs`); first feed image `fetchpriority=high`, the rest lazy;
+author photos resized to 128 px; service worker v3 (fonts precached, saved feed copy offline); feed index migration.
+
+Live, after (9 Dec 2026, Lighthouse 13.6 mobile, median of 3 runs, same settings as the baseline):
+
+| Route | Perf (runs) | LCP | TBT | CLS | FCP | JS | Images | Fonts | Total |
+|---|---|---|---|---|---|---|---|---|---|
+| `/` | 40 → **59** (54, 59, 61) | 5.1 → **3.3 s** | 3136 → **1581 ms** | 0.078 | 1.35 s | 165 KB | 2685 → **370 KB** | 256 KB | 3182 → **846 KB** |
+| `/discover` | 36 → **55** (55, 55, 58) | 5.6 → **3.4 s** | 3440 → **2292 ms** | 0.125 | 1.43 s | 160 KB | 1878 → **724 KB** | 197 KB | 2287 → **1122 KB** |
+| `/stories/:id` | 65 → 61 (61, 61, 61) | 4.8 → **3.4 s** | 348 → 1429 ms | 0.078 | 1.18 s | 163 KB | 70 KB | 197 KB | 623 → **473 KB** |
+| `/cultures` | 70 → 68 (65, 68, 70) | 4.3 → **3.2 s** | 351 → 996 ms | 0.078 | 1.17 s | 164 KB | 1703 KB | 113 KB | 2133 → 2021 KB |
+
+Honest reading: bytes and LCP dropped a lot; the score target (≥ 90) is **not met yet**. TBT is measured on this machine
+(Lighthouse benchmark index 550–860; a typical laptop is 1000–2000), so it varies 2× between runs and is higher than Google's
+servers would report: the story page's TBT rose although its JavaScript did not change. CLS is 0 locally but 0.078 live.
+Remaining work is listed under section 2 and will be continued after section 3.
+
+### Section 3: safe for the public
+What changed:
+- `server/rate-limit.js`: in-memory limits per client address and per account, friendly 429 with `Retry-After` and a code.
+  Post create 12/h per account (30/h per address); edits 60/h; photo uploads 10/h; reports 20/day; "Read in" translations
+  60/h per address; admin actions 300/10 min; account changes 30/10 min; saved-feed reads 600/10 min. On Render the client
+  address comes from Cloudflare's `CF-Connecting-IP` (Render's proxy address would otherwise put everyone in one bucket);
+  the older global write limit and the "Read in" limit use it too. Sign-in codes are limited in Supabase (owner action E).
+- Daily post limit: 3 a day until an account has an approved public post, then 15. Post text may contain at most 3 links
+  (more on create or edit is refused with a pointer to Sources).
+- Audio uploads are checked by their first bytes (WebM, Ogg, MP4/M4A, WAV, MP3, AAC, FLAC) and stored with the detected type;
+  images were already allow-listed (JPEG/PNG/WebP by bytes) and re-encoded to WebP, which drops EXIF/GPS. New test: SVG and HTML refused.
+- Admins: `STORY_BRIDGE_ADMIN_IDS` (comma-separated) in addition to `STORY_BRIDGE_OBJECT_ADMIN_ID`; every `/api/admin` route checks it.
+- Headers: `Permissions-Policy: microphone=(self), camera=(), geolocation=(), payment=(), usb=()`, `Cross-Origin-Opener-Policy: same-origin`,
+  HSTS on Render. CSP unchanged (already `script-src 'self'`). `npm audit`: 0 vulnerabilities.
+- Deleting an account already removed posts, photos, audio, avatar, profile and the sign-in user (reports, comments and
+  reactions cascade in the database). Now the saved public copy also deletes photos and author photos that are no longer in the
+  public feed, and the public feed drops the posts at once. Privacy page corrected: fonts are self-hosted; "Read in" sends post
+  text through our server to Google Translate/MyMemory; the saved copy and how long it lasts; addresses used only in memory.
+
+Tests: `test/abuse-limits.test.js` (client address, per-IP and per-account windows, 429 + Retry-After, daily limit for new vs established
+accounts, link limit on create and edit, report limit, admin list), `test/migration-audit.test.js` (every table has RLS and revokes anon and
+authenticated, no browser grants or policies, private bucket, no destructive SQL, idempotent DDL), saved-copy pruning, account deletion
+drops the post from the public feed, security headers. Existing tests already cover other-user and signed-out access to drafts, private,
+withdrawn and members-only posts, audio and admin queues.

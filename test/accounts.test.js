@@ -183,7 +183,7 @@ test('account isolation covers private, draft, withdrawn and public stories plus
 
 test('account stories expose version fingerprints on creation and append a version after edits',async t=>{
   const {base,server,store}=await serverFor();t.after(()=>new Promise(resolve=>server.close(resolve)));
-  const audio=Buffer.from('synthetic version audio');const form=new FormData();for(const [key,value] of Object.entries({title:'Synthetic post',kind:'story',section:'stories',trustLabel:'Told by a community member',licence:'All rights reserved',region:'',people:'',tags:'',sources:'[]',access:'Public',consentConfirmed:'true'}))form.append(key,value);form.append('originalLanguage','Synthetic language');form.append('text','Synthetic account story');form.append('translationLanguage','English');form.append('translation','Synthetic translation');form.append('audio',new Blob([audio],{type:'audio/webm'}),'synthetic.webm');
+  const audio=Buffer.concat([Buffer.from('RIFF'),Buffer.alloc(4),Buffer.from('WAVEfmt synthetic version audio')]);const form=new FormData();for(const [key,value] of Object.entries({title:'Synthetic post',kind:'story',section:'stories',trustLabel:'Told by a community member',licence:'All rights reserved',region:'',people:'',tags:'',sources:'[]',access:'Public',consentConfirmed:'true'}))form.append(key,value);form.append('originalLanguage','Synthetic language');form.append('text','Synthetic account story');form.append('translationLanguage','English');form.append('translation','Synthetic translation');form.append('audio',new Blob([audio],{type:'audio/webm'}),'synthetic.webm');
   const created=await fetch(`${base}/api/stories`,{method:'POST',headers:auth('user-a'),body:form});assert.equal(created.status,201);
   const story=await created.json();assert.equal(story.versionLog.length,1);assert.equal(story.versionLog[0].change,'Story created');assert.match(story.versionLog[0].fingerprint,/^[a-f0-9]{64}$/);assert.equal(store.rows.get(story.id).audio_sha256,hash(audio));
   const edited=await fetch(`${base}/api/stories/${story.id}`,{method:'PUT',headers:{...auth('user-a'),'content-type':'application/json'},body:JSON.stringify({text:'Synthetic account story edited'})});assert.equal(edited.status,200);
@@ -667,8 +667,10 @@ test('account deletion requires a session and removes profile, stories, media fi
   await store.saveProfile('delete-user',{display_name:'Delete this profile',avatar_key:avatarKey});
   await store.createPostReport({reporter_id:'delete-user',target_type:'post',target_id:'other-post',reason:'other',details:null,status:'open'});
   const {base,server}=await serverFor(store);t.after(()=>{server.close();fs.rmSync(directory,{recursive:true,force:true});});
+  assert.equal((await fetch(`${base}/api/stories`).then(r=>r.json())).some(post=>post.id===story.id),true);
   assert.equal((await fetch(`${base}/api/account`,{method:'DELETE'})).status,401);
   const response=await fetch(`${base}/api/account`,{method:'DELETE',headers:auth('delete-user')});assert.equal(response.status,204);
   assert.equal(await store.get(story.id),null);assert.equal(await store.profile('delete-user'),null);assert.deepEqual(await store.listPostMedia(story.id),[]);assert.deepEqual(await store.listOpenPostReports(),[]);
+  assert.equal((await fetch(`${base}/api/stories`).then(r=>r.json())).some(post=>post.id===story.id),false,'the cached public feed drops the deleted post at once');
   for(const [folder,key,extension] of [['account-audio',audioKey,'.audio'],['post-media',imageKey,'.webp'],['profile-avatars',avatarKey,'.webp']])assert.equal(fs.existsSync(path.join(directory,folder,`${key}${extension}`)),false);
 });

@@ -5,6 +5,7 @@
 // Providers, in order: Google Translate public endpoint, then MyMemory.
 // Nothing is stored except a small in-memory cache; the original is never replaced.
 import { LANGUAGES } from '../src/lib/languages.js';
+import { clientIp } from './rate-limit.js';
 
 const MAX_CHARS = 5000;
 const CODES = new Set(LANGUAGES.map(l => l.code));
@@ -76,7 +77,7 @@ export async function readTranslate({ text, source, target }, fetchImpl = fetch)
 
 export function mountReadTranslate(app, { fetchImpl = fetch } = {}) {
   app.post('/api/read-translate', async (req, res) => {
-    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const ip = clientIp(req);
     const now = Date.now();
     let w = windows.get(ip);
     if (!w || w.until <= now) { w = { count: 0, until: now + WINDOW_MS }; windows.set(ip, w); }

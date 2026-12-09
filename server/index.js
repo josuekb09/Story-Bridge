@@ -18,6 +18,7 @@ import { IMAGE_MAX_BYTES, normalizePostMetadata, validateAndReencodeImage, valid
 import { sendSitemap } from './sitemap.js';
 import { mountReadTranslate } from './read-translate.js';
 import { createPublicSnapshot } from './public-snapshot.js';
+import { clientIp } from './rate-limit.js';
 
 export const MODE = parseAccountConfig();
 
@@ -165,7 +166,9 @@ app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('X-Frame-Options', 'DENY');
   res.set('Referrer-Policy', 'no-referrer');
-  if (process.env.STORY_HTTPS === '1') res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.set('Permissions-Policy', 'microphone=(self), camera=(), geolocation=(), payment=(), usb=()');
+  res.set('Cross-Origin-Opener-Policy', 'same-origin');
+  if (process.env.STORY_HTTPS === '1' || process.env.RENDER === 'true') res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 });
 // gzip/brotli for HTML, JSON, JS, CSS and SVG. Images, audio and fonts are already compressed.
@@ -190,7 +193,7 @@ if (MODE.authMode === 'account') {
 function rateLimitWrites(req, res, next) {
   const now = Date.now();
   for (const [ip, window] of writeWindows) if (window.until <= now) writeWindows.delete(ip);
-  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const ip = clientIp(req);
   let window = writeWindows.get(ip);
   if (!window || window.until <= now) { window = { count: 0, until: now + WRITE_RATE_WINDOW_MS }; writeWindows.set(ip, window); }
   if (window.count >= WRITE_RATE_LIMIT) return res.status(429).json({ error: 'Too many write requests. Please wait and try again.' });

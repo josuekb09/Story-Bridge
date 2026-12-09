@@ -78,21 +78,22 @@ function Privacy() {
       <li><b>Profile:</b> display name, country, languages and an optional photo that you choose to add.</li>
       <li><b>Posts:</b> text, translations, images, audio, sources and the choices you make (licence, audience, whether your name is shown), plus a version history of changes.</li>
       <li><b>Moderation:</b> reports you send, and moderation decisions about your posts.</li>
-      <li><b>Technical:</b> basic server logs (time, page requested, errors) kept for security and debugging.</li>
+      <li><b>Technical:</b> basic server logs (time, page requested, errors) kept for security and debugging. Your network address is used in memory to apply request limits; Story Bridge does not store it.</li>
     </ul>
     <h2>Who can see what</h2>
     <ul>
       <li>Drafts and private posts: only you (and the moderator, for a first post under review or a reported post).</li>
       <li>Public posts: anyone. By default a post shows your profile name and photo (or your initials if you have no photo). For a sensitive story you can choose "Community member" instead, and your name and photo stay hidden on that post.</li>
       <li>Your photo, audio and image files are stored privately and delivered only according to these rules.</li>
+      <li>So the site keeps working during an outage, our server keeps a saved copy of the public feed and its public photos. When a post is deleted or made private, or an account is deleted, its saved copy is removed the next time the feed refreshes (usually within a minute).</li>
     </ul>
     <h2>Services that process data for us</h2>
     <ul>
       <li><b>Supabase</b>: database, file storage and sign-in.</li>
       <li><b>Render</b>: hosts the website and server.</li>
-      <li><b>Google</b>: only if you choose "Continue with Google"; fonts are also loaded from Google Fonts.</li>
+      <li><b>Google</b>: only if you choose "Continue with Google". Fonts are served by Story Bridge itself, not by Google.</li>
       <li><b>OpenAI</b>: only when an author presses "Draft with AI"; the story text is sent to draft a translation and is not saved by Story Bridge unless the author approves it.</li>
-      <li><b>Reading in your language:</b> on supported browsers, translation happens on your own device. The "Open in Google Translate" link sends the text to Google only when you click it.</li>
+      <li><b>Reading in your language:</b> when you choose a language under "Read in", the post text is sent through our server to a machine translation service (Google Translate, with MyMemory as a backup). Nothing about you is sent with it. The result is machine output and is labelled as such.</li>
     </ul>
     <h2>On your device</h2>
     <p>We use your browser's storage to keep you signed in and remember your interface language. No advertising or analytics trackers.</p>
@@ -104,7 +105,7 @@ function Privacy() {
       <li>If you are in South Africa, the Protection of Personal Information Act (POPIA) applies, and you may complain to the Information Regulator. People elsewhere have the rights given by their own law.</li>
     </ul>
     <h2>Security and retention</h2>
-    <p>Data is protected by access rules in the database (each person can only change their own records), private file storage, encrypted connections and request limits. No system is perfectly secure; if we learn of a breach affecting you, we will tell you. We keep your data while your account exists and delete it when you delete your account.</p>
+    <p>Data is protected by database rules that keep browsers out of the tables entirely (only our server can read them, and it checks who you are on every request), private file storage, encrypted connections and request limits. No system is perfectly secure; if we learn of a breach affecting you, we will tell you. We keep your data while your account exists and delete it when you delete your account.</p>
     <Contact/>
   </>;
 }

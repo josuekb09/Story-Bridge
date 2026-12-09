@@ -7,11 +7,12 @@ import { appendStoryVersion, makeStoryVersion, storyRecord } from './story-recor
 import { isTranslationApproved, translationDraftHandler } from './translation-draft.js';
 import { OBJECT_IDS } from '../src/object-records.js';
 import { validateTranslationEntry } from '../src/share-validation.js';
-import { createFeedThumbnail, createImageVariant, IMAGE_MAX_BYTES, normalizePostMetadata, validateAndReencodeImage, validateImageMetadata, validatePostMetadata } from './post-content.js';
+import { createFeedThumbnail, createImageVariant, IMAGE_MAX_BYTES, normalizePostMetadata, sniffAudio, validateAndReencodeImage, validateImageMetadata, validatePostMetadata } from './post-content.js';
 import { sendSitemap } from './sitemap.js';
 import { createAdminEmail, isAdminNotifyConfigured, notifyAdmin, scheduleAdminNotification } from './admin-notify.js';
 import { withDeadline } from './resilience.js';
 import { createPublicSnapshot } from './public-snapshot.js';
+import { createAccountRateLimits, countLinks, DAILY_POST_LIMIT, MAX_LINKS_IN_TEXT } from './rate-limit.js';
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 // Busboy uses defCharset for text field values and defParamCharset for part-header parameters.
@@ -96,7 +97,10 @@ const cleanSinglePost = async (row, owner, store, includeAvatar = false) => {
   return cleanPost(row, owner, store, profile, includeAvatar, metadata.get(row.owner_user_id) || null);
 };
 
-export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured, snapshot = createPublicSnapshot(), feedDeadlineMs = 2500, version = 'dev' } = {}) {
+export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured, snapshot = createPublicSnapshot(), feedDeadlineMs = 2500, version = 'dev', limits = createAccountRateLimits(), adminIds = process.env.STORY_BRIDGE_ADMIN_IDS || '' } = {}) {
+  // Admins: STORY_BRIDGE_OBJECT_ADMIN_ID plus an optional comma-separated STORY_BRIDGE_ADMIN_IDS.
+  const admins = new Set([objectAdminId, ...String(adminIds).split(',')].map(value => String(value || '').trim()).filter(Boolean));
+  const isAdmin = id => !!id && admins.has(id);
   // Signed-out feed: every public post as signed-out visitors see it, newest first. It is
   // cached for 30 s, shared by concurrent requests, and each good copy is saved to the
   // snapshot that is served (labelled as saved) whenever the database cannot answer.
@@ -187,7 +191,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     res.set('Cache-Control', 'no-store').status(healthCache.checks.db === 'ok' ? 200 : 503).json({ app: 'ok', ...healthCache.checks, savedFeed: saved ? { posts: saved.posts.length, savedAt: saved.savedAt } : null, version });
   });
   app.get('/api/account/config', (_req, res) => res.json({ account: true, url: config.url, publishableKey: config.publishableKey, google: config.google, email: config.email, emailCodeLength: config.emailCodeLength, brand: 'Story Bridge' }));
-  app.post('/api/translation-draft', session, rateLimit, translationDraftHandler(draftTranslation));
+  app.post('/api/translation-draft', session, rateLimit, limits.translate, translationDraftHandler(draftTranslation));
   app.get('/api/account/profile', session, async (req, res) => { try { const profile=await store.profile(req.account.id)||{display_name:'',country:'',languages:[]};const {avatar_key,...safe}=profile;res.json({...safe,avatar_url:avatar_key?'/api/account/profile/avatar':''}); } catch { res.status(503).json({ error: 'Profile storage is unavailable.' }); } });
   app.put('/api/account/profile', session, async (req, res) => {
     const name = typeof req.body?.displayName === 'string' ? req.body.displayName.trim() : '';
@@ -197,24 +201,24 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     if(country.length>100||languages!==undefined&&(!Array.isArray(languages)||languages.length>12||languages.some(item=>typeof item!=='string'||item.trim().length>60)))return res.status(400).json({error:'Check the country and language fields.'});
     try { const saved=await store.saveProfile(req.account.id,{display_name:name,country,languages:languages||[]});invalidatePublicList();const {avatar_key,...safe}=saved;res.json(safe); } catch { res.status(503).json({ error: 'Profile storage is unavailable.' }); }
   });
-  app.post('/api/account/welcome-complete',session,rateLimit,async(req,res)=>{
+  app.post('/api/account/welcome-complete',session,rateLimit,limits.account,async(req,res)=>{
     try {
       const profile=await store.profile(req.account.id);
       if(profile)scheduleAdminNotify(`welcome:${req.account.id}`,()=>createAdminEmail({subject:'Story Bridge — new member joined',lines:[`Name: ${profile.display_name||'Not provided'}`,`Country: ${profile.country||'Not provided'}`],actionLabel:'Open admin'}));
     } catch { /* welcome has already been saved; an alert must not block the member */ }
     return res.sendStatus(204);
   });
-  app.post('/api/account/profile/avatar',session,rateLimit,(req,res)=>avatarUpload.single('avatar')(req,res,async error=>{
+  app.post('/api/account/profile/avatar',session,rateLimit,limits.upload,(req,res)=>avatarUpload.single('avatar')(req,res,async error=>{
     if(error)return res.status(error.code==='LIMIT_FILE_SIZE'?413:400).json({error:'Choose a JPEG, PNG or WebP photo up to 2 MB.'});
     if(!req.file)return res.status(400).json({error:'Choose a profile photo.'});
     let prepared;try{if(req.file.buffer.length>2*1024*1024)return res.status(413).json({error:'Profile photos are limited to 2 MB.'});prepared=await validateAndReencodeImage(req.file.buffer)}catch{return res.status(400).json({error:'The photo must be a valid JPEG, PNG or WebP image.'})}
     const key=crypto.randomUUID();
     try{const old=await store.profile(req.account.id);await store.putProfileAvatar(key,prepared.buffer);const saved=await store.saveProfile(req.account.id,{...(old||{}),avatar_key:key});if(old?.avatar_key)await store.removeProfileAvatar(old.avatar_key).catch(()=>{});invalidatePublicList();res.json({avatar_url:'/api/account/profile/avatar',width:prepared.width,height:prepared.height})}catch{return res.status(503).json({error:'Profile photo could not be saved.'})}
   }));
-  app.delete('/api/account/profile/avatar',session,rateLimit,async(req,res)=>{try{const profile=await store.profile(req.account.id);if(profile?.avatar_key)await store.removeProfileAvatar(profile.avatar_key);const {avatar_key,...safe}=await store.saveProfile(req.account.id,{...(profile||{}),avatar_key:null});invalidatePublicList();res.json({...safe,avatar_url:''})}catch{return res.status(503).json({error:'Profile photo could not be removed.'})}});
+  app.delete('/api/account/profile/avatar',session,rateLimit,limits.account,async(req,res)=>{try{const profile=await store.profile(req.account.id);if(profile?.avatar_key)await store.removeProfileAvatar(profile.avatar_key);const {avatar_key,...safe}=await store.saveProfile(req.account.id,{...(profile||{}),avatar_key:null});invalidatePublicList();res.json({...safe,avatar_url:''})}catch{return res.status(503).json({error:'Profile photo could not be removed.'})}});
   app.get('/api/account/profile/avatar',session,async(req,res)=>{try{const profile=await store.profile(req.account.id);if(!profile?.avatar_key)return res.sendStatus(404);const image=await store.getProfileAvatar(profile.avatar_key);res.set('X-Content-Type-Options','nosniff').set('Cache-Control','private, no-store').type('image/webp').send(image.buffer)}catch{return res.sendStatus(404)}});
-  app.delete('/api/account',session,rateLimit,async(req,res)=>{try{await store.deleteAccount(req.account.id);invalidatePublicList();return res.sendStatus(204)}catch{return res.status(503).json({error:'Your account could not be deleted. Try again.'})}});
-  app.post('/api/account/claim/:id', session, rateLimit, async (req, res) => {
+  app.delete('/api/account',session,rateLimit,limits.account,async(req,res)=>{try{await store.deleteAccount(req.account.id);invalidatePublicList();return res.sendStatus(204)}catch{return res.status(503).json({error:'Your account could not be deleted. Try again.'})}});
+  app.post('/api/account/claim/:id', session, rateLimit, limits.account, async (req, res) => {
     const token = req.get('x-owner-token');
     if (!token || token.length < 32) return res.status(400).json({ error: 'This browser has no claimable stories.' });
     try {
@@ -223,7 +227,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       return claimed ? res.json({ claimed: true }) : res.status(409).json({ error: 'This story has already been claimed or cannot be claimed.' });
     } catch { res.status(503).json({ error: 'Story storage is unavailable.' }); }
   });
-  app.post('/api/account/claim', session, rateLimit, async (req, res) => {
+  app.post('/api/account/claim', session, rateLimit, limits.account, async (req, res) => {
     const token = req.get('x-owner-token');
     if (!token || token.length < 32) return res.status(400).json({ error: 'This browser has no claimable stories.' });
     try {
@@ -246,12 +250,12 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     }
   });
   // Public data only (the signed-out feed). Used by the build step to ship a saved copy.
-  app.get('/api/public-snapshot', rateLimit, async (_req, res) => {
+  app.get('/api/public-snapshot', limits.publicRead, async (_req, res) => {
     try { const posts = await publicFeed(); return res.set('Cache-Control', 'no-store').json({ savedAt: new Date().toISOString(), posts, objectAccess: savedFeed()?.objectAccess || [] }); }
     catch { const saved = savedFeed(); return saved ? markSaved(res, saved).json(saved) : res.status(503).json({ error: 'Story storage is unavailable.' }); }
   });
   app.get('/api/objects', optionalSession, async (req, res) => {
-    try { res.json({ objects: await objectAccessList(), canManage: !!objectAdminId && req.account?.id === objectAdminId }); }
+    try { res.json({ objects: await objectAccessList(), canManage: isAdmin(req.account?.id) }); }
     catch {
       // Use the saved settings; with none, fail closed so a members-only record stays redacted.
       const saved = savedFeed()?.objectAccess;
@@ -259,17 +263,17 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       markSaved(res, savedFeed() || { savedAt: '' }).json({ objects, canManage: false });
     }
   });
-  app.put('/api/objects/:id/access', session, rateLimit, async (req, res) => {
-    if (!objectAdminId || req.account.id !== objectAdminId) return res.sendStatus(403);
+  app.put('/api/objects/:id/access', session, rateLimit, limits.admin, async (req, res) => {
+    if (!isAdmin(req.account.id)) return res.sendStatus(403);
     if (!OBJECT_IDS.includes(req.params.id) || !['Public','Community only'].includes(req.body?.access)) return res.status(400).json({ error:'Choose a valid object and access setting.' });
     try { const saved=await store.setObjectAccess(req.params.id, req.body.access);invalidatePublicList();res.json(saved); }
     catch { res.status(503).json({ error:'Object access could not be saved.' }); }
   });
-  app.get('/api/admin/posts/pending', session, async (req,res)=>{
-    if(!objectAdminId||req.account.id!==objectAdminId)return res.sendStatus(403);
+  app.get('/api/admin/posts/pending', session, limits.admin,async (req,res)=>{
+    if(!isAdmin(req.account.id))return res.sendStatus(403);
     try{const rows=await store.listPending();res.json(await cleanPosts(rows,false,store))}catch{res.status(503).json({error:'Pending posts are unavailable.'})}
   });
-  app.post('/api/posts/:id/report',session,rateLimit,async(req,res)=>{
+  app.post('/api/posts/:id/report',session,rateLimit,limits.report,async(req,res)=>{
     const reason=req.body?.reason;
     const details=req.body?.details;
     const reasons=new Set(['wrong_or_harmful_information','disrespectful','sacred_or_restricted','privacy','spam','other']);
@@ -284,8 +288,8 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       return res.status(result.created?201:200).json({ok:true});
     }catch{return res.status(503).json({error:'Reports are temporarily unavailable. Please try again later.'})}
   });
-  app.get('/api/admin/reports',session,async(req,res)=>{
-    if(!objectAdminId||req.account.id!==objectAdminId)return res.sendStatus(403);
+  app.get('/api/admin/reports',session,limits.admin,async(req,res)=>{
+    if(!isAdmin(req.account.id))return res.sendStatus(403);
     try{
       const reports=await store.listOpenPostReports();
       const counts=new Map();for(const report of reports)counts.set(report.target_id,(counts.get(report.target_id)||0)+1);
@@ -293,19 +297,19 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       return res.json(reports.map(report=>({id:report.id,postId:report.target_id,postTitle:posts.get(report.target_id)?.title||'Post unavailable',reason:report.reason,details:report.details||'',created_at:report.created_at,reportCount:counts.get(report.target_id)})));
     }catch{return res.status(503).json({error:'The reports queue is temporarily unavailable.'})}
   });
-  app.get('/api/admin/stats',session,async(req,res)=>{
-    if(!objectAdminId||req.account.id!==objectAdminId)return res.sendStatus(403);
+  app.get('/api/admin/stats',session,limits.admin,async(req,res)=>{
+    if(!isAdmin(req.account.id))return res.sendStatus(403);
     try{return res.json(await store.adminStats())}catch{return res.status(503).json({error:'Admin statistics are temporarily unavailable.'})}
   });
-  app.post('/api/admin/notify-test',session,rateLimit,async(req,res)=>{
-    if(!objectAdminId||req.account.id!==objectAdminId)return res.sendStatus(403);
+  app.post('/api/admin/notify-test',session,rateLimit,limits.admin,async(req,res)=>{
+    if(!isAdmin(req.account.id))return res.sendStatus(403);
     if(!adminNotifyConfigured())return res.json({configured:false});
     try { void Promise.resolve(sendAdminEmail(createAdminEmail({subject:'Story Bridge — test alert',lines:['This is a test alert for your Story Bridge admin email notifications.'],actionLabel:'Open admin'}))).catch(()=>{}); }
     catch { /* notification delivery must never affect the admin page */ }
     return res.json({configured:true});
   });
-  app.post('/api/admin/posts/:id/hide',session,rateLimit,async(req,res)=>{
-    if(!objectAdminId||req.account.id!==objectAdminId)return res.sendStatus(403);
+  app.post('/api/admin/posts/:id/hide',session,rateLimit,limits.admin,async(req,res)=>{
+    if(!isAdmin(req.account.id))return res.sendStatus(403);
     const note=typeof req.body?.note==='string'?req.body.note.trim():'';
     if(!note||note.length>240)return res.status(400).json({error:'Enter a moderator note of 1–240 characters.'});
     try{
@@ -318,12 +322,12 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       return res.json({id:saved.id,status:saved.status,visibility:saved.visibility});
     }catch{return res.status(503).json({error:'The post could not be hidden.'})}
   });
-  app.post('/api/admin/reports/:id/dismiss',session,rateLimit,async(req,res)=>{
-    if(!objectAdminId||req.account.id!==objectAdminId)return res.sendStatus(403);
+  app.post('/api/admin/reports/:id/dismiss',session,rateLimit,limits.admin,async(req,res)=>{
+    if(!isAdmin(req.account.id))return res.sendStatus(403);
     try{return await store.dismissReport(req.params.id)?res.sendStatus(204):res.sendStatus(404)}catch{return res.status(503).json({error:'The report could not be dismissed.'})}
   });
-  app.post('/api/admin/posts/:id/approve', session, rateLimit, async (req,res)=>{
-    if(!objectAdminId||req.account.id!==objectAdminId)return res.sendStatus(403);
+  app.post('/api/admin/posts/:id/approve', session, rateLimit, limits.admin,async (req,res)=>{
+    if(!isAdmin(req.account.id))return res.sendStatus(403);
     let stage='load_post';
     try {
       const row=await store.get(req.params.id);
@@ -345,8 +349,8 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       return res.status(503).json({error:'Post could not be approved.'});
     }
   });
-  app.post('/api/admin/posts/:id/keep-private', session, rateLimit, async (req,res)=>{
-    if(!objectAdminId||req.account.id!==objectAdminId)return res.sendStatus(403);
+  app.post('/api/admin/posts/:id/keep-private', session, rateLimit, limits.admin,async (req,res)=>{
+    if(!isAdmin(req.account.id))return res.sendStatus(403);
     try {
       const row=await store.get(req.params.id);
       if(!row||row.moderation_status!=='pending_review')return res.sendStatus(404);
@@ -395,7 +399,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     }
   });
   app.get('/api/mine', session, async (req, res) => { try { const rows=(await store.listMine(req.account.id)).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));const restricted=new Set((await objectAccessList()).filter(item=>item.access==='Community only').map(item=>item.id));const posts=await cleanPosts(rows,true,store);res.json(posts.map(post=>post.objectId&&restricted.has(post.objectId)?{...post,mediaRequiresSession:true}:post)); } catch { res.status(503).json({ error: 'Story storage is unavailable.' }); } });
-  app.post('/api/stories', session, rateLimit, limitPostBody, parsePostUpload, async (req, res) => {
+  app.post('/api/stories', session, rateLimit, limits.postCreate, limitPostBody, parsePostUpload, async (req, res) => {
     const b = req.body || {};
     if (b.requestedVisibility !== undefined && !['private','public'].includes(b.requestedVisibility)) return res.status(400).json({error:'Choose a valid audience.'});
     const metadataError=validatePostMetadata({...b,consentConfirmed:b.consentConfirmed});
@@ -407,11 +411,21 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     const translationEntryError = validateTranslationEntry({ originalText: b.text || '', originalLanguage: b.originalLanguage, translation: b.translation || '', translationLanguage: b.translationLanguage || '' });
     if (translationEntryError) return res.status(400).json({ error: translationEntryError });
     if (b.translationOrigin === 'ai_approved' && !isTranslationApproved(b.translationApproved)) return res.status(400).json({ error: 'Approve the AI translation before saving it.' });
+    if (countLinks(b.text) > MAX_LINKS_IN_TEXT || countLinks(b.translation) > MAX_LINKS_IN_TEXT) return res.status(400).json({ error: `A post can include up to ${MAX_LINKS_IN_TEXT} links in its text. Put references in Sources instead.` });
+    // The recording's real type comes from its bytes, never from the browser's label.
+    const audioMime = audioFile ? sniffAudio(audioFile.buffer) : '';
+    if (audioFile && !audioMime) return res.status(400).json({ error: 'Choose a supported recording (WebM, Ogg, MP4/M4A, WAV, MP3, AAC or FLAC).' });
     try {
-      if ((await store.countMine(req.account.id)) >= 500) return res.status(429).json({ error: 'This account has reached its story limit.' });
+      const existingPosts=await store.listMine(req.account.id);
+      if (existingPosts.length >= 500) return res.status(429).json({ error: 'This account has reached its story limit.' });
+      // New accounts (no post published yet) may create fewer posts per day.
+      const established = existingPosts.some(item => item.status === 'shared' && item.moderation_status !== 'pending_review');
+      const dailyLimit = established ? DAILY_POST_LIMIT.established : DAILY_POST_LIMIT.newAccount;
+      const today = existingPosts.filter(item => Date.now() - Date.parse(item.created_at) < 86_400_000).length;
+      if (today >= dailyLimit) return res.status(429).json({ error: established ? `You can create up to ${dailyLimit} posts a day. Please come back tomorrow.` : `New accounts can create up to ${dailyLimit} posts a day while their first post is reviewed. Please come back tomorrow.`, code: 'daily_post_limit' });
       if (audioFile && (await store.audioUsage()) + audioFile.size > 1024 * 1024 * 1024) return res.status(413).json({ error: 'Upload storage limit reached.' });
       const audioKey = audioFile ? crypto.randomUUID() : null;
-      if (audioFile) await store.putAudio(audioKey, audioFile.buffer, audioFile.mimetype);
+      if (audioFile) await store.putAudio(audioKey, audioFile.buffer, audioMime);
       const normalized=normalizePostMetadata(b);const converted=[];
       for(let index=0;index<images.length;index++){
         let prepared,thumbnail,medium;
@@ -423,11 +437,10 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
         if(medium)await store.putPostImage(imageVariantStorageKey({sha256:prepared.sha256,storage_key:key},1280),medium.buffer);
         converted.push({id:crypto.randomUUID(),kind:'image',storage_key:key,alt_text:imageMetadata[index].altText.trim(),credit:imageMetadata[index].credit.trim(),licence:normalized.licence,width:prepared.width,height:prepared.height,sha256:prepared.sha256});
       }
-      const existingPosts=await store.listMine(req.account.id);
       const firstPost=existingPosts.length===0||existingPosts.some(item=>item.first_post&&item.moderation_status==='pending_review');
       let row;
       const postAsCommunityMember = b.postAsCommunityMember === true || b.postAsCommunityMember === 'true';
-      const record={ ...normalized, owner_user_id: req.account.id, owner_hash: null, first_post:firstPost, moderation_status:'approved',requested_visibility:b.requestedVisibility||'private', object_id:b.objectId || null, original_language: b.originalLanguage.trim(), text: b.text || '', translation_language: b.translationLanguage || '', translation: b.translation || '', translation_origin: b.translation ? (b.translationOrigin === 'ai_approved' && isTranslationApproved(b.translationApproved) ? 'ai_approved' : 'storyteller') : 'storyteller', translation_checked: false, checked_by: '', storyteller_name: String(b.storytellerName || '').slice(0,120), show_name: !postAsCommunityMember, visibility: 'private', status: 'draft', audio_key: audioKey, audio_mime:audioFile?.mimetype || '', audio_sha256:audioFile?sha256(audioFile.buffer):'' };
+      const record={ ...normalized, owner_user_id: req.account.id, owner_hash: null, first_post:firstPost, moderation_status:'approved',requested_visibility:b.requestedVisibility||'private', object_id:b.objectId || null, original_language: b.originalLanguage.trim(), text: b.text || '', translation_language: b.translationLanguage || '', translation: b.translation || '', translation_origin: b.translation ? (b.translationOrigin === 'ai_approved' && isTranslationApproved(b.translationApproved) ? 'ai_approved' : 'storyteller') : 'storyteller', translation_checked: false, checked_by: '', storyteller_name: String(b.storytellerName || '').slice(0,120), show_name: !postAsCommunityMember, visibility: 'private', status: 'draft', audio_key: audioKey, audio_mime:audioMime, audio_sha256:audioFile?sha256(audioFile.buffer):'' };
       record.version_log=[makeStoryVersion(record,'Story created')];
       if(postAsCommunityMember)record.version_log=appendStoryVersion(record,'Posted as Community member');
       try { row = await store.create(record); }
@@ -443,13 +456,13 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const row = await store.get(req.params.id);
       if (!row) return res.sendStatus(404);
       const isOwner = !!req.account && row.owner_user_id === req.account.id;
-      const isAdmin = !!req.account && !!objectAdminId && req.account.id === objectAdminId;
+      const viewerIsAdmin = isAdmin(req.account?.id);
       const isShared = row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review';
       const access = await objectAccessList();
       const restrictedObject = !!row.object_id && access.some(item => item.id === row.object_id && item.access === 'Community only');
       const isPublic = isShared && (row.access || 'Public') === 'Public' && !restrictedObject;
       const isMemberOnly = isShared && !!req.account && ((row.access || 'Public') === 'Community only' || restrictedObject);
-      if (!isOwner && !isAdmin && !isPublic && !isMemberOnly) return res.sendStatus(404);
+      if (!isOwner && !viewerIsAdmin && !isPublic && !isMemberOnly) return res.sendStatus(404);
       const item = (await store.listPostMedia(row.id)).find(media => media.storage_key === req.params.key);
       if (!item) return res.sendStatus(404);
       const variant=req.query.variant||'';
@@ -526,12 +539,12 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     }
   });
   // Permanent delete: the owner removes the story, its audio and its images. Nothing is kept.
-  app.delete('/api/stories/:id', session, rateLimit, ownerOnly, async (req, res) => {
+  app.delete('/api/stories/:id', session, rateLimit, limits.postEdit, ownerOnly, async (req, res) => {
     if (!req.isStoryOwner) return res.sendStatus(403);
     try { const removed = await store.deleteStory(req.story.id, req.account.id); if (!removed) return res.sendStatus(404); invalidatePublicList();res.sendStatus(204); }
     catch (error) { console.error(JSON.stringify({ event: 'story-delete-failed', code: error?.cause?.code || error?.message || 'unknown' })); res.status(503).json({ error: 'Story storage is unavailable.' }); }
   });
-  app.put('/api/stories/:id', session, rateLimit, ownerOnly, async (req, res) => {
+  app.put('/api/stories/:id', session, rateLimit, limits.postEdit, ownerOnly, async (req, res) => {
     if (!req.isStoryOwner) return res.sendStatus(403);
     const b = req.body || {}; const changes = {};
     for (const [from, to] of Object.entries({ text:'text', translation:'translation', translationLanguage:'translation_language', originalLanguage:'original_language', storytellerName:'storyteller_name' })) if (b[from] !== undefined) changes[to] = b[from];
@@ -546,6 +559,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       changes.visibility = b.visibility;
     }
     for (const key of ['text','translation']) if (b[key] !== undefined && (typeof b[key] !== 'string' || b[key].length > 12000)) return res.status(400).json({ error:'Story text is limited to 12,000 characters.' });
+    for (const key of ['text','translation']) if (typeof b[key] === 'string' && countLinks(b[key]) > MAX_LINKS_IN_TEXT && countLinks(b[key]) > countLinks(req.story[key])) return res.status(400).json({ error:`A post can include up to ${MAX_LINKS_IN_TEXT} links in its text. Put references in Sources instead.` });
     for (const key of ['translationLanguage','originalLanguage']) if (b[key] !== undefined && (typeof b[key] !== 'string' || b[key].length > 80)) return res.status(400).json({ error:'Language is limited to 80 characters.' });
     if (b.storytellerName !== undefined && (typeof b.storytellerName !== 'string' || b.storytellerName.length > 120)) return res.status(400).json({ error:'Storyteller name is limited to 120 characters.' });
     if (b.showName !== undefined && typeof b.showName !== 'boolean') return res.status(400).json({ error:'Invalid name visibility choice.' });

@@ -25,3 +25,11 @@ test('image alt text is required for every uploaded image',()=>{
   assert.match(validateImageMetadata([{}],[{}]),/alt text and credit/);
   assert.equal(validateImageMetadata([{}],[{altText:'A carved figure',credit:'Museum, licence CC BY 4.0'}]),'');
 });
+
+test('SVG, HTML and fake image bytes are refused even with an image MIME type', async () => {
+  const { validateAndReencodeImage } = await import('../server/post-content.js');
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>alert(1)</script><rect width="10" height="10"/></svg>');
+  await assert.rejects(validateAndReencodeImage(svg, 'image/svg+xml'));
+  await assert.rejects(validateAndReencodeImage(svg, 'image/png'));
+  await assert.rejects(validateAndReencodeImage(Buffer.from('<!DOCTYPE html><title>x</title>'), 'image/jpeg'));
+});

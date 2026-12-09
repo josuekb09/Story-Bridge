@@ -65,3 +65,19 @@ export async function createImageVariant(buffer, width, quality = 78) {
 }
 
 export const createFeedThumbnail = buffer => createImageVariant(buffer, 640, 78);
+
+// Audio type from the file's first bytes. The browser-provided MIME type is never trusted.
+// Returns the canonical MIME type, or '' for anything that is not a supported recording.
+export function sniffAudio(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return '';
+  const ascii = (start, end) => buffer.subarray(start, end).toString('latin1');
+  if (buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) return 'audio/webm';
+  if (ascii(0, 4) === 'OggS') return 'audio/ogg';
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WAVE') return 'audio/wav';
+  if (ascii(4, 8) === 'ftyp') return 'audio/mp4';
+  if (ascii(0, 4) === 'fLaC') return 'audio/flac';
+  if (ascii(0, 3) === 'ID3') return 'audio/mpeg';
+  if (buffer[0] === 0xff && (buffer[1] & 0xf6) === 0xf0) return 'audio/aac';
+  if (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0) return 'audio/mpeg';
+  return '';
+}

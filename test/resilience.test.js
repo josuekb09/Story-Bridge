@@ -146,3 +146,18 @@ test('object access falls back to saved settings, and fails closed without them'
   assert.equal(objects[0].access, 'Community only');
   assert.ok(objects.slice(1).every(item => item.access === 'Public'));
 });
+
+test('saved media copies of deleted posts and authors are removed when the feed changes', () => {
+  const directory = tempDir();
+  try {
+    const snapshot = createPublicSnapshot({ directory });
+    const keep = 'a'.repeat(64) + '-11111111-1111-4111-8111-111111111111';
+    const gone = 'b'.repeat(64) + '-22222222-2222-4222-8222-222222222222';
+    const post = id => ({ id, images: [{ url: `/api/stories/${id}/media/${id === 'p1' ? keep : gone}` }], authorAvatarUrl: `/api/stories/${id}/author-avatar?v=abcdef123456` });
+    snapshot.save([post('p1'), post('p2')]);
+    for (const [key, variant] of [[keep, ''], [keep, '640'], [gone, ''], [gone, '640'], ['avatar-p1-abcdef123456', ''], ['avatar-p2-abcdef123456', '']]) snapshot.writeMedia(key, variant, Buffer.from('x'));
+    snapshot.save([post('p1')]);
+    const left = fs.readdirSync(path.join(directory, 'media')).sort();
+    assert.deepEqual(left, [`${keep}-640.webp`, `${keep}.webp`, 'avatar-p1-abcdef123456.webp'].sort());
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
