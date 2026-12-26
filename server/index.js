@@ -11,12 +11,13 @@ import { mountAccountRoutes } from './account-routes.js';
 import { createFileAccountStore } from './file-account-store.js';
 import { contentSecurityPolicy } from './csp.js';
 import { appendStoryVersion, makeStoryVersion, storyRecord } from './story-record.js';
-import { createTranslationDraftService, isTranslationApproved, translationDraftHandler } from './translation-draft.js';
+import { isTranslationApproved, translationDraftHandler } from './translation-draft.js';
 import { OBJECT_IDS, OBJECT_RECORDS } from '../src/object-records.js';
 import { validateTranslationEntry } from '../src/share-validation.js';
 import { IMAGE_MAX_BYTES, normalizePostMetadata, validateAndReencodeImage, validateImageMetadata, validatePostMetadata } from './post-content.js';
 import { sendSitemap } from './sitemap.js';
 import { mountReadTranslate } from './read-translate.js';
+import { complete, createDraftTranslation, status as aiStatus } from './ai/index.js';
 import { createPublicSnapshot } from './public-snapshot.js';
 import { clientIp } from './rate-limit.js';
 import { metaForPath, renderShell } from './seo.js';
@@ -40,7 +41,7 @@ const WRITE_RATE_WINDOW_MS = positiveInteger(process.env.STORY_WRITE_RATE_WINDOW
 const BACKUP_COUNT = 3;
 const uploadReservations = new Map();
 const writeWindows = new Map();
-const draftTranslation = createTranslationDraftService();
+const draftTranslation = createDraftTranslation();
 export const VERSION = (process.env.RENDER_GIT_COMMIT || process.env.STORY_VERSION || 'dev').slice(0, 12);
 const SNAPSHOT_DIR = path.resolve(process.env.STORY_SNAPSHOT_DIR || path.join(ROOT, '.snapshot'));
 // The saved public feed also feeds link previews (server-rendered meta tags) for story pages.
@@ -193,7 +194,9 @@ app.post('/api/client-error', express.json({ limit: '4kb' }), (req, res) => {
   console.error(`Story Bridge client error (${field(kind, 12)}, ref ${field(reference, 12)}, ${field(route, 80)}, build ${VERSION}): ${field(message, 300)}`);
   res.sendStatus(204);
 });
-mountReadTranslate(app);
+mountReadTranslate(app, { translate: payload => complete('translate', payload) });
+// Which provider and model answer each AI task right now (used by /ai). No secrets.
+app.get('/api/ai/status', (_req, res) => res.set('Cache-Control', 'no-store').json(aiStatus()));
 
 if (MODE.authMode === 'account') {
   const accountStore = MODE.backend === 'supabase' ? undefined : createFileAccountStore(path.resolve(process.env.STORY_ACCOUNT_DATA_DIR || path.join(ROOT,'account-data')));

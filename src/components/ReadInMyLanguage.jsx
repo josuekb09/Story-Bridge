@@ -1,11 +1,12 @@
 // "Read in my language": every reader can read any post in any of the 36 languages.
 // Owner: Claude (see docs/COLLAB.md).
-// The text is translated by our server (/api/read-translate), so it works in every browser
-// and on phones, with no API key and no Chrome-only feature. Output is always labelled as
+// With AI_PROVIDER=nebius the server translates first (/api/read-translate) and the browser asks
+// Google only if the server has no answer. With legacy, the browser goes first, then the server. Output is always labelled as
 // machine translation, never saved, and never replaces the original.
 import { useEffect, useState } from 'react';
 import { findLanguage, LANGUAGES } from '../lib/languages.js';
 import { useUiLanguage } from '../lib/i18n.js';
+import { getAiStatus, usesNebius } from '../lib/ai-status.js';
 
 const MAX_CHARS = 5000;
 
@@ -92,8 +93,9 @@ export default function ReadInMyLanguage({ text, sourceLanguage, className = '' 
     const body = String(text).slice(0, MAX_CHARS);
     try {
       let value;
-      try { value = await translateInBrowser(body, source, code); }
-      catch (first) { console.warn('read-in-my-language: browser route failed, trying server', first?.message); value = await translateOnServer(body, source, code); }
+      const [first, second] = usesNebius(await getAiStatus()) ? [translateOnServer, translateInBrowser] : [translateInBrowser, translateOnServer];
+      try { value = await first(body, source, code); }
+      catch (error) { console.warn('read-in-my-language: first route failed, trying the other', error?.message); value = await second(body, source, code); }
       setOutput(value); setState('done');
     } catch (error) {
       console.warn('read-in-my-language', error?.message || error);

@@ -6,6 +6,7 @@ import { useUiLanguage } from '../lib/i18n.js';
 import UnsavedAudioPreview from '../components/UnsavedAudioPreview.jsx';
 import { createImageDetails, languagesMatch, mapShareSubmissionError, shareFieldId, validateShareStep } from '../share-validation.js';
 import { AUDIENCE_CHOICES, audienceLabelKey } from '../audience.js';
+import { getAiStatus, usesNebius } from '../lib/ai-status.js';
 
 export default function SharePage({ objectContext, form, setForm, change, postMeta, setPostMeta, file, fileKind, audioSaved, saving, captureBusy, onAudioChange, onCaptureBusyChange, shareStep, setShareStep, postImages, setPostImages, imageDetails, setImageDetails, translationBusy, translationError, requestTranslationDraft, translationApprovalCanContinue, createDraft, profileName = '', profileAvatar = '', requireAuthorName = false, onSaveAuthorName = async () => {}, onEditProfile = () => {}, submissionError = '', clearSubmissionError = () => {}, uploadProgress = null, draftRestored = false, onDiscardDraft = () => {} }) {
   const { lang: uiLanguage, t } = useUiLanguage();
@@ -13,6 +14,8 @@ export default function SharePage({ objectContext, form, setForm, change, postMe
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [authorNameInput, setAuthorNameInput] = useState(profileName);
+  const [nebius, setNebius] = useState(false);
+  useEffect(() => { let mounted = true; getAiStatus().then(value => { if (mounted) setNebius(usesNebius(value)); }); return () => { mounted = false; }; }, []);
   const translationDefaulted = useRef(false);
   const languageSuggestions = [...new Set(LANGUAGES.flatMap(({ name, nativeName }) => [name, nativeName]))];
 
@@ -202,7 +205,7 @@ export default function SharePage({ objectContext, form, setForm, change, postMe
         <label>Your translation or AI draft<textarea id="share-translation" aria-label="Your translation or AI draft" value={form.translation} onChange={event => { clearFieldError('translationApproval'); clearFieldError('translation'); change('translation', event.target.value); }} maxLength="12000" rows="6" aria-invalid={!!fieldErrors.translation} aria-describedby={fieldErrors.translation ? 'share-error-translation' : undefined}/></label>{fieldError('translation')}
         {form.translationOrigin === 'ai_draft' && <><p className="notice" role="status">AI draft: {form.translationApproved ? 'approved by you' : 'not yet approved by you'}</p><div className="actions"><button id="share-translation-approve" type="button" className="primary" disabled={!form.translation.trim()} onClick={() => { clearFieldError('translationApproval'); setForm(previous => ({ ...previous, translationApproved:true })); }}>Approve translation</button><button type="button" className="secondary" onClick={() => { clearFieldError('translationApproval'); setForm(previous => ({ ...previous, translationOrigin:'storyteller', translationApproved:false })); }}>Write this translation yourself</button></div>{fieldError('translationApproval')}</>}
         {form.translation && form.translationOrigin === 'storyteller' && <p className="notice">Written by the storyteller.</p>}
-        <p className="muted ai-consent">If enabled, this sends the original text to OpenAI to draft a translation. It is not saved by Story Bridge until you approve it and save your story.</p>
+        <p className="muted ai-consent">If enabled, this sends the original text to {nebius ? 'Nebius Token Factory, or to OpenAI if Nebius does not answer,' : 'OpenAI'} to draft a translation. It is not saved by Story Bridge until you approve it and save your story.</p>
         <button type="button" className="secondary" disabled={translationBusy || !form.text.trim() || !form.originalLanguage.trim() || !form.translationLanguage.trim()} onClick={requestTranslationDraft}>{translationBusy ? 'Drafting translation…' : 'Draft with AI'}</button>
         <p className="muted ai-unavailable">{t('audience.aiUnavailable')}</p>
         {translationError && <div className="field-error" role="alert">{translationError}</div>}

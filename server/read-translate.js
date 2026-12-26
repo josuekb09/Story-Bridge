@@ -2,7 +2,8 @@
 // Owner: Claude (see docs/COLLAB.md).
 // POST /api/read-translate { text, source, target } -> { translation, provider, detected }
 // Works in every browser (no Chrome-only API, no API key, no OpenAI credit needed).
-// Providers, in order: Google Translate public endpoint, then MyMemory.
+// readTranslate below is the legacy provider: Google Translate public endpoint, then MyMemory.
+// server/ai/index.js decides whether Nebius or legacy answers; server/index.js passes it in.
 // Nothing is stored except a small in-memory cache; the original is never replaced.
 import { LANGUAGES } from '../src/lib/languages.js';
 import { clientIp } from './rate-limit.js';
@@ -96,7 +97,8 @@ export async function readTranslate({ text, source, target }, fetchImpl = fetch)
   throw Object.assign(new Error('translation-unavailable'), { details: errors });
 }
 
-export function mountReadTranslate(app, { fetchImpl = fetch } = {}) {
+export function mountReadTranslate(app, { fetchImpl = fetch, translate = payload => readTranslate(payload, fetchImpl) } = {}) {
+  const paid = new Map();         // Nebius answers, so a repeated read does not spend credit again
   app.post('/api/read-translate', async (req, res) => {
     const ip = clientIp(req);
     const now = Date.now();
@@ -113,11 +115,16 @@ export function mountReadTranslate(app, { fetchImpl = fetch } = {}) {
     if (!CODES.has(source)) source = 'auto';
     if (source === target) return res.json({ translation: text, provider: 'none', detected: source });
     try {
-      const result = await readTranslate({ text, source, target }, fetchImpl);
+      const key = `${source}|${target}|${text}`;
+      const result = paid.get(key) || await translate({ text, source, target });
+      if (result.provider === 'nebius' && !paid.has(key)) {
+        paid.set(key, result);
+        if (paid.size > CACHE_MAX) paid.delete(paid.keys().next().value);
+      }
       res.set('Cache-Control', 'no-store');
       res.json(result);
     } catch (error) {
-      console.warn('read-translate failed', error.details || error.message);
+      console.warn('read-translate failed', error.details || error.code || error.message);
       res.status(502).json({ error: 'Translation is not available right now.' });
     }
   });
