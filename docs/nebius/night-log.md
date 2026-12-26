@@ -2,6 +2,71 @@
 
 Plan suivi : `docs/nebius/night-plan.md`. Une ligne par décision, la plus récente en bas de chaque phase.
 
+## Rapport du matin (27 décembre 2026)
+
+**À faire en premier : sauvegardez le disque `E:`.** C'est un disque externe USB, et il montre des signes de panne. Windows y signale des écritures perdues et des fichiers abîmés depuis le 24 décembre, et demande une vérification complète (`chkdsk E: /F`). Cette nuit, un fichier d'une bibliothèque s'est abîmé tout seul ; je l'ai remplacé par l'original. Le code et l'historique Git sont intacts, et tout mon travail est sur GitHub. **Vos fichiers non suivis (vidéos, enregistrements) ne sont pas sur GitHub.** Copiez-les ailleurs avant de lancer la vérification. Je n'ai pas lancé `chkdsk`. `C:` n'a plus que 2,6 Go libres : il faudra un autre disque ou le cloud.
+
+### 1. Les phases
+
+| Phase | Terminée | Pull request |
+|---|---|---|
+| 1. Notifications | oui | 9 |
+| 2. Petits messages | oui | 10 |
+| 3. Partage et récit jumeau | oui | 11 |
+| 4. Vérificateurs de langue | oui | 12 |
+| 5. Interroger un aîné | oui ; vos questions à relire | 13 |
+| 6. Réparer et polir | oui, sauf trois écrans en anglais | 14 |
+| 7. Prêt pour la clé | oui ; jamais essayé avec le vrai Nebius | 15 |
+| 8. Nebius seulement | préparée, **ne pas fusionner** | 16 |
+| 9. Documents de soumission | oui | 17 |
+| 10. Relecture finale | oui | corrections dans 9 à 17 |
+
+Les contrôles GitHub des neuf pull requests sont réussis.
+
+### 2. Quoi fusionner
+
+- **La 17 suffit** : elle contient les 9 à 15. Vous pouvez aussi fusionner 9, 10, 11, 12, 13, 14, 15, puis 17, dans cet ordre.
+- **La 16 plus tard**, quand la clé marche sur Render. Elle contient toutes les autres : ne la fusionnez pas par erreur.
+
+### 3. Migrations, dans cet ordre
+
+1. `202701110001_notifications.sql`
+2. `202701110002_messages.sql`
+3. `202701110003_story_answers.sql`
+4. `202701110004_checked_translations.sql`
+
+`202701100001_nebius.sql` est déjà appliquée, d'après `nebius-plan.md`. Le site marche sans les nouvelles ; les fonctions restent alors cachées.
+
+### 4. Variables à ajouter sur Render
+
+- Notifications sur téléphone : `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, et `VAPID_SUBJECT` (facultatif).
+- E-mails aux membres : `USER_NOTIFY_FROM` (facultatif). **Sans elle, l'adresse de `NOTIFY_FROM` est utilisée.** Si elle et `RESEND_API_KEY` sont déjà sur Render, les e-mails marcheront dès la migration, pour ceux qui les demandent.
+- Nebius : `NEBIUS_API_KEY`, `AI_PROVIDER`, et `NEBIUS_DAILY_TOKEN_BUDGET` (facultatif). Suivez `docs/nebius/go-live.md`.
+
+### 5. Décisions que vous pouvez changer
+
+- Accueil : le récit montré est choisi automatiquement (le plus récent avec une photo et au moins 120 caractères).
+- Messages : 3 par personne et par récit, 10 par jour ; une personne refusée ou bloquée n'en est pas informée.
+- E-mails : au plus un par personne et par jour, 40 par jour en tout.
+- Les récits réservés aux membres ne créent aucune notification.
+- Une personne de confiance publie sa traduction sans autre accord. L'auteur est prévenu, mais ne peut pas la retirer.
+- Les questions aux aînés vouvoient la personne. La page `/ask` reste cachée des moteurs de recherche jusqu'à votre relecture (`ELDER_QUESTIONS_REVIEWED`).
+- La phrase de la soumission sur Codex et Claude Code est à relire.
+
+### 6. Ce qui ne marche pas ou n'a pas été testé
+
+- Jamais essayés pour de vrai : notification sur un téléphone, e-mail, aperçu dans WhatsApp, micro, et tout appel à Nebius.
+- Partager, Profil et Mes histoires sont en anglais seulement. L'administration aussi.
+- La page d'un récit est un peu plus lente (Lighthouse 92 → 88), non remesurée après une correction.
+- `docs/lms-submission-text.md` annonce encore 36 langues ; il y en a 35.
+- `/verify` ne démarre pas ici ; j'ai utilisé les contrôles du projet.
+
+### 7. Ce qui attend
+
+- **La clé Nebius** : les six contrôles de `scripts/nebius-go-live.mjs`, la limite du Bridge (0,55 est une supposition), la qualité et le coût réels, puis la pull request 16. Le règlement demande que tout passe par Nebius : elle doit être fusionnée avant de soumettre.
+- **De vraies personnes** : récits et permissions, passages de `/try`, locuteurs pour noter les traductions, auteurs pour la vidéo. La liste complète est dans `docs/nebius/nebius-submission.md`.
+- **Les organisateurs** : la reconnaissance vocale du navigateur est-elle acceptée ? (Chrome envoie le son à Google.)
+
 ## Phase 0 : départ — terminée
 
 - La PR 8 (réactions) est fusionnée et en ligne (`main` = `450cd23`).
@@ -71,14 +136,16 @@ Défaut ancien corrigé : si un récit était publié ou retiré pendant le char
 | 1 | 9 | 245 / 1 | 141 | réussie |
 | 2 | 10 | 257 / 1 | 163 | réussie |
 | 3 | 11 | 265 / 1 | 188 | réussie |
-| 4 | 12 | 272 / 1 | 214 | à vérifier |
-| 5 | 13 | 275 / 1 | 252 | à vérifier |
-| 6 | 14 | 275 / 1 | 268, et 57 pour `test:browser` | à vérifier |
-| 7 | 15 | 280 / 1 | 268 | à vérifier |
-| 8 | 16, **ne pas fusionner** | 276 / 1 | 268, et 57 pour `test:browser` | à vérifier |
-| 9 | 17 | 280 / 1 | 268 | à vérifier |
+| 4 | 12 | 272 / 1 | 214 | réussie |
+| 5 | 13 | 275 / 1 | 252 | réussie |
+| 6 | 14 | 275 / 1 | 268, et 57 pour `test:browser` | réussie |
+| 7 | 15 | 280 / 1 | 268 | réussie |
+| 8 | 16, **ne pas fusionner** | 276 / 1 | 268, et 57 pour `test:browser` | réussie |
+| 9 | 17 | 280 / 1 | 268 | réussie |
 
-Le test ignoré demande la vraie clé Nebius.
+Le test ignoré demande la vraie clé Nebius. La relecture finale a ajouté un test à chaque branche, en plus de ces nombres.
+
+Deux contrôles GitHub avaient d'abord échoué, à cause des scripts et non du site : un clic avant la fin d'un enregistrement (PR 9), et Google injoignable depuis GitHub (PR 13). Les scripts sont corrigés sur toutes les branches.
 
 ## Phase 4 : des personnes vérifient les traductions — terminée
 
@@ -204,3 +271,16 @@ Branche `night/9-submission`, qui part de la phase 7. Documents seulement.
 À relire par vous :
 - La phrase sur les outils d'IA (Codex avant le concours, Claude Code depuis). Elle doit rester cohérente avec la soumission de novembre.
 - Le règlement demande que tout passe par Nebius : la pull request 16 devra donc être fusionnée avant de soumettre.
+
+## Phase 10 : relecture finale — terminée
+
+J'ai relu le nouveau code serveur, les migrations et la page de confidentialité, et cherché des clés dans tous les commits. Les écrans ont été contrôlés par les tests de navigateur, pas relus ligne par ligne une deuxième fois.
+
+Trouvé et corrigé, puis reporté sur toutes les branches suivantes, sans push forcé :
+- **Aperçu de lien (phase 3)** : l'image pouvait rester en mémoire un jour après qu'un récit devenait privé. Maintenant cinq minutes. WhatsApp et les autres gardent leur propre copie : nous n'y pouvons rien.
+- **Notifications (phase 1)** : la page de confidentialité promet de les effacer après 90 jours, mais cela ne se faisait que si les notifications sur téléphone ou les e-mails étaient configurés. Maintenant toujours, avec un test.
+- Les deux contrôles de navigateur instables.
+
+Rien trouvé : aucune clé dans les commits ; chaque nouvelle écriture a un contrôle d'accès et une limite ; aucun récit privé, en attente ou réservé aux membres dans une notification, une image ou un jumeau.
+
+Problème : le premier contrôle de la phase 9 a échoué parce qu'un fichier de `node_modules` était abîmé sur le disque `E:`. Remplacé par l'original (même empreinte que dans `package-lock.json`). Les 548 fichiers suivis sont identiques à Git, et `git fsck` ne trouve aucune erreur.
