@@ -71,7 +71,8 @@ Défaut ancien corrigé : si un récit était publié ou retiré pendant le char
 | 1 | 9 | 245 / 1 | 141 | réussie |
 | 2 | 10 | 257 / 1 | 163 | réussie |
 | 3 | 11 | 265 / 1 | 188 | réussie |
-| 4 | 12 | 272 / 1 | 212 | à vérifier |
+| 4 | 12 | 272 / 1 | 214 | à vérifier |
+| 5 | 13 | 275 / 1 | 247 | à vérifier |
 
 Le test ignoré demande la vraie clé Nebius.
 
@@ -96,3 +97,26 @@ Problème : une fois sur quatre, quatre contrôles du navigateur ont dépassé 1
 Limites :
 - Aucune vraie personne n'a encore vérifié une vraie traduction. Les versions des tests sont inventées.
 - La page d'administration reste en anglais.
+
+Corrigé ensuite sur les bonnes branches : en ouvrant `/notifications` (phase 1) ou `/checkers` (phase 4), l'adresse devenait `/` ; recharger la page ramenait à l'accueil. Les branches suivantes contiennent la correction.
+
+## Phase 5 : interroger un aîné — terminée
+
+Branche `night/5-elder`. Page `/ask`. Aucune migration, aucune IA.
+
+**À relire par vous : les 30 questions, en anglais et en français**, dans `src/lib/elder-questions.js`. Quand elles vous conviennent, mettez `ELDER_QUESTIONS_REVIEWED` à `true`. En attendant, la page fonctionne mais les moteurs de recherche sont priés de ne pas la montrer.
+
+Décisions :
+- Les questions vouvoient la personne. Dans beaucoup de familles on dit « tu » : à vous de voir.
+- Les autres langues de l'interface voient les questions en anglais.
+- La reconnaissance vocale du navigateur est coupée ici : Chrome envoie la voix à Google. Elle reste active pour les récits ordinaires, comme avant.
+- Le nom de la personne va dans le champ « People » du récit. Il est donc visible par ceux qui voient le récit ; la page le dit.
+- Changer « qui peut écouter » efface l'accord : il faut le redemander. Élargir le public plus tard, dans le formulaire, affiche un rappel.
+- L'accord lui-même n'est pas enregistré sur le serveur ; seule la case habituelle « j'ai la permission » l'est.
+
+Défaut ancien corrigé, pour tous les enregistrements : au-delà de 10 Mo, l'enregistrement entier était jeté à la fin. Il s'arrête maintenant juste avant la limite et garde tout. La qualité demandée est de 64 kbit/s, soit environ 20 minutes ; certains navigateurs peuvent ignorer ce réglage, donc s'arrêter plus tôt.
+
+Limites :
+- Pas essayé avec un vrai micro ni sur un vrai téléphone : le navigateur de test fournit un son artificiel.
+- L'enregistrement reste dans la page jusqu'à la sauvegarde ; fermer la page le perd (comme avant, et c'est écrit).
+- Le formulaire de partage lui-même est encore en anglais seulement.
