@@ -193,5 +193,19 @@
  "nebius.try.savedWhileWaiting": "Saved result, shown while the live run finishes.",
  "nebius.try.allWords": "It was made with all the words kept.",
  "nebius.try.plain": "Plain translation",
- "nebius.try.kept": "With the author's words kept"
+ "nebius.try.kept": "With the author's words kept",
+ "nebius.bridge.title": "A story from elsewhere",
+ "nebius.bridge.thisStory": "This story",
+ "nebius.bridge.otherStory": "The other story",
+ "nebius.bridge.open": "Read the other story",
+ "nebius.bridge.label": "Suggested by {model} on Nebius. The quotes were checked against both stories; the link between them was not checked by a person.",
+ "nebius.bridge.hide": "Hide this bridge",
+ "nebius.bridge.show": "Show it again",
+ "nebius.bridge.hidden": "You hid the bridge on this story.",
+ "nebius.bridge.changeFailed": "The bridge could not be changed. Try again.",
+ "nebius.search.title": "Close in meaning",
+ "nebius.search.button": "Search by meaning",
+ "nebius.search.searching": "Searching…",
+ "nebius.search.consent": "This sends your search words to Nebius Token Factory. They are not saved.",
+ "nebius.search.none": "No story is close enough in meaning."
 }

@@ -3,6 +3,7 @@ import AudioPlayer from '../components/AudioPlayer.jsx';
 import AuthorAvatar, { authorName } from '../components/AuthorAvatar.jsx';
 import ReadInMyLanguage from '../components/ReadInMyLanguage.jsx';
 import KeptText from '../components/KeptText.jsx';
+import StoryBridge from '../components/StoryBridge.jsx';
 import ReportPostAction from '../components/ReportPostAction.jsx';
 import PostImage from '../components/PostImage.jsx';
 import { translationOriginLabel, useUiLanguage } from '../lib/i18n.js';
@@ -40,7 +41,7 @@ function setMeta(selector, attribute, key, content) {
   element.setAttribute('content', content);
 }
 
-export default function StoryDetailPage({ story, navigate, backPage = 'discover', signedIn = false, isAuthor = !!story._own, profileAvatar = '', onChangeAuthorVisibility = () => {}, saving = false, onReportSignIn = () => {}, onReported = () => {} }) {
+export default function StoryDetailPage({ story, navigate, backPage = 'discover', signedIn = false, isAuthor = !!story._own, profileAvatar = '', onChangeAuthorVisibility = () => {}, saving = false, onReportSignIn = () => {}, onReported = () => {}, onOpenStory = () => {} }) {
   const { lang: uiLanguage, t } = useUiLanguage();
   const [shareFeedback, setShareFeedback] = useState('');
   const privateAudio = !!story._own && !(story.status === 'shared' && story.visibility === 'public');
@@ -134,6 +135,8 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
         <p className="translation-credit">{translationOriginLabel(story.translationOrigin)} · Original story remains available above.</p>
         <KeptText className="story-text" text={story.translation} keeps={story.keeps} author={authorName(story)}/>
       </section>}
+
+      {publicStory && story.access !== 'Community only' && <StoryBridge story={story} onOpen={onOpenStory}/>}
 
       {story.versionLog?.length > 0 && <section className="panel story-record"><h2>Story record</h2><p>SHA-256 fingerprints let readers compare versions available in this proof of concept.</p>{story.versionLog.map((version, index) => <article key={`${version.timestamp}-${index}`}><div><b>{version.change}</b><span>{version.language}</span><time dateTime={version.timestamp}>{new Date(version.timestamp).toLocaleString()}</time></div><code>{version.fingerprint}</code></article>)}</section>}
     </article>

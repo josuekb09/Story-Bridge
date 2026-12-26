@@ -29,14 +29,17 @@ const fakeNebius = http.createServer((req, res) => {
   req.on('data', chunk => { raw += chunk; }).on('end', () => {
     const body = JSON.parse(raw || '{}'), user = body.messages?.at(-1).content || '', name = body.response_format?.json_schema?.name;
     asked.push({ name, user });
+    res.setHeader('content-type', 'application/json');
+    // Texts that contain LINK are close to each other and far from everything else.
+    if (req.url.endsWith('/embeddings')) return res.end(JSON.stringify({ usage: { prompt_tokens: 5, total_tokens: 5 }, data: body.input.map((text, index) => ({ index, embedding: text.includes('LINK') ? [1, 0] : [0, 1] })) }));
     let answer;
-    if (name === 'words_to_keep') answer = { words: [{ term: 'zorali', kind: 'food', question: 'What should a reader from outside know about zorali?' }, { term: 'Mirefu', kind: 'place', question: 'Mirefu is a holy town, right?' }, { term: 'invented', kind: 'food', question: 'What is this?' }] };
+    if (name === 'story_bridge') answer = { choice: 1, theme: 'Shared bread', reason: 'Both invented stories mention bread.', quoteFrom: 'LINK one. We shared', quoteTo: 'LINK two. Nous avons' };
+    else if (name === 'words_to_keep') answer = { words: [{ term: 'zorali', kind: 'food', question: 'What should a reader from outside know about zorali?' }, { term: 'Mirefu', kind: 'place', question: 'Mirefu is a holy town, right?' }, { term: 'invented', kind: 'food', question: 'What is this?' }] };
     else {
       const story = user.split('Original story:\n')[1] || '';
       const notes = /Explanations to translate: (.+)/.exec(user);
       answer = { translation: `(Test translation) ${user.includes('LOSE') ? story.replaceAll('zorali', 'bread') : story}`, ...(name === 'locked_translation' ? { notes: JSON.parse(notes?.[1] || '[]').map(({ term, note }) => ({ term, note: `(Test translation) ${note}` })) } : {}) };
     }
-    res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 }, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: JSON.stringify(answer) } }] }));
   });
 });
@@ -121,10 +124,10 @@ async function author(width) {
 
 // One public story with kept words. The second word has no explanation; the note holds HTML.
 const NOTE = 'My words <img src=x onerror="window.hacked=1">';
-async function publicStory(text, sub, keeps = [{ term: 'zorali', kind: 'food', note: NOTE }, { term: 'Mirefu', kind: 'place', note: '' }]) {
+async function publicStory(text, sub, language = 'English', keeps = [{ term: 'zorali', kind: 'food', note: NOTE }, { term: 'Mirefu', kind: 'place', note: '' }]) {
   await call('PUT', '/api/account/profile', { displayName: 'Test Author' }, sub);
   const form = new FormData();
-  for (const [key, value] of Object.entries({ originalLanguage: 'English', title: 'Synthetic title', text, kind: 'story', section: 'stories', trustLabel: 'Told by a community member', licence: 'All rights reserved', region: '', people: '', tags: '', sources: '[]', access: 'Public', requestedVisibility: 'public', consentConfirmed: 'true', keeps: JSON.stringify(keeps) })) form.append(key, value);
+  for (const [key, value] of Object.entries({ originalLanguage: language, title: 'Synthetic title', text, kind: 'story', section: 'stories', trustLabel: 'Told by a community member', licence: 'All rights reserved', region: '', people: '', tags: '', sources: '[]', access: 'Public', requestedVisibility: 'public', consentConfirmed: 'true', keeps: JSON.stringify(keeps) })) form.append(key, value);
   const made = await call('POST', '/api/stories', form, sub);
   if (made.status !== 201) throw new Error(`The test story was not created: ${JSON.stringify(made.body)}`);
   await call('PUT', `/api/stories/${made.body.id}`, { approve: true, visibility: 'public', requestedVisibility: 'public', access: 'Public', openToAnyone: 'yes' }, sub);
@@ -164,7 +167,7 @@ async function reader(width, language) {
 }
 
 async function lostWord() {
-  const id = await publicStory('LOSE. My aunt brought zorali home.', 'reader-lost', [{ term: 'zorali', kind: 'food', note: '' }]);
+  const id = await publicStory('LOSE. My aunt brought zorali home.', 'reader-lost', 'English', [{ term: 'zorali', kind: 'food', note: '' }]);
   const page = await openPage({ width: 360 });
   await page.goto(`${origin}/stories/${id}`);
   await page.locator('.read-in-language-select').selectOption('fr'); await page.locator('.read-in-language-button').click();
@@ -195,7 +198,33 @@ async function tryIt(width, language) {
   await page.context().close();
 }
 
+async function bridge() {
+  const id = await publicStory('LINK one. We shared bread.', 'bridge-one', 'English', []);
+  await publicStory('LINK two. Nous avons du pain.', 'bridge-two', 'French', []);
+  for (const width of [1280, 360]) {
+    const page = await openPage({ width }), box = page.locator('.story-bridge');
+    await page.goto(`${origin}/stories/${id}`); await box.waitFor();
+    check(/LINK one\. We shared/.test(await box.innerText()) && /LINK two\. Nous avons/.test(await box.innerText()), `bridge at ${width}px: both quotes are shown`);
+    check(!await box.getByRole('button', { name: 'Hide this bridge' }).count(), `bridge at ${width}px: a visitor cannot hide it`);
+    await page.fits('bridge'); await page.shot('bridge');
+    await box.getByRole('link', { name: 'Read the other story' }).click();
+    await page.getByText('LINK two. Nous avons du pain.').first().waitFor(); check(true, `bridge at ${width}px: the link opens the other story`);
+    await page.goto(`${origin}/search?q=LINK`);
+    await page.getByRole('button', { name: 'Search by meaning' }).click();
+    const found = page.locator('.search-meaning .culture-stories li'); await found.first().waitFor();
+    check(await found.count() === 2, `search by meaning at ${width}px: only close stories are listed`);
+    await page.fits('search'); await page.shot('search'); await page.context().close();
+  }
+  const admin = await openPage({ user: 'admin-user' });
+  await admin.goto(`${origin}/stories/${id}`);
+  await admin.getByRole('button', { name: 'Hide this bridge' }).click();
+  await admin.getByText('You hid the bridge on this story.').waitFor();
+  check((await call('GET', `/api/stories/${id}/bridge`)).body.match === null, 'bridge: an administrator can hide it');
+  await admin.context().close();
+}
+
 const FLOWS = {
+  bridge: [bridge],
   author: [() => author(1280), () => author(360)],
   reader: [() => reader(1280, 'en'), () => reader(360, 'en'), () => reader(360, 'ar'), lostWord],
   try: [() => tryIt(1280, 'en'), () => tryIt(360, 'en'), () => tryIt(360, 'ar')],

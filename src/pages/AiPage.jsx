@@ -17,6 +17,14 @@ const TASKS = {
     title: 'Suggest words to keep',
     text: 'When an author presses "Find words to keep", it points at words in their story that a translation might lose and asks the author about them; it is told never to explain a word, and only the author\'s own explanation is shown to readers.',
   },
+  bridge: {
+    title: 'Suggest a story from elsewhere',
+    text: 'It compares public stories from different languages or countries and may link two of them; the server checks that both quotes are really in the stories, but no person checks the link, and when nothing fits nothing is shown.',
+  },
+  embed: {
+    title: 'Find stories that are close in meaning',
+    text: 'It turns public stories, and the words you search by meaning, into numbers that can be compared; members-only and private stories are never included.',
+  },
 };
 
 export default function AiPage() {

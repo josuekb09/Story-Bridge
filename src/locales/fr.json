@@ -193,5 +193,19 @@
  "nebius.try.savedWhileWaiting": "Résultat enregistré, affiché en attendant l'essai en direct.",
  "nebius.try.allWords": "Il a été obtenu en gardant tous les mots.",
  "nebius.try.plain": "Traduction simple",
- "nebius.try.kept": "Avec les mots de l'auteur"
+ "nebius.try.kept": "Avec les mots de l'auteur",
+ "nebius.bridge.title": "Un récit d'ailleurs",
+ "nebius.bridge.thisStory": "Ce récit",
+ "nebius.bridge.otherStory": "L'autre récit",
+ "nebius.bridge.open": "Lire l'autre récit",
+ "nebius.bridge.label": "Proposé par {model} sur Nebius. Les citations ont été comparées aux deux récits ; le lien entre eux n'a pas été vérifié par une personne.",
+ "nebius.bridge.hide": "Masquer ce lien",
+ "nebius.bridge.show": "Le montrer à nouveau",
+ "nebius.bridge.hidden": "Vous avez masqué le lien de ce récit.",
+ "nebius.bridge.changeFailed": "Le lien n'a pas pu être modifié. Réessayez.",
+ "nebius.search.title": "Proches par le sens",
+ "nebius.search.button": "Chercher par le sens",
+ "nebius.search.searching": "Recherche en cours…",
+ "nebius.search.consent": "Vos mots de recherche sont envoyés à Nebius Token Factory. Ils ne sont pas enregistrés.",
+ "nebius.search.none": "Aucun récit n'est assez proche par le sens."
 }
