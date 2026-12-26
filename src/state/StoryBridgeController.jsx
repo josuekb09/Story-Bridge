@@ -204,7 +204,7 @@ export default function App() {
   function transitionTo(nextPage, targetStoryId = '') {
     if (pageRef.current !== nextPage) { pageRef.current = nextPage; viewEpoch.current += 1; }
     const currentPath = window.location.pathname;
-    const routes = { landing:'/', discover:'/discover', listen:'/listen', mine:'/mine', workspace:'/workspace', profile:'/profile', share:'/share', objects:'/objects', cultures:'/cultures', search:'/search', admin:'/admin', terms:'/terms', privacy:'/privacy', guidelines:'/guidelines', about:'/about', ai:'/ai', try:'/try', start:'/start' };
+    const routes = { landing:'/', discover:'/discover', listen:'/listen', mine:'/mine', notifications:'/notifications', workspace:'/workspace', profile:'/profile', share:'/share', objects:'/objects', cultures:'/cultures', search:'/search', admin:'/admin', terms:'/terms', privacy:'/privacy', guidelines:'/guidelines', about:'/about', ai:'/ai', try:'/try', start:'/start' };
     const storyId = targetStoryId || current?.id || storyIdFromPath();
     const route = nextPage === 'not-found'
       ? currentPath
