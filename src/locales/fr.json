@@ -207,5 +207,13 @@
  "nebius.search.button": "Chercher par le sens",
  "nebius.search.searching": "Recherche en cours…",
  "nebius.search.consent": "Vos mots de recherche sont envoyés à Nebius Token Factory. Ils ne sont pas enregistrés.",
- "nebius.search.none": "Aucun récit n'est assez proche par le sens."
+ "nebius.search.none": "Aucun récit n'est assez proche par le sens.",
+ "reactions.label": "Réactions",
+ "reactions.thanks": "Merci",
+ "reactions.learned": "J'ai appris quelque chose",
+ "reactions.my_culture": "C'est aussi ma culture",
+ "reactions.failed": "Votre réaction n'a pas pu être enregistrée. Réessayez.",
+ "reactions.tooMany": "Trop de réactions en peu de temps. Attendez un peu.",
+ "reactions.signInAgain": "Votre connexion a expiré. Reconnectez-vous pour réagir.",
+ "reactions.signIn": "Connectez-vous pour réagir. Vous reviendrez ensuite au récit."
 }

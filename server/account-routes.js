@@ -18,6 +18,7 @@ import { mountReadTranslate } from './read-translate.js';
 import { createStoryTranslator } from './translate-story.js';
 import { createBridges, mountBridges } from './bridge.js';
 import { mountKeepSuggestions } from './keeps.js';
+import { mountReactions } from './reactions.js';
 import { keepsInText, validateKeeps } from '../src/lib/keeps.js';
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -209,6 +210,16 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     }
     return { story: from(row) };
   };
+  // The same rule for many stories at once, with one query. test/reactions.test.js compares the two.
+  const readableIds = async (req, ids) => {
+    const rows = await store.listAccess(ids), userId = req.account?.id;
+    const restricted = new Set(!userId && rows.some(row => row.object_id) ? (await objectAccessList()).filter(item => item.access === 'Community only').map(item => item.id) : []);
+    return rows.filter(row => userId && row.owner_user_id === userId
+      || row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review'
+        && (userId || row.access !== 'Community only' && !restricted.has(row.object_id))).map(row => row.id);
+  };
+  // Not behind the general write limit: many reactions must never stop someone from saving a story.
+  mountReactions(app, { store, readableIds, loadStory: readableStory, guards: { identify: optionalSession, read: limits.reactionsRead, write: [session, limits.react] } });
   // The author's kept words for one post. Reading them must never stop a story from opening, but an
   // author is told when they could not be read, so the editor does not overwrite them.
   const withKeeps = async (payload, row) => {

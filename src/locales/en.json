@@ -207,5 +207,13 @@
  "nebius.search.button": "Search by meaning",
  "nebius.search.searching": "Searching…",
  "nebius.search.consent": "This sends your search words to Nebius Token Factory. They are not saved.",
- "nebius.search.none": "No story is close enough in meaning."
+ "nebius.search.none": "No story is close enough in meaning.",
+ "reactions.label": "Reactions",
+ "reactions.thanks": "Thank you",
+ "reactions.learned": "I learned something",
+ "reactions.my_culture": "This is my culture too",
+ "reactions.failed": "Your reaction could not be saved. Try again.",
+ "reactions.tooMany": "Too many reactions in a short time. Please wait a little.",
+ "reactions.signInAgain": "Your sign-in has expired. Sign in again to react.",
+ "reactions.signIn": "Sign in to react. You will then come back to the story."
 }

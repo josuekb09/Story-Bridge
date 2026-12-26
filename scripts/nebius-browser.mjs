@@ -1,4 +1,4 @@
-// Browser checks for the Nebius features, with a fake Nebius and a test sign-in. No secret, no
+// Browser checks for the Nebius features and reactions, with a fake Nebius and a test sign-in. No secret, no
 // network, and every word is invented. Needs a production build and Playwright's Chromium.
 // Usage: node scripts/nebius-browser.mjs [screenshotDir]
 import { spawn } from 'node:child_process';
@@ -52,7 +52,8 @@ const supabase = 'https://story-bridge-test.supabase.co';
 const server = spawn(process.execPath, ['server/static-test-server.js'], { stdio: ['ignore', 'pipe', 'pipe'], env: {
   PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, HOST: '127.0.0.1', PORT: String(port),
   STORY_BACKEND: 'file', STORY_AUTH_MODE: 'account', STORY_NO_LISTEN: '0', STORY_SKIP_DOTENV: '1', STORY_ACCOUNT_DATA_DIR: path.join(work, 'account'), STORY_DATA_DIR: path.join(work, 'data'), STORY_UPLOAD_DIR: path.join(work, 'uploads'),
-  STORY_JWKS_URL: `http://127.0.0.1:${jwksPort}/jwks.json`, SUPABASE_URL: supabase, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake_local_test_key_123456', SUPABASE_SECRET_KEY: 'sb_secret_fake_local_test_key_123456', SUPABASE_BUCKET: 'story-bridge-audio', STORY_EMAIL_CODE_SIGN_IN: 'true',
+  STORY_JWKS_URL: `http://127.0.0.1:${jwksPort}/jwks.json`, SUPABASE_URL: supabase, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake_local_test_key_123456', SUPABASE_SECRET_KEY: 'sb_secret_fake_local_test_key_123456', SUPABASE_BUCKET: 'story-bridge-audio', STORY_EMAIL_CODE_SIGN_IN: 'true', STORY_GOOGLE_SIGN_IN: 'true',
+  STORY_WRITE_RATE_LIMIT: '300', // every synthetic author shares one address
   STORY_BRIDGE_ADMIN_IDS: 'admin-user', STORY_TRY_PASSAGES_FILE: path.join(work, 'passages.json'), AI_PROVIDER: 'nebius', NEBIUS_API_KEY: 'fake-local-key', NEBIUS_BASE_URL: `http://127.0.0.1:${nebiusPort}/v1/`,
 } });
 let log = ''; server.stdout.on('data', chunk => { log += chunk; }); server.stderr.on('data', chunk => { log += chunk; });
@@ -63,9 +64,10 @@ const call = async (method, url, body, sub) => {
   return { status: response.status, body: await response.json().catch(() => null) };
 };
 let browser;
+const sessionFor = (user, welcomed = true) => ({ access_token: token(user), refresh_token: 'synthetic-refresh', token_type: 'bearer', expires_at: 4102444800, user: { id: user, aud: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: { story_bridge_welcome_completed: welcomed }, created_at: '2026-01-01T00:00:00Z' } });
 async function openPage({ user, width = 1280, height = 900, language = 'en' } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, locale: 'en-US' });
-  const session = user && { access_token: token(user), refresh_token: 'synthetic-refresh', token_type: 'bearer', expires_at: 4102444800, user: { id: user, aud: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: { story_bridge_welcome_completed: true }, created_at: '2026-01-01T00:00:00Z' } };
+  const session = user && sessionFor(user);
   await context.addInitScript(([value, code]) => { if (value) localStorage.setItem('sb-story-bridge-test-auth-token', JSON.stringify(value)); localStorage.setItem('story-bridge-ui-language', code); }, [session, language]);
   await context.route(url => url.origin !== origin, route => route.request().url().startsWith(supabase) ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(session?.user || {}) }) : route.abort());
   const page = await context.newPage(); page.setDefaultTimeout(10_000);
@@ -223,7 +225,92 @@ async function bridge() {
   await admin.context().close();
 }
 
+const reactionsOf = async (id, sub) => (await call('GET', `/api/reactions?ids=${id}`, undefined, sub)).body.reactions[id];
+const LABELS = { en: ['Thank you', 'I learned something', 'This is my culture too'], fr: ['Merci', "J'ai appris quelque chose", "C'est aussi ma culture"] };
+const buttons = (scope, language = 'en') => LABELS[language].map(name => scope.getByRole('button', { name }));
+
+async function react(width, language) {
+  const tag = `reactions at ${width}px in ${language}`, user = `react-${width}-${language}`, text = `REACT ${width} ${language}. A synthetic story.`;
+  const id = await publicStory(text, `writer-${width}-${language}`, 'English', []);
+  await publicStory('Another synthetic story.', `writer-${width}-${language}-2`, 'English', []);
+  await call('PUT', `/api/stories/${id}/reactions/thanks`, undefined, 'someone-else');
+  const page = await openPage({ user, width, language });
+  const batches = []; page.on('request', request => { if (request.url().includes('/api/reactions?')) batches.push(request.url()); });
+  await page.goto(`${origin}/discover`);
+  const card = page.locator('article.post', { hasText: text }), [thanks, learned, culture] = buttons(card, language);
+  await thanks.waitFor();
+  const cards = await page.locator('article.post').count();
+  check(cards > 1 && batches.length <= 2 && batches.every(url => url.split(',').length > 1), `${tag}: a feed page asks for its counts together`); // once more when the sign-in is known
+  check(await thanks.getAttribute('aria-pressed') === 'false' && /1$/.test(await thanks.innerText()), `${tag}: the count is shown and nothing is selected`);
+  check((await Promise.all([thanks, learned, culture].map(button => button.boundingBox()))).every(box => box.height >= 44 && box.x >= 0 && box.x + box.width <= width), `${tag}: every button is visible and big enough for a thumb`);
+  await thanks.focus(); await page.keyboard.press('Enter');
+  check(await thanks.getAttribute('aria-pressed') === 'true' && /2$/.test(await thanks.innerText()), `${tag}: Enter selects it and the count changes at once`);
+  await page.keyboard.press('Tab'); await page.keyboard.press('Space');
+  check(await learned.getAttribute('aria-pressed') === 'true', `${tag}: Tab and Space reach the next one`);
+  await page.fits(`${tag}: feed`); await card.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `reactions-feed-${language}-${width}.png`) });
+  await learned.click();
+  for (let tries = 0; tries < 40 && JSON.stringify((await reactionsOf(id, user)).mine) !== '["thanks"]'; tries++) await page.waitForTimeout(50);
+  check(JSON.stringify(await reactionsOf(id, user)) === JSON.stringify({ counts: { thanks: 2, learned: 0, my_culture: 0 }, mine: ['thanks'] }), `${tag}: saved, and the second one undone`);
+  await page.goto(`${origin}/stories/${id}`);
+  const [onStory, , cultureOnStory] = buttons(page.locator('.story-detail'), language); await onStory.waitFor();
+  check(await onStory.getAttribute('aria-pressed') === 'true', `${tag}: the story page shows my reaction`);
+  await page.fits(`${tag}: story`); await page.shot(`reactions-story-${language}`);
+  // Saving fails: the count goes back and the reader is told.
+  let release; const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/reactions/my_culture', async route => { await held; await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }); });
+  await cultureOnStory.click();
+  check(await cultureOnStory.getAttribute('aria-pressed') === 'true', `${tag}: shown before the server answers`);
+  release();
+  const alert = page.locator('.reactions-error'); await alert.waitFor();
+  check(await cultureOnStory.getAttribute('aria-pressed') === 'false' && !/\d/.test(await cultureOnStory.innerText()) && await alert.getAttribute('role') === 'alert', `${tag}: a failed save is undone with a message`);
+  await page.context().close();
+}
+
+async function reactionsOff() {
+  const id = await publicStory('REACT off. A synthetic story.', 'writer-off', 'English', []);
+  const page = await openPage({ width: 360 });
+  await page.route('**/api/reactions?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: false, reactions: {} }) }));
+  await page.goto(`${origin}/stories/${id}`);
+  await page.getByText('REACT off. A synthetic story.').first().waitFor();
+  await page.locator('.reactions-block').waitFor({ state: 'detached' });
+  check(true, 'reactions off: the buttons are hidden and the story opens');
+  await page.context().close();
+}
+
+// how: 'code' signs in by email code, 'google' leaves the page and comes back to "/", 'new' is a new member with a welcome page.
+async function reactSignIn(how) {
+  const text = `REACT sign-in ${how}. A synthetic story.`, id = await publicStory(text, `writer-sign-${how}`, 'English', []);
+  const page = await openPage({ width: how === 'code' ? 360 : 1280 });
+  const session = { ...sessionFor(`visitor-${how}`, how !== 'new'), expires_in: 3600 };
+  const json = body => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, x-supabase-api-version' }, body: JSON.stringify(body) });
+  await page.context().route(`${supabase}/auth/v1/**`, route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/authorize')) return route.fulfill({ status: 302, headers: { location: `${origin}/?code=synthetic-code` } });
+    if (/\/(verify|token)$/.test(url.pathname)) return route.fulfill(json(session));
+    return route.fulfill(json(url.pathname.endsWith('/user') ? { ...session.user, user_metadata: { story_bridge_welcome_completed: true } } : {}));
+  });
+  await page.goto(`${origin}/discover`);
+  await buttons(page.locator('article.post', { hasText: text }))[0].click();
+  await page.getByText('Sign in to react. You will then come back to the story.').waitFor();
+  check((await reactionsOf(id)).counts.thanks === 0, `sign in to react (${how}): nothing is counted for a visitor`);
+  if (how === 'google') await page.getByRole('button', { name: /Google/ }).click();
+  else {
+    await page.getByRole('textbox', { name: /email/i }).fill('visitor@example.test'); await page.keyboard.press('Enter');
+    await page.locator('.otp-digits input').first().waitFor();
+    for (const input of await page.locator('.otp-digits input').all()) await input.fill('1');
+  }
+  if (how === 'new') {
+    await page.getByLabel('Display name').fill('New Member'); await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
+  await page.waitForURL(`${origin}/stories/${id}`);
+  const [thanks] = buttons(page.locator('.story-detail')); await thanks.click();
+  check(await thanks.getAttribute('aria-pressed') === 'true', `sign in to react (${how}): back on the same story, and reacting works`);
+  await page.context().close();
+}
+
 const FLOWS = {
+  reactions: [() => react(1280, 'en'), () => react(360, 'fr'), reactionsOff, () => reactSignIn('code'), () => reactSignIn('google'), () => reactSignIn('new')],
   bridge: [bridge],
   author: [() => author(1280), () => author(360)],
   reader: [() => reader(1280, 'en'), () => reader(360, 'en'), () => reader(360, 'ar'), lostWord],
@@ -237,7 +324,10 @@ try {
     await new Promise(resolve => setTimeout(resolve, 150));
   }
   browser = await chromium.launch();
-  await Promise.all(only.flatMap(name => FLOWS[name]).map(run => run().catch(error => { failures.push(error.message); console.log(`FAIL ${error.message.slice(0, 900)}`); })));
+  const together = names => Promise.all(names.flatMap(name => FLOWS[name]).map(run => run().catch(error => { failures.push(error.message); console.log(`FAIL ${error.message.slice(0, 900)}`); })));
+  // Reactions look for their story on the first page of the feed, so no other flow may publish meanwhile.
+  await together(only.filter(name => name !== 'reactions'));
+  if (only.includes('reactions')) await together(['reactions']);
 } catch (error) { failures.push(error.message); console.log(`FAIL ${error.message}`); }
 finally { await browser?.close(); server.kill(); fakeNebius.close(); jwks.close(); fs.rmSync(work, { recursive: true, force: true }); }
 console.log(failures.length ? `\nNebius browser checks FAILED (${failures.length})` : '\nNebius browser checks passed');

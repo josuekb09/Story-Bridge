@@ -3,7 +3,9 @@ import AudioPlayer from '../components/AudioPlayer.jsx';
 import AuthorAvatar, { authorName } from '../components/AuthorAvatar.jsx';
 import PostImage from '../components/PostImage.jsx';
 import ReadInMyLanguage from '../components/ReadInMyLanguage.jsx';
+import Reactions from '../components/Reactions.jsx';
 import ReportPostAction from '../components/ReportPostAction.jsx';
+import { useReactions } from '../lib/use-reactions.js';
 import { translationOriginLabel, useUiLanguage } from '../lib/i18n.js';
 import { shouldShowMachineTranslation } from '../share-validation.js';
 import { CULTURAL_GROUP_RECORD } from '../object-records.js';
@@ -40,7 +42,7 @@ function timeAgo(value) {
   return format.format(0, 'minute');
 }
 
-function PostCard({ priority = false, story, showStory, translationStoryId, setTranslationStoryId, signedIn, isAuthor, onReportSignIn, onReported, uiLanguage, t }) {
+function PostCard({ priority = false, story, showStory, translationStoryId, setTranslationStoryId, signedIn, isAuthor, onReportSignIn, onReported, reactions, onReactSignIn, uiLanguage, t }) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const author = authorName(story);
@@ -94,6 +96,7 @@ function PostCard({ priority = false, story, showStory, translationStoryId, setT
       {showMachineTranslationOfAuthorText && <ReadInMyLanguage story={story} field="translation"/>}
     </div>}
 
+    {reactions && <Reactions storyId={story.id} reactions={reactions} signedIn={signedIn} onSignIn={onReactSignIn}/>}
     <footer className="post-actions">
       <a className="post-read" href={`/stories/${encodeURIComponent(story.id)}`} onClick={event => { event.preventDefault(); showStory(story); }}>📖 {t('feed.read')}</a>
       {String(story.translation || '').trim() && <button type="button" aria-pressed={showingTranslation} onClick={() => setTranslationStoryId(value => value === story.id ? '' : story.id)}>{showingTranslation ? originalButtonLabel : `🌍 ${translationButtonLabel}`}</button>}
@@ -103,9 +106,10 @@ function PostCard({ priority = false, story, showStory, translationStoryId, setT
   </article>;
 }
 
-export default function FeedPage({ accountConfig, visibleStories, ownedStoryIds = new Set(), languageFilter, setLanguageFilter, regionFilter, setRegionFilter, audioOnly, setAudioOnly, listState, listErrors, retryList, filteredStories, hasMoreStories = false, storiesMoreLoading = false, storiesMoreError = '', loadMoreStories = () => {}, navigate, translationStoryId, setTranslationStoryId, showStory, transitionTo, signedIn = false, onReportSignIn = () => {}, onReported = () => {}, onCulture = () => {} }) {
+export default function FeedPage({ accountConfig, onReactSignIn = () => {}, visibleStories, ownedStoryIds = new Set(), languageFilter, setLanguageFilter, regionFilter, setRegionFilter, audioOnly, setAudioOnly, listState, listErrors, retryList, filteredStories, hasMoreStories = false, storiesMoreLoading = false, storiesMoreError = '', loadMoreStories = () => {}, navigate, translationStoryId, setTranslationStoryId, showStory, transitionTo, signedIn = false, onReportSignIn = () => {}, onReported = () => {}, onCulture = () => {} }) {
   const { lang: uiLanguage, t } = useUiLanguage();
   const [shown, setShown] = useState(PAGE_SIZE);
+  const reactions = useReactions(filteredStories.slice(0, shown).map(story => story.id), { enabled: accountConfig.account, signedIn });
   const languages = useMemo(() => [...new Set(visibleStories.map(story => story.originalLanguage).filter(Boolean))], [visibleStories]);
   const regions = useMemo(() => [...new Set(visibleStories.map(story => story.region).filter(Boolean))], [visibleStories]);
   const cultures = SHOWCASE.slice(0, 6);
@@ -142,7 +146,7 @@ export default function FeedPage({ accountConfig, visibleStories, ownedStoryIds 
       </section>}
 
       {listState.stories === 'ready' && filteredStories.length > 0 && <>
-        <div className="feed-list">{filteredStories.slice(0, shown).map((story, storyIndex) => <PostCard key={story.id} priority={storyIndex === 0} story={story} showStory={showStory} translationStoryId={translationStoryId} setTranslationStoryId={setTranslationStoryId} signedIn={signedIn} isAuthor={ownedStoryIds.has(story.id)||(signedIn&&listState.mine==='loading')} onReportSignIn={onReportSignIn} onReported={onReported} uiLanguage={uiLanguage} t={t}/>)}</div>
+        <div className="feed-list">{filteredStories.slice(0, shown).map((story, storyIndex) => <PostCard key={story.id} reactions={accountConfig.account ? reactions : null} onReactSignIn={onReactSignIn} priority={storyIndex === 0} story={story} showStory={showStory} translationStoryId={translationStoryId} setTranslationStoryId={setTranslationStoryId} signedIn={signedIn} isAuthor={ownedStoryIds.has(story.id)||(signedIn&&listState.mine==='loading')} onReportSignIn={onReportSignIn} onReported={onReported} uiLanguage={uiLanguage} t={t}/>)}</div>
         {shown < filteredStories.length || hasMoreStories ? <><button type="button" className="secondary feed-more" disabled={storiesMoreLoading} onClick={() => { if (shown < filteredStories.length) setShown(value => value + PAGE_SIZE); else { setShown(value => value + PAGE_SIZE); loadMoreStories(); } }}>{storiesMoreLoading ? 'Loading stories…' : 'Show more stories'}</button>{storiesMoreError && <p role="status">{storiesMoreError}</p>}</> : <p className="feed-end">You're all caught up ✓</p>}
       </>}
     </div>

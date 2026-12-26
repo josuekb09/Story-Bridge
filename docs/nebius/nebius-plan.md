@@ -32,6 +32,10 @@ Each step has its own branch, and each branch starts from the one before it. Mer
 | 7. Bench tools | `nebius/7-bench` | tools done, not run |
 | 8. Nebius only | `nebius/8-nebius-only` | skipped on 26 December 2026: no `NEBIUS_API_KEY` in `.env`, so no real call has worked yet |
 
+**Merged and live.** Pull requests 1 to 7 are merged into `main`, and version `02b4d3e` was live on 26 December 2026. The owner has applied the three pending migrations in Supabase: `202612090001_feed_indexes.sql`, `202612100001_analytics_daily.sql` and `202701100001_nebius.sql`.
+
+Outside this plan: reactions to stories, on the branch `social/reactions`. They do not use Nebius.
+
 **The real Nebius API has never been called.** On 26 December 2026 there was no `NEBIUS_API_KEY` in `.env`, so every test uses a fake server. With a key, run:
 
 ```sh

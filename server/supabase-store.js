@@ -72,6 +72,21 @@ export function createSupabaseStore(config, client, { breaker = createCircuitBre
     async listPublic() { const { data, error } = await client.from('stories').select('*').eq('status', 'shared').eq('visibility', 'public'); fail(error); return data; },
     async listMine(userId) { const { data, error } = await client.from('stories').select('*').eq('owner_user_id', userId); fail(error); return data; },
     async listPending() { const { data, error } = await client.from('stories').select('*').eq('moderation_status','pending_review'); fail(error); return data || []; },
+    // Only what the access rule needs, for a page of stories.
+    async listAccess(ids) { const { data, error } = await client.from('stories').select('id,owner_user_id,status,visibility,moderation_status,access,object_id').in('id', ids); fail(error); return data; },
+    // Reactions. Each answers null or false when the table does not exist. One query covers a page of
+    // stories; more are needed only past 1,000 reactions, the most PostgREST returns at once.
+    async listReactions(storyIds) {
+      const rows = [];
+      for (let from = 0; ; from += 1000) {
+        const page = orMissing(await client.from('reactions').select('post_id,user_id,kind').in('post_id', storyIds).order('post_id').order('user_id').order('kind').range(from, from + 999), null);
+        if (page === null) return null;
+        rows.push(...page);
+        if (page.length < 1000) return rows;
+      }
+    },
+    async addReaction(storyId, userId, kind) { return orMissing(await client.from('reactions').upsert({ post_id: storyId, user_id: userId, kind }, { onConflict: 'post_id,user_id,kind', ignoreDuplicates: true }).select('kind'), null) !== null; },
+    async removeReaction(storyId, userId, kind) { return orMissing(await client.from('reactions').delete().eq('post_id', storyId).eq('user_id', userId).eq('kind', kind).select('kind'), null) !== null; },
     async get(id) { const { data, error } = await client.from('stories').select('*').eq('id', id).maybeSingle(); fail(error); return data; },
     async create(record) { const { data, error } = await client.from('stories').insert(record).select('*').single(); fail(error); return data; },
     async listObjectAccess() { const { data, error } = await client.from('object_records').select('id,access'); fail(error); return data || []; },
@@ -194,6 +209,6 @@ export function createSupabaseStore(config, client, { breaker = createCircuitBre
       const { error: deleteError } = await client.from('stories').delete().eq('id', id).eq('owner_user_id', userId); fail(deleteError);
       return true;
     },
-    async deleteAccount(userId) { const {data,error:listError}=await client.from('stories').select('id,audio_key').eq('owner_user_id',userId);fail(listError);for(const row of data||[])if(row.audio_key)await client.storage.from(config.bucket).remove([row.audio_key]);const storyIds=(data||[]).map(row=>row.id).filter(Boolean);if(storyIds.length){const {data:media,error:mediaError}=await client.from('post_media').select('storage_key,sha256').in('post_id',storyIds);fail(mediaError);const images=(media||[]).flatMap(item=>[`posts/${item.storage_key}.webp`,...(item.sha256?[`posts/${item.sha256}-${item.storage_key}-640-v1.webp`,`posts/${item.sha256}-${item.storage_key}-1280-v1.webp`]:[])]);if(images.length){const {error:imageError}=await client.storage.from(config.bucket).remove(images);fail(imageError);}}const {error:storyError}=await client.from('stories').delete().eq('owner_user_id',userId);fail(storyError);const profile=await this.profile(userId);if(profile?.avatar_key)await this.removeProfileAvatar(profile.avatar_key);const {error:profileError}=await client.from('profiles').delete().eq('user_id',userId);fail(profileError);const {error:authError}=await client.auth.admin.deleteUser(userId);fail(authError);return true; },
+    async deleteAccount(userId) { const {data,error:listError}=await client.from('stories').select('id,audio_key').eq('owner_user_id',userId);fail(listError);orMissing(await client.from('reactions').delete().eq('user_id',userId),null);for(const row of data||[])if(row.audio_key)await client.storage.from(config.bucket).remove([row.audio_key]);const storyIds=(data||[]).map(row=>row.id).filter(Boolean);if(storyIds.length){const {data:media,error:mediaError}=await client.from('post_media').select('storage_key,sha256').in('post_id',storyIds);fail(mediaError);const images=(media||[]).flatMap(item=>[`posts/${item.storage_key}.webp`,...(item.sha256?[`posts/${item.sha256}-${item.storage_key}-640-v1.webp`,`posts/${item.sha256}-${item.storage_key}-1280-v1.webp`]:[])]);if(images.length){const {error:imageError}=await client.storage.from(config.bucket).remove(images);fail(imageError);}}const {error:storyError}=await client.from('stories').delete().eq('owner_user_id',userId);fail(storyError);const profile=await this.profile(userId);if(profile?.avatar_key)await this.removeProfileAvatar(profile.avatar_key);const {error:profileError}=await client.from('profiles').delete().eq('user_id',userId);fail(profileError);const {error:authError}=await client.auth.admin.deleteUser(userId);fail(authError);return true; },
   };
 }
