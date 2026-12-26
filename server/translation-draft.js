@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const promptPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../prompts/translation.md');
-const prompt = fs.readFileSync(promptPath, 'utf8').trim();
+export const TRANSLATION_PROMPT = fs.readFileSync(promptPath, 'utf8').trim();
 
 export class TranslationDraftError extends Error {
   constructor(code, status, message) {
@@ -45,7 +45,7 @@ export function createTranslationDraftService({ getApiKey = () => process.env.OP
       body: JSON.stringify({
         model: modelName,
         input: [
-          { role: 'system', content: [{ type: 'input_text', text: prompt }] },
+          { role: 'system', content: [{ type: 'input_text', text: TRANSLATION_PROMPT }] },
           { role: 'user', content: [{ type: 'input_text', text: `Original language: ${originalLanguage}\nTarget language: ${targetLanguage}\n\nOriginal story:\n${text}` }] },
         ],
       }),
@@ -82,8 +82,8 @@ export function createTranslationDraftService({ getApiKey = () => process.env.OP
 export function translationDraftHandler(draftTranslation) {
   return async (req, res) => {
     try {
-      const translation = await draftTranslation(req.body || {});
-      res.json({ translation, origin: 'ai_draft_unapproved' });
+      const result = await draftTranslation(req.body || {});
+      res.json({ ...(typeof result === 'string' ? { translation: result } : result), origin: 'ai_draft_unapproved' });
     } catch (error) {
       const status = error instanceof TranslationDraftError ? error.status : 502;
       const message = error instanceof TranslationDraftError ? error.publicMessage : 'AI translation is temporarily unavailable. Your story has not been saved. You can write the translation yourself or retry.';

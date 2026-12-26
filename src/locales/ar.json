@@ -133,5 +133,6 @@
  "signin.back": "العودة إلى Story Bridge",
  "signin.dismiss": "إغلاق",
  "signin.googleError": "تعذّر بدء تسجيل الدخول عبر Google. حاول لاحقًا.",
- "footer.about": "حول"
+ "footer.about": "حول",
+ "footer.ai": "الذكاء الاصطناعي"
 }

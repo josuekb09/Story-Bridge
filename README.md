@@ -21,7 +21,13 @@ African cultural knowledge lives in families and communities and is often passed
 
 ### Voices & Languages
 
-People can write, record audio or add photos to stories about their cultures in one of 36 suggested languages, including 31 African languages. The original stays intact. Authors may add their own translation or request an AI draft when OpenAI is configured. Reader translations and machine-drafted interface text are labelled.
+People can write, record audio or add photos to stories about their cultures in one of 36 suggested languages, including 31 African languages. The original stays intact. Authors may add their own translation or request an AI draft when a provider is configured. Reader translations and machine-drafted interface text are labelled.
+
+### Kept Words & the Bridge
+
+An author can choose words that must stay as they are in every translation, and explain them in their own words. A model may suggest words and ask about them; it is told never to explain them. The server checks in code that each word survived, and tells the reader when one did not. A public story may also show one story from another language or country, with a quote from each that the server checked against the text.
+
+Suggestions, the Bridge and search by meaning need Nebius (`AI_PROVIDER=nebius` and a key). The page `/try` compares a plain translation with one that keeps the words; it still shows placeholder passages.
 
 ### Truth, Authorship & Ownership
 
@@ -156,7 +162,11 @@ flowchart LR
   Browser -. "on-demand reader translation" .-> Google["Google Translate (browser first, server fallback)"]
 ```
 
-The browser displays public stories and sends account requests to Express. The server checks sessions and access before using Supabase. OpenAI is used only when an author asks for a translation draft and the server has a configured key. Reader translation is requested on demand, leaves the original unchanged and carries a machine-translation label.
+The browser displays public stories and sends account requests to Express. The server checks sessions and access before using Supabase. In legacy mode, OpenAI is used only when an author asks for a translation draft and the server has a configured key. Reader translation is requested on demand, leaves the original unchanged and carries a machine-translation label.
+
+The server's AI calls go through `server/ai/`. `AI_PROVIDER=nebius` sends them to Nebius Token Factory; the default, `legacy`, keeps the providers in the diagram. If Nebius fails or has no key, the legacy provider answers. The public page [/ai](https://story-bridge.onrender.com/ai) shows which provider is in use.
+
+A reader's request names a story (`POST /api/read-translate { storyId, field, target }`); the server refuses free text and checks that this reader may see the story. Nebius translations are saved in `story_translations` and made again when the story changes. A daily token budget limits what can be spent.
 
 ## Run locally
 
@@ -180,6 +190,10 @@ SUPABASE_URL
 SUPABASE_PUBLISHABLE_KEY
 SUPABASE_SECRET_KEY
 SUPABASE_BUCKET
+AI_PROVIDER               (optional, nebius or legacy, default legacy)
+NEBIUS_API_KEY            (server only)
+NEBIUS_BASE_URL           (optional, default https://api.tokenfactory.nebius.com/v1/)
+NEBIUS_DAILY_TOKEN_BUDGET (optional, default 1500000 tokens a day)
 STORY_EMAIL_CODE_SIGN_IN
 STORY_GOOGLE_SIGN_IN
 OPENAI_API_KEY
@@ -229,10 +243,16 @@ STORY_WRITE_RATE_WINDOW_MS
 
 ## Known limits
 
+- The Nebius features were tested with a fake server only. No speaker has rated any translation, the similarity threshold for bridges is a guess, and the model bench has not been run.
+
 - Video posts and sharing with selected people or groups are not available yet.
 - AI translation drafts require OpenAI configuration and available API credit.
 - Reader-side translations are machine output and can be wrong; the live French and Tshiluba examples have not been checked by a speaker.
 - Interface text in 18 languages is machine-drafted and still needs review by speakers. Microphone capture still needs testing on real devices.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). Stories, recordings and photos are not: each one keeps the licence chosen by its author or shown with its credit.
 
 ## Credits
 

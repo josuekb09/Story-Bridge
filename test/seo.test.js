@@ -51,7 +51,7 @@ test('culture pages use the culture subject and photo; unknown cultures and addr
 });
 
 test('app routes answer 200 with canonical links; private pages are not indexed', () => {
-  for (const route of ['/', '/discover', '/cultures', '/about', '/start', '/privacy', '/objects/some-object']) assert.equal(metaForPath(route).status, 200, route);
+  for (const route of ['/', '/discover', '/cultures', '/about', '/ai', '/start', '/privacy', '/objects/some-object']) assert.equal(metaForPath(route).status, 200, route);
   assert.match(renderShell(shell, metaForPath('/about').meta), /<link rel="canonical" href="https:\/\/story-bridge\.onrender\.com\/about" \/>/);
   assert.match(renderShell(shell, metaForPath('/').meta), /"@type":"WebSite"/);
   for (const route of ['/share', '/mine', '/profile', '/admin']) assert.match(renderShell(shell, metaForPath(route).meta), /noindex/, route);

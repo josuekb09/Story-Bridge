@@ -1,0 +1,10 @@
+{
+  "unit": "USD per million tokens",
+  "models": {
+    "Qwen/Qwen3-30B-A3B-Instruct-2507": { "in": 0.10, "out": 0.30, "source": "docs/nebius/nebius-plan.md, listed prices", "checked": "" },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": { "in": null, "out": null, "source": "", "checked": "" },
+    "zai-org/GLM-5.3-Flash": { "in": null, "out": null, "source": "", "checked": "" },
+    "nvidia/Nemotron-3.5-Super-VL": { "in": null, "out": null, "source": "", "checked": "" },
+    "Qwen/Qwen3-Embedding-8B": { "in": null, "out": 0, "source": "", "checked": "" }
+  }
+}

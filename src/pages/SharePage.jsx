@@ -6,6 +6,9 @@ import { useUiLanguage } from '../lib/i18n.js';
 import UnsavedAudioPreview from '../components/UnsavedAudioPreview.jsx';
 import { createImageDetails, languagesMatch, mapShareSubmissionError, shareFieldId, validateShareStep } from '../share-validation.js';
 import { AUDIENCE_CHOICES, audienceLabelKey } from '../audience.js';
+import { getAiStatus, usesNebius } from '../lib/ai-status.js';
+import { checkKept, keepsInText } from '../lib/keeps.js';
+import KeepWords from '../components/KeepWords.jsx';
 
 export default function SharePage({ objectContext, form, setForm, change, postMeta, setPostMeta, file, fileKind, audioSaved, saving, captureBusy, onAudioChange, onCaptureBusyChange, shareStep, setShareStep, postImages, setPostImages, imageDetails, setImageDetails, translationBusy, translationError, requestTranslationDraft, translationApprovalCanContinue, createDraft, profileName = '', profileAvatar = '', requireAuthorName = false, onSaveAuthorName = async () => {}, onEditProfile = () => {}, submissionError = '', clearSubmissionError = () => {}, uploadProgress = null, draftRestored = false, onDiscardDraft = () => {} }) {
   const { lang: uiLanguage, t } = useUiLanguage();
@@ -13,6 +16,9 @@ export default function SharePage({ objectContext, form, setForm, change, postMe
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [authorNameInput, setAuthorNameInput] = useState(profileName);
+  const [nebius, setNebius] = useState(false);
+  useEffect(() => { let mounted = true; getAiStatus().then(value => { if (mounted) setNebius(usesNebius(value)); }); return () => { mounted = false; }; }, []);
+  const lostWords = requireAuthorName && form.translationOrigin === 'ai_draft' && form.translation ? checkKept(form.translation, keepsInText(form.text, form.keeps).map(keep => keep.term)).filter(item => !item.ok).map(item => item.term) : [];
   const translationDefaulted = useRef(false);
   const languageSuggestions = [...new Set(LANGUAGES.flatMap(({ name, nativeName }) => [name, nativeName]))];
 
@@ -182,6 +188,7 @@ export default function SharePage({ objectContext, form, setForm, change, postMe
         <label>Section<select id="share-section" value={postMeta.section} onChange={event => updateMeta('section', event.target.value)}>{[['stories','Stories'],['objects-art','Objects and art'],['languages-proverbs','Languages and proverbs'],['music-dance','Music and dance'],['traditions-daily-life','Traditions and daily life'],['places-history','Places and history']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>{fieldError('section')}
         <div className="prompt-chips"><span>Try a prompt</span>{['Tell us about a meal you remember','A sound from home','A time a neighbour helped'].map(prompt => <button type="button" key={prompt} className="secondary" onClick={() => change('text',`${form.text}${form.text?'\n\n':''}${prompt}: `)}>{prompt}</button>)}</div>
         <label>Your story<textarea id="share-text" value={form.text} onChange={event => { clearFieldError('text'); change('text', event.target.value); }} maxLength="12000" rows="7" placeholder="Write in your own words" aria-invalid={!!fieldErrors.text} aria-describedby={fieldErrors.text ? 'share-error-text' : undefined}/></label>{fieldError('text')}
+        {requireAuthorName && <KeepWords text={form.text} originalLanguage={form.originalLanguage} keeps={form.keeps} onChange={value => change('keeps', value)} disabled={saving}/>}
         <RecordingCapture file={file} fileKind={fileKind} saved={audioSaved} disabled={saving} language={form.originalLanguage} onTranscript={value => { clearFieldError('text'); change('text', value); }} onChange={onAudioChange} onBusyChange={onCaptureBusyChange}/>
         <label>Images (up to 6, JPEG/PNG/WebP; 8 MB each)<input id="share-images" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-invalid={!!fieldErrors.images} aria-describedby={fieldErrors.images ? 'share-error-images' : undefined} onChange={event => { const selected = [...event.target.files].slice(0,6); setPostImages(selected); setImageDetails(createImageDetails(selected.length, profileName)); clearFieldError('images'); setFieldErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== 'images' && !key.startsWith('image-')))); }}/></label>{fieldError('images')}
         {postImages.map((image,index) => <fieldset className="image-details" key={index}><legend>Image {index + 1}</legend>
@@ -200,9 +207,10 @@ export default function SharePage({ objectContext, form, setForm, change, postMe
         <p className="muted">A translation is optional. The original remains unchanged and is always shown first.</p>
         <label>Translation language<input id="share-translation-language" value={form.translationLanguage} onChange={event => { translationDefaulted.current = true; clearFieldError('translationLanguage'); change('translationLanguage', event.target.value); }} maxLength="80" placeholder="e.g. English" aria-invalid={!!fieldErrors.translationLanguage} aria-describedby={fieldErrors.translationLanguage ? 'share-error-translationLanguage' : undefined}/></label>{fieldError('translationLanguage')}
         <label>Your translation or AI draft<textarea id="share-translation" aria-label="Your translation or AI draft" value={form.translation} onChange={event => { clearFieldError('translationApproval'); clearFieldError('translation'); change('translation', event.target.value); }} maxLength="12000" rows="6" aria-invalid={!!fieldErrors.translation} aria-describedby={fieldErrors.translation ? 'share-error-translation' : undefined}/></label>{fieldError('translation')}
+        {lostWords.length > 0 && <p className="notice" role="status">{t('nebius.keep.lost').replace('{words}', () => lostWords.join(', '))}</p>}
         {form.translationOrigin === 'ai_draft' && <><p className="notice" role="status">AI draft: {form.translationApproved ? 'approved by you' : 'not yet approved by you'}</p><div className="actions"><button id="share-translation-approve" type="button" className="primary" disabled={!form.translation.trim()} onClick={() => { clearFieldError('translationApproval'); setForm(previous => ({ ...previous, translationApproved:true })); }}>Approve translation</button><button type="button" className="secondary" onClick={() => { clearFieldError('translationApproval'); setForm(previous => ({ ...previous, translationOrigin:'storyteller', translationApproved:false })); }}>Write this translation yourself</button></div>{fieldError('translationApproval')}</>}
         {form.translation && form.translationOrigin === 'storyteller' && <p className="notice">Written by the storyteller.</p>}
-        <p className="muted ai-consent">If enabled, this sends the original text to OpenAI to draft a translation. It is not saved by Story Bridge until you approve it and save your story.</p>
+        <p className="muted ai-consent">If enabled, this sends the original text{requireAuthorName && form.keeps?.length ? ', your words to keep and your explanations' : ''} to {nebius ? 'Nebius Token Factory, or to OpenAI if Nebius does not answer,' : 'OpenAI'} to draft a translation. It is not saved by Story Bridge until you approve it and save your story.</p>
         <button type="button" className="secondary" disabled={translationBusy || !form.text.trim() || !form.originalLanguage.trim() || !form.translationLanguage.trim()} onClick={requestTranslationDraft}>{translationBusy ? 'Drafting translation…' : 'Draft with AI'}</button>
         <p className="muted ai-unavailable">{t('audience.aiUnavailable')}</p>
         {translationError && <div className="field-error" role="alert">{translationError}</div>}

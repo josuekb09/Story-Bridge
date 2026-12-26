@@ -133,5 +133,6 @@
  "signin.back": "ወደ Story Bridge ይመለሱ",
  "signin.dismiss": "ዝጋ",
  "signin.googleError": "በGoogle መግባት መጀመር አልተቻለም። ቆይተው እንደገና ይሞክሩ።",
- "footer.about": "ስለ እኛ"
+ "footer.about": "ስለ እኛ",
+ "footer.ai": "AI"
 }

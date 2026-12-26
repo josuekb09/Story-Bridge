@@ -15,6 +15,7 @@ export function createSitemapXml(storyIds = []) {
     '/terms',
     '/privacy',
     '/about',
+    '/ai',
     '/start',
     ...SHOWCASE.map(item => `/cultures/${encodeURIComponent(item.id)}`),
     ...OBJECT_RECORDS.map(record => `/objects/${encodeURIComponent(record.id)}`),

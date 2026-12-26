@@ -14,6 +14,11 @@ import { withDeadline } from './resilience.js';
 import { createPublicSnapshot } from './public-snapshot.js';
 import { createAccountRateLimits, createRateLimit, countLinks, DAILY_POST_LIMIT, MAX_LINKS_IN_TEXT } from './rate-limit.js';
 import { createAnalytics } from './analytics.js';
+import { mountReadTranslate } from './read-translate.js';
+import { createStoryTranslator } from './translate-story.js';
+import { createBridges, mountBridges } from './bridge.js';
+import { mountKeepSuggestions } from './keeps.js';
+import { keepsInText, validateKeeps } from '../src/lib/keeps.js';
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 // Busboy uses defCharset for text field values and defParamCharset for part-header parameters.
@@ -98,7 +103,7 @@ const cleanSinglePost = async (row, owner, store, includeAvatar = false) => {
   return cleanPost(row, owner, store, profile, includeAvatar, metadata.get(row.owner_user_id) || null);
 };
 
-export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured, snapshot = createPublicSnapshot(), feedDeadlineMs = 2500, version = 'dev', limits = createAccountRateLimits(), adminIds = process.env.STORY_BRIDGE_ADMIN_IDS || '' } = {}) {
+export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured, snapshot = createPublicSnapshot(), feedDeadlineMs = 2500, version = 'dev', limits = createAccountRateLimits(), adminIds = process.env.STORY_BRIDGE_ADMIN_IDS || '', ai = null } = {}) {
   // Admins: STORY_BRIDGE_OBJECT_ADMIN_ID plus an optional comma-separated STORY_BRIDGE_ADMIN_IDS.
   const admins = new Set([objectAdminId, ...String(adminIds).split(',')].map(value => String(value || '').trim()).filter(Boolean));
   const isAdmin = id => !!id && admins.has(id);
@@ -184,6 +189,44 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     catch (error) { req.account = undefined; req.authUnavailable = error.message === 'key-discovery-failed'; }
     next();
   };
+  // The same rule as GET /api/stories/:id, for routes that name the story in the body. A post
+  // waiting for review is readable by its author only. During an outage, public posts come from
+  // the saved feed, which holds nothing else.
+  const readableStory = async (req, id) => {
+    const from = row => ({ id: row.id, title: row.title || '', originalLanguage: row.original_language, text: row.text || '', translationLanguage: row.translation_language || '', translation: row.translation || '' });
+    const authDown = { status: 503, error: 'Sign-in verification is temporarily unavailable.' };
+    let row;
+    try { row = await store.get(id); }
+    catch { const saved = snapshot.find(id); return saved ? { story: saved } : { status: 503, error: 'Story storage is unavailable.' }; }
+    if (row && req.account?.id && row.owner_user_id === req.account.id) return { story: from(row), onlyAuthor: !(row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review') };
+    if (!row || row.status !== 'shared' || row.visibility !== 'public' || row.moderation_status === 'pending_review') return req.authUnavailable ? authDown : { status: 404 };
+    if (!req.account) {
+      if (row.access === 'Community only') return req.authUnavailable ? authDown : { status: 404 };
+      if (row.object_id) {
+        try { if ((await objectAccessList()).some(item => item.id === row.object_id && item.access === 'Community only')) return { status: 404 }; }
+        catch { return { status: 503, error: 'Story access is unavailable.' }; }
+      }
+    }
+    return { story: from(row) };
+  };
+  // The author's kept words for one post. Reading them must never stop a story from opening, but an
+  // author is told when they could not be read, so the editor does not overwrite them.
+  const withKeeps = async (payload, row) => {
+    if (!store.listKeeps) return payload;
+    try {
+      const keeps = keepsInText(row.text, await store.listKeeps([row.id])).map(({ term, kind, note }) => ({ term, kind, note }));
+      return keeps.length ? { ...payload, keeps } : payload;
+    } catch { return { ...payload, keepsUnavailable: true }; }
+  };
+  // False when the words could not be saved: the migration is not applied, or storage failed.
+  const saveKeeps = async (storyId, keeps) => { try { return !!await store.replaceKeeps?.(storyId, keeps); } catch { return false; } };
+  if (ai) mountKeepSuggestions(app, { ai, guards: [session, rateLimit, limits.suggest] });
+  if (ai) mountReadTranslate(app, { identify: optionalSession, privateLimit: createRateLimit('private_read', { account: [30, 60 * 60_000] }, { message: 'Too many translations of your own drafts.' }), loadStory: readableStory, translateStory: createStoryTranslator({ ai, store }) });
+  const bridges = ai ? createBridges({ ai, store, publicPosts: publicFeed }) : null;
+  if (bridges) mountBridges(app, { bridges, isAdmin: req => isAdmin(req.account?.id), guards: {
+    identify: optionalSession, read: limits.publicRead, admin: [session, rateLimit, limits.admin],
+    search: createRateLimit('meaning', { ip: [20, 60 * 60_000] }, { message: 'You have used your 20 searches by meaning for this hour.' }),
+  } });
   let healthCache = null;
   app.get('/api/health', async (_req, res) => {
     if (!healthCache || healthCache.expiresAt < Date.now()) {
@@ -274,7 +317,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   });
   app.get('/api/admin/posts/pending', session, limits.admin,async (req,res)=>{
     if(!isAdmin(req.account.id))return res.sendStatus(403);
-    try{const rows=await store.listPending();res.json(await cleanPosts(rows,false,store))}catch{res.status(503).json({error:'Pending posts are unavailable.'})}
+    try{const rows=await store.listPending();const posts=await cleanPosts(rows,false,store);const byId=new Map(rows.map(row=>[row.id,row]));res.json(await Promise.all(posts.map(post=>withKeeps(post,byId.get(post.id)))))}catch{res.status(503).json({error:'Pending posts are unavailable.'})}
   });
   app.post('/api/posts/:id/report',session,rateLimit,limits.report,async(req,res)=>{
     const reason=req.body?.reason;
@@ -352,7 +395,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const saved=typeof store.approvePending==='function'
         ? await store.approvePending(row.id,{status:next.status,visibility:next.visibility,moderation_status:next.moderation_status,first_post:false,version_log:next.version_log})
         : await store.update(row.id,row.owner_user_id,{status:next.status,visibility:next.visibility,moderation_status:next.moderation_status,first_post:false,version_log:next.version_log});
-      if(saved){invalidatePublicList();return res.json(await cleanSinglePost(saved,false,store,saved.visibility==='public'));}
+      if(saved){invalidatePublicList();bridges?.warm(saved.id);return res.json(await cleanSinglePost(saved,false,store,saved.visibility==='public'));}
       const current=await store.get(row.id);
       return current?.moderation_status==='approved'&&current.status==='shared'?res.json(await cleanSinglePost(current,false,store,current.visibility==='public')):res.sendStatus(409);
     } catch(error) {
@@ -425,6 +468,13 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     if (translationEntryError) return res.status(400).json({ error: translationEntryError });
     if (b.translationOrigin === 'ai_approved' && !isTranslationApproved(b.translationApproved)) return res.status(400).json({ error: 'Approve the AI translation before saving it.' });
     if (countLinks(b.text) > MAX_LINKS_IN_TEXT || countLinks(b.translation) > MAX_LINKS_IN_TEXT) return res.status(400).json({ error: `A post can include up to ${MAX_LINKS_IN_TEXT} links in its text. Put references in Sources instead.` });
+    let keeps = [];
+    if (b.keeps !== undefined) {
+      let sent; try { sent = JSON.parse(b.keeps); } catch { return res.status(400).json({ error: 'The words to keep could not be read.' }); }
+      const checked = validateKeeps(sent, b.text || '');
+      if (checked.error) return res.status(400).json({ error: checked.error });
+      keeps = checked.keeps;
+    }
     // The recording's real type comes from its bytes, never from the browser's label.
     const audioMime = audioFile ? sniffAudio(audioFile.buffer) : '';
     if (audioFile && !audioMime) return res.status(400).json({ error: 'Choose a supported recording (WebM, Ogg, MP4/M4A, WAV, MP3, AAC or FLAC).' });
@@ -461,7 +511,8 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const media=[...converted.map(item=>({...item,post_id:row.id})),...(audioKey?[{id:crypto.randomUUID(),post_id:row.id,kind:'audio',storage_key:audioKey,alt_text:null,credit:'',licence:normalized.licence,width:null,height:null,sha256:sha256(audioFile.buffer)}]:[])];
       if(media.length)await store.createPostMedia(media);
       if(converted.length)row.images=converted.map(item=>({...item,url:`/api/posts/${row.id}/media/${item.storage_key}`}));
-      res.status(201).json(await cleanSinglePost(row,true,store));
+      const keepsSaved = !keeps.length || await saveKeeps(row.id, keeps);
+      res.status(201).json({ ...await cleanSinglePost(row,true,store), ...(keeps.length && keepsSaved ? { keeps } : {}), ...(keepsSaved ? {} : { keepsSaved: false }) });
     } catch { res.status(503).json({ error: 'Story storage is unavailable.' }); }
   });
   app.get('/api/posts/:id/media/:key', optionalSession, async (req, res) => {
@@ -527,7 +578,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     const payload=await cleanSinglePost(req.story, req.isStoryOwner,store,includeAvatar);
     if(objectIsRestricted)payload.mediaRequiresSession=true;
     if(req.isStoryOwner)payload.isOwner=true;
-    res.json(payload);
+    res.json(await withKeeps(payload, req.story));
   });
   app.get('/api/stories/:id/author-avatar', async (req, res) => {
     try {
@@ -586,6 +637,9 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       if (!checker || !(b.translation ?? req.story.translation)) return res.status(400).json({ error:'Enter the checker name and a translation.' });
       changes.translation_checked=true;changes.checked_by=checker;
     }
+    if (b.openToAnyone !== undefined && !['yes', 'not_sure'].includes(b.openToAnyone)) return res.status(400).json({ error: 'Answer whether anyone may read this story.' });
+    // "I am not sure" keeps the story private, whatever audience was sent with it.
+    if (b.openToAnyone === 'not_sure' && (changes.visibility === 'public' || changes.requested_visibility === 'public')) return res.status(400).json({ error: 'You said you are not sure that anyone may read this. The story stays private until you are.' });
     if (b.approve === true && req.story.first_post) {
       if (req.story.moderation_status === 'pending_review') return res.status(409).json({error:'This first post is awaiting admin review.'});
       changes.status='draft';changes.visibility='private';changes.requested_visibility=b.requestedVisibility||(b.visibility==='public'?'public':'private');changes.moderation_status='pending_review';
@@ -598,8 +652,20 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const translationEntryError = validateTranslationEntry({ originalText: after.text, originalLanguage: after.original_language, translation: after.translation, translationLanguage: after.translation_language });
       if (translationEntryError) return res.status(400).json({ error: translationEntryError });
     }
+    // Kept words: a new list from the author, or the old list without words that left the text.
+    let keepsChange = null;
+    if (b.keeps !== undefined || changes.text !== undefined) {
+      let current = null;
+      try { current = (await store.listKeeps?.([req.story.id]) || []).map(({ term, kind, note }) => ({ term, kind, note })); } catch { /* unknown: see below */ }
+      const checked = b.keeps === undefined ? { keeps: keepsInText(after.text, current || []) } : validateKeeps(b.keeps, after.text);
+      if (checked.error) return res.status(400).json({ error: checked.error });
+      if (current === null) { if (b.keeps !== undefined) return res.status(503).json({ error: 'The words to keep could not be saved. Nothing was changed. Try again.' }); }
+      else if (JSON.stringify(checked.keeps) !== JSON.stringify(current)) keepsChange = checked.keeps;
+    }
+    const keepsSaved = !keepsChange || await saveKeeps(req.story.id, keepsChange);
     const labels=[];
     for(const [field,label] of [['original_language','Original language changed'],['text','Original story edited'],['title','Post title changed'],['kind','Post type changed'],['section','Post section changed'],['trust_label','Trust label changed'],['licence','Licence changed'],['region','Region changed'],['people','People field changed'],['tags','Tags changed'],['sources','Sources changed'],['access','Post access changed'],['moderation_status','Submitted for admin review'],['translation_language','Translation language changed'],['translation','Translation edited'],['translation_origin',`Translation origin set to ${after.translation_origin==='ai_approved'?'AI draft approved by the storyteller':'written by the storyteller'}`],['storyteller_name','Storyteller name changed'],['show_name','Name display choice changed'],['visibility',`Visibility changed to ${after.visibility}`],['status',after.status==='shared'?'Approved for sharing':after.status==='withdrawn'?'Story withdrawn':'Saved as draft'],['translation_checked','Translation review label changed']]) if(changes[field]!==undefined&&changes[field]!==req.story[field]) labels.push(label);
+    if (keepsChange && keepsSaved) labels.push('Kept words changed');
     let nextVersions=labels.length?appendStoryVersion(after,labels.join('; ')):storyRecord(req.story);
     const hasCommunityChoice=storyRecord(req.story).some(version=>version.change==='Posted as Community member');
     if(b.showName===false&&!hasCommunityChoice)nextVersions=appendStoryVersion({...after,version_log:nextVersions},'Posted as Community member');
@@ -609,12 +675,13 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const row = await store.update(req.params.id, req.account.id, changes);
       if(!row)return res.sendStatus(409);
       invalidatePublicList();
+      if(row.status==='shared'&&row.visibility==='public')bridges?.warm(row.id);
       if(enteredPendingReview)scheduleAdminNotify(`pending-review:${row.id}`,async()=>{
         const profile=await store.profile(row.owner_user_id).catch(()=>null);
         const createdAt=Date.parse(row.created_at||'');
         return createAdminEmail({subject:'Story Bridge — a first post awaits your approval',lines:[`Post: ${row.title||'Untitled post'}`,`Language: ${row.original_language||'Not provided'}`,`Author: ${profile?.display_name||'Community member'}`,`Time: ${Number.isFinite(createdAt)?new Date(createdAt).toISOString():new Date().toISOString()}`]});
       });
-      return res.json(await cleanSinglePost(row,true,store));
+      return res.json({ ...await withKeeps(await cleanSinglePost(row,true,store), row), ...(keepsSaved ? {} : { keepsSaved: false }) });
     }
     catch { res.status(503).json({ error: 'Story storage is unavailable.' }); }
   });

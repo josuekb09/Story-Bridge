@@ -3,7 +3,7 @@
 // They are not legal advice; have them reviewed before a public launch beyond the hackathon.
 import '../styles/components/legal.css';
 
-const UPDATED = '9 December 2026';
+const UPDATED = '26 December 2026';
 const REPO_ISSUES = 'https://github.com/josuekb09/Story-Bridge/issues';
 
 function Contact() {
@@ -92,8 +92,11 @@ function Privacy() {
       <li><b>Supabase</b>: database, file storage and sign-in.</li>
       <li><b>Render</b>: hosts the website and server.</li>
       <li><b>Google</b>: only if you choose "Continue with Google". Fonts are served by Story Bridge itself, not by Google.</li>
+      <li><b>Nebius Token Factory, for words to keep</b>: only when an author presses "Find words to keep"; the story text is sent to suggest words. The words an author keeps and their explanations are stored with the story, and are sent with it when it is translated.</li>
+      <li><b>Nebius Token Factory, for links between stories</b>: when Nebius is in use, the text of a post that everyone can read is sent, after it is published or when it is opened, to find a story from elsewhere that shares something with it, and to make search by meaning possible. Members-only and private posts are not sent for this. When you press "Search by meaning", your search words are sent and are not saved.</li>
       <li><b>OpenAI</b>: only when an author presses "Draft with AI"; the story text is sent to draft a translation and is not saved by Story Bridge unless the author approves it.</li>
-      <li><b>Reading in your language:</b> when you choose a language under "Read in", your browser sends the post text to Google Translate; if that fails, our server sends it to Google Translate or MyMemory instead. No account details are sent with it. The result is machine output and is labelled as such.</li>
+      <li><b>Nebius Token Factory</b>: when the <a href="/ai">AI page</a> shows Nebius as the provider, the text of a post you choose to read in another language, or a story you ask AI to draft a translation for, is sent to Nebius first. The services listed here for those tasks are then used only if Nebius does not answer.</li>
+      <li><b>Reading in your language:</b> when you choose a language under "Read in", your browser sends the post text to Google Translate; if that fails, our server sends it to Google Translate or MyMemory instead. No account details are sent with it. The result is machine output and is labelled as such. A translation made by Nebius is saved with the story, so the same text is not sent again; it is replaced when the story changes and removed when the story is deleted.</li>
     </ul>
     <h2>On your device</h2>
     <p>We use your browser's storage to keep you signed in, remember your interface language, keep unsaved text of a post you are writing, and remember which site first brought you here (for example "tiktok"). No cookies, advertising or third-party analytics.</p>

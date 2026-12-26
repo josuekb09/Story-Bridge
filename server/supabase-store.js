@@ -15,6 +15,10 @@ export function createSupabaseStore(config, client, { breaker = createCircuitBre
   const timedFetch = createTimedFetch({ fetchImpl, breaker });
   client ||= createClient(config.url, config.secretKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: timedFetch }, db: { retry: false } });
   const fail = (error) => { if (error) throw new Error('storage-unavailable', { cause:error }); };
+  // The Nebius tables come from a migration the owner applies by hand. Until then PostgREST answers
+  // with one of these codes, and the caller gets "nothing saved" instead of an error.
+  const notMigrated = error => ['42P01', 'PGRST205'].includes(error?.code);
+  const orMissing = (result, missing) => { if (notMigrated(result.error)) return missing; fail(result.error); return result.data; };
   const storageHeaders = extra => ({ apikey: config.secretKey, authorization: `Bearer ${config.secretKey}`, ...extra });
   let authUserMetadataCache = new Map(), authUserMetadataCacheUntil = 0, authUserMetadataLoad = null;
   async function allAuthUserMetadata() {
@@ -146,6 +150,39 @@ export function createSupabaseStore(config, client, { breaker = createCircuitBre
     async putProfileAvatar(key, buffer) { const { error }=await client.storage.from(config.bucket).upload(`profiles/${key}.webp`,buffer,{upsert:false,contentType:'image/webp'});fail(error);return{key,mime:'image/webp'}; },
     async getProfileAvatar(key) { const {data,error}=await client.storage.from(config.bucket).download(`profiles/${key}.webp`);fail(error);return{buffer:Buffer.from(await data.arrayBuffer()),mime:'image/webp'}; },
     async removeProfileAvatar(key) { const {error}=await client.storage.from(config.bucket).remove([`profiles/${key}.webp`]);fail(error); },
+    // --- Nebius tables (supabase/migrations/202701100001_nebius.sql) ---
+    async getStoryTranslation(storyId, field, target) { return orMissing(await client.from('story_translations').select('*').eq('story_id', storyId).eq('field', field).eq('target', target).maybeSingle(), null); },
+    // The save methods return false when the table is not there yet.
+    async saveStoryTranslation(row) { return orMissing(await client.from('story_translations').upsert({ ...row, created_at: new Date().toISOString() }, { onConflict: 'story_id,field,target' }).select('story_id'), null) !== null; },
+    async listKeeps(storyIds) {
+      const ids = [...new Set(storyIds)].filter(Boolean), rows = [];
+      for (let index = 0; index < ids.length; index += 100) rows.push(...(orMissing(await client.from('story_keeps').select('story_id,term,kind,note,sort').in('story_id', ids.slice(index, index + 100)).order('sort'), []) || []));
+      return rows;
+    },
+    // Saves the new list first and removes old words after, so a failure half way never loses a note.
+    async replaceKeeps(storyId, keeps) {
+      const existing = orMissing(await client.from('story_keeps').select('id,term').eq('story_id', storyId), null);
+      if (existing === null) return false;
+      if (keeps.length) fail((await client.from('story_keeps').upsert(keeps.map((keep, sort) => ({ story_id: storyId, term: keep.term, kind: keep.kind, note: keep.note, sort })), { onConflict: 'story_id,term' })).error);
+      const wanted = new Set(keeps.map(keep => keep.term)), gone = existing.filter(row => !wanted.has(row.term)).map(row => row.id);
+      if (gone.length) fail((await client.from('story_keeps').delete().in('id', gone)).error);
+      return true;
+    },
+    // PostgREST answers at most 1,000 rows a page, and vectors are large, so read in pages.
+    async listEmbeddings() {
+      const rows = [], size = 100;
+      for (let from = 0; ; from += size) {
+        const page = orMissing(await client.from('story_embeddings').select('story_id,model,source_hash,vector,gist').order('story_id').range(from, from + size - 1), null);
+        if (page === null) return null;
+        rows.push(...page);
+        if (page.length < size) return rows;
+      }
+    },
+    async saveEmbedding(row) { return orMissing(await client.from('story_embeddings').upsert({ ...row, created_at: new Date().toISOString() }, { onConflict: 'story_id' }).select('story_id'), null) !== null; },
+    async getBridge(fromId) { return orMissing(await client.from('story_bridges').select('*').eq('from_id', fromId).maybeSingle(), null); },
+    // Never writes "hidden", so rebuilding a bridge cannot undo an administrator's choice.
+    async saveBridge(row) { const { hidden: _hidden, ...rest } = row; return orMissing(await client.from('story_bridges').upsert({ ...rest, created_at: new Date().toISOString() }, { onConflict: 'from_id' }).select('from_id'), null) !== null; },
+    async setBridgeHidden(fromId, hidden) { return (orMissing(await client.from('story_bridges').update({ hidden }).eq('from_id', fromId).select('from_id'), []) || []).length === 1; },
     // Permanently removes one story owned by userId: its audio, its post images (files and
     // rows) and the story row. Returns false if the story is not the user's.
     async deleteStory(id, userId) {

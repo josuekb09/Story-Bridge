@@ -8,6 +8,10 @@ import AFRICA_IMAGES from '../data/africa-images.json';
 import { cultureHref } from './CulturesPage.jsx';
 import '../styles/components/cultures.css';
 import { cultureThumb } from '../lib/image-variants.js';
+import { api } from '../lib/api.js';
+import { getAiStatus, usesNebius } from '../lib/ai-status.js';
+import { useUiLanguage } from '../lib/i18n.js';
+import '../styles/components/bridge.css';
 
 const normalise = value => String(value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // The controller may rewrite the URL to a bare /search before this page mounts, so also
@@ -18,6 +22,41 @@ const readQuery = () => new URLSearchParams(window.location.search).get('q') || 
 function matches(terms, fields) {
   const haystack = normalise(fields.filter(Boolean).join(' '));
   return terms.every(term => haystack.includes(term));
+}
+
+function StoryList({ stories, showStory }) {
+  return <ul className="culture-stories">{stories.map(story => <li key={story.id}><button type="button" onClick={() => showStory(story)}>
+        {story.images?.[0]?.url && <PostImage className="culture-story-thumb" image={story.images[0]} story={story} variant="thumbnail" sizes="56px"/>}<span className="culture-story-author"><AuthorAvatar story={story} size="small"/><span>{authorName(story)}</span></span><span className="culture-story-lang">{story.originalLanguage}</span>
+        <span className="culture-story-title">{story.title || String(story.text || '').slice(0, 90)}</span>
+        {story.region && <small>{story.region}</small>}
+      </button></li>)}</ul>;
+}
+
+// Search by meaning. It runs only when the visitor asks, because it sends their words to Nebius.
+function MeaningSearch({ query, showStory }) {
+  const { t } = useUiLanguage();
+  const [on, setOn] = useState(false);
+  const [state, setState] = useState({ step: 'idle', results: [], message: '' });
+  const request = useRef(0);
+  useEffect(() => { let mounted = true; getAiStatus().then(value => { if (mounted) setOn(usesNebius(value)); }); return () => { mounted = false; }; }, []);
+  // Results belong to the words that were searched; other words remove them.
+  useEffect(() => { request.current += 1; setState({ step: 'idle', results: [], message: '' }); }, [query]);
+  if (!on || !query) return null;
+  async function search() {
+    const id = ++request.current;
+    setState({ step: 'busy', results: [], message: '' });
+    try {
+      const data = await api('/api/search/meaning', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: query }) });
+      if (id === request.current) setState({ step: 'done', results: data.results, message: '' });
+    } catch (error) { if (id === request.current) setState({ step: 'error', results: [], message: error.message }); }
+  }
+  return <section aria-labelledby="search-meaning" className="culture-section search-meaning">
+    <h2 id="search-meaning">{t('nebius.search.title')}</h2>
+    <button type="button" className="secondary" disabled={state.step === 'busy'} onClick={search}>{state.step === 'busy' ? t('nebius.search.searching') : t('nebius.search.button')}</button>
+    <p className="muted">{t('nebius.search.consent')}</p>
+    <div role="status">{state.step === 'done' && !state.results.length && <p>{t('nebius.search.none')}</p>}{state.step === 'error' && <p className="field-error">{state.message}</p>}</div>
+    {state.results.length > 0 && <StoryList stories={state.results} showStory={showStory}/>}
+  </section>;
 }
 
 export default function SearchPage({ stories = [], showStory = () => {} }) {
@@ -63,11 +102,8 @@ export default function SearchPage({ stories = [], showStory = () => {} }) {
 
     {results.stories.length > 0 && <section aria-labelledby="search-stories" className="culture-section">
       <h2 id="search-stories">Stories</h2>
-      <ul className="culture-stories">{results.stories.map(story => <li key={story.id}><button type="button" onClick={() => showStory(story)}>
-        {story.images?.[0]?.url && <PostImage className="culture-story-thumb" image={story.images[0]} story={story} variant="thumbnail" sizes="56px"/>}<span className="culture-story-author"><AuthorAvatar story={story} size="small"/><span>{authorName(story)}</span></span><span className="culture-story-lang">{story.originalLanguage}</span>
-        <span className="culture-story-title">{story.title || String(story.text || '').slice(0, 90)}</span>
-        {story.region && <small>{story.region}</small>}
-      </button></li>)}</ul>
+      <StoryList stories={results.stories} showStory={showStory}/>
     </section>}
+    <MeaningSearch query={query.trim()} showStory={showStory}/>
   </main>;
 }

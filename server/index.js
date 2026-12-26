@@ -11,12 +11,15 @@ import { mountAccountRoutes } from './account-routes.js';
 import { createFileAccountStore } from './file-account-store.js';
 import { contentSecurityPolicy } from './csp.js';
 import { appendStoryVersion, makeStoryVersion, storyRecord } from './story-record.js';
-import { createTranslationDraftService, isTranslationApproved, translationDraftHandler } from './translation-draft.js';
+import { isTranslationApproved, translationDraftHandler } from './translation-draft.js';
 import { OBJECT_IDS, OBJECT_RECORDS } from '../src/object-records.js';
 import { validateTranslationEntry } from '../src/share-validation.js';
 import { IMAGE_MAX_BYTES, normalizePostMetadata, validateAndReencodeImage, validateImageMetadata, validatePostMetadata } from './post-content.js';
 import { sendSitemap } from './sitemap.js';
 import { mountReadTranslate } from './read-translate.js';
+import ai, { createDraftTranslation } from './ai/index.js';
+import { mountTry } from './try-it.js';
+import { createStoryTranslator } from './translate-story.js';
 import { createPublicSnapshot } from './public-snapshot.js';
 import { clientIp } from './rate-limit.js';
 import { metaForPath, renderShell } from './seo.js';
@@ -40,7 +43,7 @@ const WRITE_RATE_WINDOW_MS = positiveInteger(process.env.STORY_WRITE_RATE_WINDOW
 const BACKUP_COUNT = 3;
 const uploadReservations = new Map();
 const writeWindows = new Map();
-const draftTranslation = createTranslationDraftService();
+const draftTranslation = createDraftTranslation();
 export const VERSION = (process.env.RENDER_GIT_COMMIT || process.env.STORY_VERSION || 'dev').slice(0, 12);
 const SNAPSHOT_DIR = path.resolve(process.env.STORY_SNAPSHOT_DIR || path.join(ROOT, '.snapshot'));
 // The saved public feed also feeds link previews (server-rendered meta tags) for story pages.
@@ -193,16 +196,21 @@ app.post('/api/client-error', express.json({ limit: '4kb' }), (req, res) => {
   console.error(`Story Bridge client error (${field(kind, 12)}, ref ${field(reference, 12)}, ${field(route, 80)}, build ${VERSION}): ${field(message, 300)}`);
   res.sendStatus(204);
 });
-mountReadTranslate(app);
+// Which provider and model answer each AI task right now (used by /ai). No secrets.
+app.get('/api/ai/status', (_req, res) => res.set('Cache-Control', 'no-store').json(ai.status()));
 
+mountTry(app, { ai });
 if (MODE.authMode === 'account') {
   const accountStore = MODE.backend === 'supabase' ? undefined : createFileAccountStore(path.resolve(process.env.STORY_ACCOUNT_DATA_DIR || path.join(ROOT,'account-data')));
-  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: publicSnapshot, version: VERSION });
+  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: publicSnapshot, version: VERSION, ai });
   app.use('/api', (_req, res) => res.status(503).json({ error: 'This account operation is not available.' }));
 } else {
   app.get('/api/health', (_req, res) => { let db = 'ok'; try { readDb(); } catch { db = 'down'; } res.set('Cache-Control', 'no-store').status(db === 'ok' ? 200 : 503).json({ app: 'ok', db, storage: db, version: VERSION }); });
   app.get('/api/account/config', (_req, res) => res.json({ account: false, brand: 'Story Bridge' }));
   app.get('/api/objects', (_req,res)=>res.json({objects:OBJECT_RECORDS.map(({id,access})=>({id,access})),canManage:false}));
+  // The same rule as GET /api/stories/:id in this mode.
+  const loadStory = async (req, id) => { const story = find(id); return story && access(req, story) ? { story } : { status: 404 }; };
+  mountReadTranslate(app, { loadStory, translateStory: createStoryTranslator({ ai }) });
   app.post('/api/translation-draft', rateLimitWrites, (req, res, next) => {
     if (!ownerToken(req)) return res.status(401).json({ error: 'Start a local story session before requesting an AI translation.' });
     next();
@@ -375,6 +383,8 @@ if (MODE.backend === 'file' && MODE.authMode === 'legacy') app.put('/api/stories
   if (!isOwner(req, story)) return res.sendStatus(403);
   const body = req.body || {};
   const before={...story};
+  if(body.openToAnyone!==undefined&&!['yes','not_sure'].includes(body.openToAnyone))return res.status(400).json({error:'Answer whether anyone may read this story.'});
+  if(body.openToAnyone==='not_sure'&&(body.visibility==='public'||body.requestedVisibility==='public'))return res.status(400).json({error:'You said you are not sure that anyone may read this. The story stays private until you are.'});
   if(body.requestedVisibility!==undefined){if(!['private','public'].includes(body.requestedVisibility))return res.status(400).json({error:'Choose a valid audience.'});story.requestedVisibility=body.requestedVisibility}
   if (body.text !== undefined) { if (typeof body.text !== 'string' || body.text.length > 12_000) return res.status(413).json({ error: 'Story text is limited to 12,000 characters.' }); story.text = body.text; }
   if (body.translation !== undefined) { if (typeof body.translation !== 'string' || body.translation.length > 12_000) return res.status(413).json({ error: 'Translation is limited to 12,000 characters.' }); story.translation = body.translation; story.translationChecked = false; story.checkedBy = ''; }

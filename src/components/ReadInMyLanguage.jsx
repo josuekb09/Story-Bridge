@@ -1,23 +1,21 @@
 // "Read in my language": every reader can read any post in any of the 36 languages.
 // Owner: Claude (see docs/COLLAB.md).
-// The text is translated by our server (/api/read-translate), so it works in every browser
-// and on phones, with no API key and no Chrome-only feature. Output is always labelled as
-// machine translation, never saved, and never replaces the original.
-import { useEffect, useState } from 'react';
+// With AI_PROVIDER=nebius the server translates first (/api/read-translate) and the browser asks
+// Google only if the server has no answer. With legacy, the browser goes first, then the server. Output is always labelled as
+// machine translation and never replaces the original. The server keeps Nebius answers so the same
+// text is not paid for twice.
+import { useEffect, useRef, useState } from 'react';
 import { findLanguage, LANGUAGES } from '../lib/languages.js';
+import { languageCode } from '../lib/language-code.js';
+import { api } from '../lib/api.js';
 import { useUiLanguage } from '../lib/i18n.js';
+import { getAiStatus, usesNebius } from '../lib/ai-status.js';
+import { checkKept, keepsInText } from '../lib/keeps.js';
+import { nebiusStatus } from '../lib/nebius-languages.js';
+import { authorName } from './AuthorAvatar.jsx';
+import KeptText, { KeptCount } from './KeptText.jsx';
 
 const MAX_CHARS = 5000;
-
-// Map a story language label ("English", "isiZulu", "Tshiluba", "fr") to a code when we know it.
-export function languageCode(label) {
-  if (!label) return '';
-  const value = String(label).trim().toLowerCase();
-  const hit = LANGUAGES.find(l => l.code === value || l.name.toLowerCase() === value || l.nativeName.toLowerCase() === value
-    || l.name.toLowerCase().replace(/^isi|^si|^chi|^se/, '') === value.replace(/^isi|^si|^chi|^se/, ''));
-  return hit ? hit.code : '';
-}
-
 
 // Translate in the reader's own browser first (Google's public endpoint; works from home and
 // mobile networks), then fall back to our server. Chunked so long posts work too.
@@ -47,11 +45,12 @@ async function translateInBrowser(text, source, target) {
   if (!value) throw new Error('empty');
   return value;
 }
-async function translateOnServer(text, source, target) {
-  const res = await fetch('/api/read-translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, source, target }) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.translation) throw new Error(data.error || `http-${res.status}`);
-  return data.translation;
+// The server is told which story and which of its texts, never the text itself. It checks that
+// this reader may see the story, so the session goes with the request.
+async function translateOnServer(storyId, field, target) {
+  const data = await api('/api/read-translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storyId, field, target }) });
+  if (!data?.translation) throw new Error('empty');
+  return data;
 }
 
 const PREF_KEY = 'story-bridge-read-language';
@@ -66,7 +65,11 @@ function defaultTarget(uiLang, source) {
   return source === 'en' ? 'fr' : 'en';
 }
 
-export default function ReadInMyLanguage({ text, sourceLanguage, className = '' }) {
+// field: "text" for the story, "translation" for the author's own translation of it.
+// isPrivate: the story is not public, so the reader is told before its text leaves the site.
+export default function ReadInMyLanguage({ story, field = 'text', className = '', isPrivate = false }) {
+  const text = story?.[field] || '';
+  const sourceLanguage = field === 'translation' ? story?.translationLanguage : story?.originalLanguage;
   const { lang: uiLang, t } = useUiLanguage();
   const tr = (key, fallback) => {
     // The reader controls use reviewed English/French labels; unreviewed machine drafts of these few words fall back to English.
@@ -77,31 +80,43 @@ export default function ReadInMyLanguage({ text, sourceLanguage, className = '' 
   const source = languageCode(sourceLanguage);
   const [target, setTarget] = useState(() => defaultTarget(uiLang, source));
   const [state, setState] = useState('idle'); // idle | translating | done | error
-  const [output, setOutput] = useState('');
+  const [output, setOutput] = useState(null); // { translation, provider, model, kept, notes }
+  const request = useRef(0); // only the newest answer may be shown, whatever order they arrive in
   const lang = findLanguage(target) || findLanguage('en');
 
-  useEffect(() => { setState('idle'); setOutput(''); }, [text]);
+  useEffect(() => { request.current += 1; setState('idle'); setOutput(null); }, [text]);
   useEffect(() => { setTarget(defaultTarget(uiLang, source)); }, [uiLang, source]);
 
   if (!text || !String(text).trim()) return null;
 
+  const off = nebiusStatus(lang.code) === 'off';
   const googleUrl = `https://translate.google.com/?sl=${encodeURIComponent(source || 'auto')}&tl=${encodeURIComponent(lang.code)}&op=translate&text=${encodeURIComponent(String(text).slice(0, MAX_CHARS))}`;
 
   async function translate(code = target) {
+    const id = ++request.current;
     setState('translating');
-    const body = String(text).slice(0, MAX_CHARS);
     try {
       let value;
-      try { value = await translateInBrowser(body, source, code); }
-      catch (first) { console.warn('read-in-my-language: browser route failed, trying server', first?.message); value = await translateOnServer(body, source, code); }
+      const server = () => translateOnServer(story.id, field, code);
+      const browser = async () => {
+        const sent = String(text).slice(0, MAX_CHARS), translation = await translateInBrowser(sent, source, code);
+        // This route knows nothing about kept words, so say honestly which ones it changed.
+        const keeps = keepsInText(sent, story.keeps);
+        return { translation, provider: 'google', kept: checkKept(translation, keeps.map(keep => keep.term)), notes: keeps.map(keep => ({ term: keep.term, original: keep.note, note: '' })) };
+      };
+      const [first, second] = usesNebius(await getAiStatus()) ? [server, browser] : [browser, server];
+      try { value = await first(); }
+      catch (error) { console.warn('read-in-my-language: first route failed, trying the other', error?.message); value = await second(); }
+      if (id !== request.current) return;
       setOutput(value); setState('done');
     } catch (error) {
+      if (id !== request.current) return;
       console.warn('read-in-my-language', error?.message || error);
       setState('error');
     }
   }
 
-  function choose(code) { setTarget(code); saveTarget(code); if (state === 'done' || state === 'error') translate(code); }
+  function choose(code) { setTarget(code); saveTarget(code); if (nebiusStatus(code) === 'off') { request.current += 1; setOutput(null); setState('idle'); return; } if (state === 'done' || state === 'error') translate(code); }
 
   const picker = <select className="read-in-language-select" aria-label={tr('readLanguagePicker', 'Language to read in')} value={target} onChange={event => choose(event.target.value)} translate="no">
     {LANGUAGES.filter(l => l.code !== source).map(l => <option key={l.code} value={l.code}>{l.nativeName}{l.nativeName !== l.name ? ` (${l.name})` : ''}</option>)}
@@ -109,14 +124,16 @@ export default function ReadInMyLanguage({ text, sourceLanguage, className = '' 
 
   return <div className={`read-in-language ${className}`.trim()}>
     <div className="read-in-language-bar">
-      <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput('')) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
+      {off ? <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate')} ↗</a> : <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput(null)) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
         🌐 {state === 'done' ? tr('showOriginal', 'Hide translation') : state === 'translating' ? tr('translating', 'Translating…') : tr('readIn', 'Read in')}
-      </button>
+      </button>}
       {picker}
     </div>
+    {isPrivate && <p className="muted read-in-language-private">{t('nebius.privateRead')}</p>}
     {state === 'done' && <div className="read-in-language-output" lang={lang.code} dir={lang.dir}>
-      <p className="post-translation-label">{lang.nativeName} · {tr('machineTranslationLabel', 'Machine translation, not checked by a speaker')}</p>
-      <p>{output}</p>
+      <p className="post-translation-label"><bdi>{lang.nativeName}</bdi> · <bdi>{output.provider === 'nebius' ? `${t('nebius.read.label').replace('{model}', () => output.model)}${nebiusStatus(lang.code) === 'experimental' ? ` ${t('nebius.read.experimental')}` : ''}` : tr('machineTranslationLabel', 'Machine translation, not checked by a speaker')}</bdi></p>
+      <KeptText dir={lang.dir || 'ltr'} text={output.translation} keeps={output.notes} author={authorName(story)}/>
+      <KeptCount kept={output.kept}/>
     </div>}
     {state === 'error' && <p className="muted read-in-language-fallback" role="status">
       {tr('translationUnavailable', 'Translation is not available right now.')}{' '}

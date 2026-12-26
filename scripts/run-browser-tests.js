@@ -892,6 +892,7 @@ try {
     await pageA.getByLabel('Original text').fill(approvedActionText);
     await pageA.getByLabel('Translation entered by you').fill(approvedActionTranslation);
     await pageA.locator('input[name="audience"][value="public"]').check();
+    await pageA.locator('input[name="open-to-anyone"][value="yes"]').check();
     const routePattern = `**/api/stories/${storyId}`;
     let failOnce = true;
     await pageA.route(routePattern, async route => {
@@ -975,6 +976,7 @@ try {
 
   await record('Public approval is visible to B and hidden author is absent from API and UI', async () => {
     await pageA.locator('input[name="audience"][value="public"]').check();
+    await pageA.locator('input[name="open-to-anyone"][value="yes"]').check();
     await pageA.getByRole('button', { name: 'Approve and share' }).click(); await pageA.getByRole('heading', { name: 'My stories' }).waitFor();
     const publicOwner = await direct(ownerA, `/api/stories/${storyId}`); ensure(publicOwner.body.status === 'shared' && publicOwner.body.visibility === 'public', 'Public approval did not apply.');
     ensure((await direct(ownerA, `/api/stories/${storyId}/audio`)).status === 200, 'Owner could not read public audio.');
@@ -1023,6 +1025,7 @@ try {
     ensure(await pageA.getByText('This approval will keep the story private to you.').isVisible(), 'Private re-approval wording was incorrect.');
     ensure(await pageA.getByRole('button', { name: 'Approve for only me', exact: true }).isVisible(), 'Private re-approval label implied public sharing.');
     await pageA.locator('input[name="audience"][value="public"]').check();
+    await pageA.locator('input[name="open-to-anyone"][value="yes"]').check();
     ensure(await pageA.getByText('This story will become public again.').isVisible(), 'Public re-approval wording was missing.');
     ensure(await pageA.getByRole('button', { name: 'Publish again', exact: true }).isVisible(), 'Public re-approval did not use the Publish again label.');
     for (const width of [1280, 375]) {
@@ -1608,6 +1611,7 @@ try {
       await route.continue();
     });
     await livePage.locator('input[name="audience"][value="public"]').check();
+    await livePage.locator('input[name="open-to-anyone"][value="yes"]').check();
     await doubleClick('Approve and share');
     const publishing=livePage.getByRole('button',{name:'Publishing…',exact:true});
     await publishing.waitFor({state:'visible'});
@@ -1706,6 +1710,7 @@ try {
     await savedDraftCard.getByRole('button',{name:'Review',exact:true}).click();
     await livePage.getByRole('heading',{name:'Review your story'}).waitFor();
     await livePage.locator('input[name="audience"][value="public"]').check();
+    await livePage.locator('input[name="open-to-anyone"][value="yes"]').check();
     await livePage.getByRole('button',{name:'Approve and share',exact:true}).click();
     await livePage.getByRole('heading',{name:'My stories'}).waitFor();
     await livePage.unroute(storyPattern);

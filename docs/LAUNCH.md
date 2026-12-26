@@ -71,6 +71,8 @@ The app keeps working before they are applied.
    Before: the feed query scans the stories table. Nothing else changes.
 2. `supabase/migrations/202612100001_analytics_daily.sql`: a table of daily visit counts (no personal data) and one function to add to them.
    Before: counts are kept in memory only and reset when the server restarts; the admin page says so.
+3. `supabase/migrations/202701100001_nebius.sql`: four tables for kept words, saved translations, vectors and bridges.
+   Before: kept words cannot be saved, and Nebius translations are remembered in memory only, so they are paid for again after a restart.
 
 ## Summary
 

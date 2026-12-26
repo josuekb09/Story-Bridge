@@ -80,6 +80,8 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
           <time dateTime={post.createdAt || undefined}>{dateLabel(post.createdAt)}</time>
         </div>
         <p className="admin-excerpt">{excerpt(post.text)}</p>
+        {post.keeps?.length > 0 && <div className="admin-keeps"><b>Words the author keeps</b><ul>{post.keeps.map(keep => <li key={keep.term}>{keep.term}{keep.note && `: ${keep.note}`}</li>)}</ul></div>}
+        {post.keepsUnavailable && <p className="muted">The words this author keeps could not be loaded.</p>}
         {post.images?.length > 0 && <ul className="admin-photos" aria-label="Post photos">{post.images.map(image => <li key={image.id}>
           <PostImage image={image} story={post} className="admin-post-image"/>
           <small>{image.credit || 'Photo credit unavailable'}</small>

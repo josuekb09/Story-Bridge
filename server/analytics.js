@@ -4,7 +4,7 @@
 // to the database every few minutes when the analytics migration is applied.
 
 export const EVENTS = new Set(['visit', 'view', 'signup']);
-const PATH_GROUPS = ['/discover', '/stories', '/cultures', '/objects', '/search', '/share', '/about', '/start', '/guidelines', '/terms', '/privacy', '/profile', '/mine'];
+const PATH_GROUPS = ['/discover', '/stories', '/cultures', '/objects', '/search', '/share', '/about', '/ai', '/try', '/start', '/guidelines', '/terms', '/privacy', '/profile', '/mine'];
 
 export function cleanSource(value) {
   const source = String(value || '').trim().toLowerCase().replace(/^www\./, '');
