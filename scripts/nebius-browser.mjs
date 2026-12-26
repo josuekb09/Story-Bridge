@@ -344,7 +344,6 @@ async function notifications(width, language) {
   await bell.focus(); await page.keyboard.press('Enter');
   const learned = page.getByRole('link', { name: fr ? /2 personnes ont appris/ : /2 people learned something/ }); await learned.waitFor();
   check(!/fan-/.test(await page.content()), `${tag}: nobody is named`);
-  check(new URL(page.url()).pathname === '/checkers', `${tag}: the address of the list stays`);
   await page.fits(`${tag}: list`); await page.shot(`notifications-list-${language}`);
   await learned.click(); await page.waitForURL(`${origin}/stories/${id}`);
   await page.waitForFunction(() => document.querySelector('.app-bell-count')?.textContent === '2');
@@ -469,6 +468,7 @@ async function checkers(width, language, target) {
   await page.locator('.check-offer input').check();
   await page.waitForFunction(() => { const box = document.querySelector('.check-offer input'); return box?.checked && !box.disabled; });
   check((await call('GET', '/api/account/checker', undefined, speaker)).body.offers === true, `${tag}: the offer is saved`);
+  check(new URL(page.url()).pathname === '/checkers', `${tag}: the address of the list stays`);
   await page.fits(`${tag}: list`); await page.shot(`checkers-list-${language}`);
   await link.focus(); await page.keyboard.press('Enter'); await page.waitForURL(`${origin}/stories/${id}`);
   check(await page.locator('.read-in-language-select').inputValue() === target, `${tag}: the story opens with the chosen language`);
