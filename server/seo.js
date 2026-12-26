@@ -36,9 +36,9 @@ const STATIC_PAGES = {
   '/privacy': { title: 'Privacy notice — Story Bridge', description: 'What Story Bridge collects, why, and what you can do about it.' },
 };
 // Routes the app knows; anything else gets HTTP 404 (the app still shows its own "Page not found").
-const APP_ROUTES = new Set([...Object.keys(STATIC_PAGES), '/listen', '/share', '/mine', '/notifications', '/workspace', '/profile', '/admin', '/welcome', '/review']);
+const APP_ROUTES = new Set([...Object.keys(STATIC_PAGES), '/listen', '/share', '/mine', '/notifications', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review']);
 // /try stays out of search engines while it still shows placeholder passages.
-const NOINDEX = new Set(['/share', '/mine', '/notifications', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
+const NOINDEX = new Set(['/share', '/mine', '/notifications', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
 
 export function cultureMeta(id, images = {}) {
   const item = SHOWCASE.find(entry => entry.id === id);
