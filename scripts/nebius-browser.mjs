@@ -13,6 +13,10 @@ import { signTestToken } from '../server/auth.js';
 const shots = path.resolve(process.argv[2] || '_tmp/nebius-browser');
 fs.mkdirSync(shots, { recursive: true });
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'nebius-browser-'));
+fs.writeFileSync(path.join(work, 'passages.json'), JSON.stringify([
+  { id: 'synthetic', title: 'Synthetic passage', author: 'Test Author', permission: 'Synthetic test data', language: 'English', text: 'My aunt brought zorali to Mirefu.', keeps: [{ term: 'zorali', kind: 'food', note: 'My words.' }, { term: 'Mirefu', kind: 'place', note: '' }] },
+  { id: 'later', placeholder: true, title: 'PLACEHOLDER', text: 'PLACEHOLDER' },
+]));
 const failures = [];
 const check = (ok, name) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) failures.push(name); };
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
@@ -46,7 +50,7 @@ const server = spawn(process.execPath, ['server/static-test-server.js'], { stdio
   PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, HOST: '127.0.0.1', PORT: String(port),
   STORY_BACKEND: 'file', STORY_AUTH_MODE: 'account', STORY_NO_LISTEN: '0', STORY_SKIP_DOTENV: '1', STORY_ACCOUNT_DATA_DIR: path.join(work, 'account'), STORY_DATA_DIR: path.join(work, 'data'), STORY_UPLOAD_DIR: path.join(work, 'uploads'),
   STORY_JWKS_URL: `http://127.0.0.1:${jwksPort}/jwks.json`, SUPABASE_URL: supabase, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake_local_test_key_123456', SUPABASE_SECRET_KEY: 'sb_secret_fake_local_test_key_123456', SUPABASE_BUCKET: 'story-bridge-audio', STORY_EMAIL_CODE_SIGN_IN: 'true',
-  STORY_BRIDGE_ADMIN_IDS: 'admin-user', AI_PROVIDER: 'nebius', NEBIUS_API_KEY: 'fake-local-key', NEBIUS_BASE_URL: `http://127.0.0.1:${nebiusPort}/v1/`,
+  STORY_BRIDGE_ADMIN_IDS: 'admin-user', STORY_TRY_PASSAGES_FILE: path.join(work, 'passages.json'), AI_PROVIDER: 'nebius', NEBIUS_API_KEY: 'fake-local-key', NEBIUS_BASE_URL: `http://127.0.0.1:${nebiusPort}/v1/`,
 } });
 let log = ''; server.stdout.on('data', chunk => { log += chunk; }); server.stderr.on('data', chunk => { log += chunk; });
 const token = sub => signTestToken({ sub, iss: `${supabase}/auth/v1`, aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, email: `${sub}@example.test` }, pair.privateKey, 'browser-local-key');
@@ -115,7 +119,87 @@ async function author(width) {
   await page.context().close();
 }
 
-const FLOWS = { author: [() => author(1280), () => author(360)] };
+// One public story with kept words. The second word has no explanation; the note holds HTML.
+const NOTE = 'My words <img src=x onerror="window.hacked=1">';
+async function publicStory(text, sub, keeps = [{ term: 'zorali', kind: 'food', note: NOTE }, { term: 'Mirefu', kind: 'place', note: '' }]) {
+  await call('PUT', '/api/account/profile', { displayName: 'Test Author' }, sub);
+  const form = new FormData();
+  for (const [key, value] of Object.entries({ originalLanguage: 'English', title: 'Synthetic title', text, kind: 'story', section: 'stories', trustLabel: 'Told by a community member', licence: 'All rights reserved', region: '', people: '', tags: '', sources: '[]', access: 'Public', requestedVisibility: 'public', consentConfirmed: 'true', keeps: JSON.stringify(keeps) })) form.append(key, value);
+  const made = await call('POST', '/api/stories', form, sub);
+  if (made.status !== 201) throw new Error(`The test story was not created: ${JSON.stringify(made.body)}`);
+  await call('PUT', `/api/stories/${made.body.id}`, { approve: true, visibility: 'public', requestedVisibility: 'public', access: 'Public', openToAnyone: 'yes' }, sub);
+  const approved = await call('POST', `/api/admin/posts/${made.body.id}/approve`, {}, 'admin-user');
+  if (approved.status !== 200) throw new Error(`The test story was not approved: ${approved.status}`);
+  return made.body.id;
+}
+
+async function reader(width, language) {
+  const tag = `reader at ${width}px in ${language}`;
+  const id = await publicStory('My aunt brought zorali to Mirefu. We ate zorali together.', `reader-${width}-${language}`);
+  const page = await openPage({ width, language });
+  await page.goto(`${origin}/stories/${id}`);
+  const original = page.locator('.story-detail-original > .story-text'), word = original.getByRole('button', { name: 'zorali' }).first();
+  await word.waitFor();
+  check(await original.getByRole('button').count() === 3, `${tag}: kept words are buttons in the original`);
+  await word.focus(); await page.keyboard.press('Enter');
+  const note = original.getByRole('note');
+  check(/My words <img/.test(await note.innerText()) && !await page.evaluate(() => window.hacked) && !await page.locator('.kept-note img').count(), `${tag}: Enter opens the note, and HTML in it stays text`);
+  check((await note.innerText()).includes('Test Author'), `${tag}: the note names the author`);
+  await page.keyboard.press('Escape');
+  check(!await note.count() && await word.evaluate(element => element === document.activeElement), `${tag}: Escape closes the note and keeps the place`);
+  await word.click(); await page.locator('h1').click(); check(!await note.count(), `${tag}: a tap outside closes the note`);
+  await page.locator('.read-in-language-select').selectOption(language === 'ar' ? 'ar' : 'fr');
+  await page.locator('.read-in-language-button').click();
+  const output = page.locator('.read-in-language-output'); await output.waitFor();
+  if (language === 'en') {
+    check(/Machine translation by Qwen\/\S+ on Nebius\. Not checked by a speaker\./.test(await output.innerText()), `${tag}: the label names the model`);
+    check(await output.getByText('2 of 2 words kept.').isVisible(), `${tag}: the count is shown`);
+  } else check(await output.getAttribute('dir') === 'rtl' && await page.evaluate(() => document.documentElement.dir) === 'rtl', `${tag}: the page and the translation run right to left`);
+  await output.getByRole('button', { name: 'zorali' }).first().click();
+  check(/\(Test translation\) My words/.test(await output.getByRole('note').innerText()), `${tag}: the translated note is shown`);
+  await page.fits(`${tag}: story`); await page.shot(`reader-${language}`);
+  await output.getByRole('button', { name: 'Mirefu' }).click();
+  if (language === 'en') check(await output.getByRole('note').innerText() === 'The author kept this word.', `${tag}: a word without a note says so`);
+  await page.context().close();
+}
+
+async function lostWord() {
+  const id = await publicStory('LOSE. My aunt brought zorali home.', 'reader-lost', [{ term: 'zorali', kind: 'food', note: '' }]);
+  const page = await openPage({ width: 360 });
+  await page.goto(`${origin}/stories/${id}`);
+  await page.locator('.read-in-language-select').selectOption('fr'); await page.locator('.read-in-language-button').click();
+  const output = page.locator('.read-in-language-output'); await output.waitFor();
+  check(/0 of 1 words kept\./.test(await output.innerText()) && /The translation changed this word\. The author wrote: zorali/.test(await output.innerText()), 'a changed word is shown to the reader');
+  await page.context().close();
+}
+
+async function tryIt(width, language) {
+  const tag = `/try at ${width}px in ${language}`, page = await openPage({ width, language });
+  await page.goto(`${origin}/try`);
+  await page.locator('.try-choices').waitFor();
+  const target = page.locator('.try-page select').last(), run = page.locator('.try-page .actions .primary');
+  await target.selectOption(language === 'ar' ? 'ar' : width === 360 ? 'fr' : 'es');
+  await page.locator('.try-choices input').first().focus(); await page.keyboard.press('Space');
+  check(!await page.locator('.try-choices input').first().isChecked(), `${tag}: a word can be switched off by keyboard`);
+  await page.keyboard.press('Space');
+  await run.focus(); await page.keyboard.press('Enter');
+  await page.locator('.try-results').waitFor();
+  check(await page.locator('.try-results .panel').count() === 2, `${tag}: both translations are shown`);
+  check(await page.locator('.try-results .panel').nth(1).getByRole('button', { name: 'zorali' }).count() === 1, `${tag}: the kept word can be opened`);
+  await page.locator('.try-results .panel').nth(1).getByRole('button', { name: 'zorali' }).click();
+  await page.fits(tag); await page.shot(`try-${language}`);
+  await page.locator('.try-choices input').first().click();
+  check(!await page.locator('.try-results').count(), `${tag}: a result does not stay under other choices`);
+  await page.locator('.try-page select').first().selectOption('later');
+  check(await page.locator('.try-placeholder').isVisible() && !await run.count(), `${tag}: a placeholder is marked and cannot be run`);
+  await page.context().close();
+}
+
+const FLOWS = {
+  author: [() => author(1280), () => author(360)],
+  reader: [() => reader(1280, 'en'), () => reader(360, 'en'), () => reader(360, 'ar'), lostWord],
+  try: [() => tryIt(1280, 'en'), () => tryIt(360, 'en'), () => tryIt(360, 'ar')],
+};
 const only = process.env.ONLY?.split(',') || Object.keys(FLOWS);
 try {
   for (let index = 0; ; index++) {

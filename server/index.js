@@ -18,6 +18,7 @@ import { IMAGE_MAX_BYTES, normalizePostMetadata, validateAndReencodeImage, valid
 import { sendSitemap } from './sitemap.js';
 import { mountReadTranslate } from './read-translate.js';
 import ai, { createDraftTranslation } from './ai/index.js';
+import { mountTry } from './try-it.js';
 import { createStoryTranslator } from './translate-story.js';
 import { createPublicSnapshot } from './public-snapshot.js';
 import { clientIp } from './rate-limit.js';
@@ -198,6 +199,7 @@ app.post('/api/client-error', express.json({ limit: '4kb' }), (req, res) => {
 // Which provider and model answer each AI task right now (used by /ai). No secrets.
 app.get('/api/ai/status', (_req, res) => res.set('Cache-Control', 'no-store').json(ai.status()));
 
+mountTry(app, { ai });
 if (MODE.authMode === 'account') {
   const accountStore = MODE.backend === 'supabase' ? undefined : createFileAccountStore(path.resolve(process.env.STORY_ACCOUNT_DATA_DIR || path.join(ROOT,'account-data')));
   mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: publicSnapshot, version: VERSION, ai });
