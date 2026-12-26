@@ -21,14 +21,34 @@ export function createFileAccountStore(directory) {
   const bridgesFile = path.join(directory, 'story-bridges.json');
   let writes = Promise.resolve();
   const serialize = operation => { const next = writes.then(operation, operation); writes = next.catch(() => {}); return next; };
+  let replacing = null;
+  const reading = new Set();
+  async function readText(file) {
+    while (replacing) await replacing;
+    const work = fs.readFile(file, 'utf8');
+    reading.add(work);
+    try { return await work; } finally { reading.delete(work); }
+  }
   async function read(file) {
-    try { const value = JSON.parse(await fs.readFile(file, 'utf8')); if (!Array.isArray(value)) throw new Error('invalid-store'); return value; }
+    try { const value = JSON.parse(await readText(file)); if (!Array.isArray(value)) throw new Error('invalid-store'); return value; }
     catch (error) { if (error.code === 'ENOENT') return []; throw new Error('storage-unavailable',{cause:error}); }
+  }
+  // Windows refuses to replace a file that is being read. So a replacement waits for the reads in
+  // progress and holds new ones for a moment. The retries are for other programs, such as antivirus.
+  async function replace(from, to) {
+    let release; replacing = new Promise(resolve => { release = resolve; });
+    try {
+      await Promise.allSettled(reading);
+      for (let attempt = 1; ; attempt++) {
+        try { return await fs.rename(from, to); }
+        catch (error) { if (attempt === 5 || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error; await new Promise(resolve => setTimeout(resolve, attempt * 10)); }
+      }
+    } finally { replacing = null; release(); }
   }
   async function write(file, value) {
     await fs.mkdir(directory, { recursive:true });
     const temporary = `${file}.${crypto.randomUUID()}.tmp`;
-    try { await fs.writeFile(temporary, JSON.stringify(value,null,2), { flag:'wx' }); await fs.rename(temporary,file); }
+    try { await fs.writeFile(temporary, JSON.stringify(value,null,2), { flag:'wx' }); await replace(temporary,file); }
     catch (error) { await fs.rm(temporary,{force:true}); throw new Error('storage-unavailable',{cause:error}); }
   }
   const upsert = (file, row, sameRow) => serialize(async () => {

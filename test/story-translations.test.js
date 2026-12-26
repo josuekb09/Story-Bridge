@@ -224,6 +224,18 @@ test('the file store keeps the same tables and deletes them with the story', asy
   assert.deepEqual([await store.listKeeps([one.id]), await store.listEmbeddings(), await store.getBridge(two.id)], [[], [], null]);
 });
 
+test('the file store can save while other requests are reading', async t => {
+  const directory = fs.mkdtempSync(path.join('.test-data', 'store-race-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const store = createFileAccountStore(directory);
+  await store.create({ owner_user_id: 'a' });
+  let stop = false;
+  const readers = Array.from({ length: 4 }, async () => { while (!stop) await store.listPublic(); });
+  try { for (let index = 0; index < 20; index++) await store.create({ owner_user_id: 'a' }); }
+  finally { stop = true; await Promise.all(readers); }
+  assert.equal((await store.listMine('a')).length, 21);
+});
+
 test('long text is split at paragraphs and nothing is lost', async t => {
   const long = Array.from({ length: 60 }, (_, index) => `Paragraph ${index} ${'word '.repeat(30)}end.`).join('\n\n');
   const parts = splitText(long);
