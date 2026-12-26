@@ -11,7 +11,7 @@ const REASONS = [
   ['other','Other'],
 ];
 
-export default function ReportPostAction({ postId, signedIn = false, isAuthor = false, onSignIn = () => {}, onReported = () => {} }) {
+export default function ReportPostAction({ postId, url = `/api/posts/${encodeURIComponent(postId)}/report`, title = 'Report this post', signedIn = false, isAuthor = false, onSignIn = () => {}, onReported = () => {} }) {
   const menu = useRef(null);
   const [dialogOpen,setDialogOpen] = useState(false);
   const [reason,setReason] = useState('');
@@ -31,7 +31,7 @@ export default function ReportPostAction({ postId, signedIn = false, isAuthor = 
     if (!reason || busy) return;
     setBusy(true);setError('');
     try {
-      await api(`/api/posts/${encodeURIComponent(postId)}/report`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({reason,details})});
+      await api(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({reason,details})});
       setDialogOpen(false);onReported();
     } catch(cause) { setError(cause.message||'Your report could not be sent. Try again.'); }
     finally { setBusy(false); }
@@ -39,13 +39,13 @@ export default function ReportPostAction({ postId, signedIn = false, isAuthor = 
 
   return <>
     <details className="post-menu" ref={menu}>
-      <summary aria-label="More post actions">•••</summary>
+      <summary aria-label={title === 'Report this post' ? 'More post actions' : title}>•••</summary>
       <button type="button" className="report-menu-action" onClick={startReport}><img src="/assets/icons/flag.svg" alt="" width="18" height="18"/>Report</button>
     </details>
     {dialogOpen && <div className="report-overlay">
       <section className="report-dialog" role="dialog" aria-modal="true" aria-labelledby={`report-title-${postId}`}>
         <form onSubmit={submit}>
-          <h2 id={`report-title-${postId}`}>Report this post</h2>
+          <h2 id={`report-title-${postId}`}>{title}</h2>
           <fieldset><legend>Why are you reporting it?</legend>{REASONS.map(([value,label])=><label className="report-reason" key={value}><input type="radio" name={`report-reason-${postId}`} value={value} checked={reason===value} onChange={()=>setReason(value)}/>{label}</label>)}</fieldset>
           <label className="report-details">Details (optional)<textarea value={details} maxLength={1000} rows={4} onChange={event=>setDetails(event.target.value)}/><small>{details.length}/1000</small></label>
           {error && <p className="field-error" role="alert">{error}</p>}

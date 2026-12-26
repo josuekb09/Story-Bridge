@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LANGUAGES, findLanguage } from '../lib/languages.js';
+import BlockedPeople from '../components/BlockedPeople.jsx';
 import { NotificationSettings } from '../components/NotificationSettings.jsx';
 import '../styles/components/social.css';
 
@@ -66,7 +67,7 @@ export default function ProfilePage({ navigate, profileState, profileError, load
             <button className="secondary" onClick={() => navigate('mine')}>My stories</button>
           </div>
           <p className="muted profile-privacy">Your profile name and photo appear on public posts by default. You can choose Community member for an individual post.</p>
-          <details id="account-settings" className="profile-account" open={accountOpen} onToggle={event => onAccountToggle?.(event.currentTarget.open)}><summary>Account</summary>{email && <p><strong>Email address:</strong> <span>{email}</span></p>}<NotificationSettings notifications={notifications} userId={identity}/><div className="actions"><button type="button" className="secondary" onClick={() => signOut()}>Sign out</button><button type="button" className="secondary" onClick={() => signOut(true)}>Sign out of all devices</button></div></details>
+          <details id="account-settings" className="profile-account" open={accountOpen} onToggle={event => onAccountToggle?.(event.currentTarget.open)}><summary>Account</summary>{email && <p><strong>Email address:</strong> <span>{email}</span></p>}<NotificationSettings notifications={notifications} userId={identity}/>{accountOpen && <BlockedPeople/>}<div className="actions"><button type="button" className="secondary" onClick={() => signOut()}>Sign out</button><button type="button" className="secondary" onClick={() => signOut(true)}>Sign out of all devices</button></div></details>
         </>}
 
         {editing && <form className="form profile-form" aria-busy={saving} onSubmit={submit}>

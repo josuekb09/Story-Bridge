@@ -365,7 +365,37 @@ async function notifications(width, language) {
   await page.context().close();
 }
 
+// A reader leaves a few words, the author decides, and a visitor sees only what was accepted.
+async function messages(width, language) {
+  const tag = `messages at ${width}px in ${language}`, fr = language === 'fr', [author, reader] = [`msg-author-${width}`, `msg-reader-${width}`];
+  const id = await publicStory(`WORDS ${width}. A synthetic story.`, author, 'English', []);
+  await call('PUT', '/api/account/profile', { displayName: 'Test Reader' }, reader);
+  const url = `${origin}/stories/${id}`, open = async options => { const page = await openPage({ width, language, ...options }); await page.goto(url); await page.locator('.messages').waitFor(); return page; };
+  const page = await open({ user: reader }), field = page.getByLabel(fr ? "Laissez quelques mots à l'auteur" : 'Leave a few words for the author'), send = page.getByRole('button', { name: fr ? "Envoyer à l'auteur" : 'Send to the author' });
+  check(await page.getByText(fr ? /Votre nom, Test Reader, est affiché/ : /Your name, Test Reader, is shown with it/).isVisible(), `${tag}: says which name is shown before sending`);
+  await field.fill('Look at example.com'); await send.click();
+  check(await page.locator('.messages [role=alert]').innerText() === (fr ? 'Un message ne peut pas contenir de lien.' : 'A message cannot contain a link.'), `${tag}: a link is refused with a reason`);
+  await field.fill('This touched me. (synthetic)'); await field.press('Tab'); await page.keyboard.press('Enter');
+  await page.locator('.messages .is-waiting').waitFor(); check(await field.inputValue() === '', `${tag}: sent with the keyboard`);
+  await page.fits(`${tag}: writer`); await page.locator('.messages').screenshot({ path: path.join(shots, `messages-writer-${language}-${width}.png`) });
+  const visitor = await open(); check(await visitor.getByText('This touched me. (synthetic)').count() === 0, `${tag}: a visitor does not see it yet`);
+  const own = await open({ user: author });
+  await own.fits(`${tag}: author`); await own.locator('.messages').screenshot({ path: path.join(shots, `messages-author-${language}-${width}.png`) });
+  const buttons = await own.locator('.messages-actions > button').all(); check((await Promise.all(buttons.map(button => button.boundingBox()))).every(box => box.height >= 44 && box.x >= 0 && box.x + box.width <= width), `${tag}: every choice is visible and big enough for a thumb`);
+  await own.getByRole('button', { name: fr ? 'Accepter: Test Reader' : 'Accept: Test Reader' }).click(); await own.locator('.messages .is-waiting').waitFor({ state: 'detached' });
+  await visitor.reload(); await visitor.getByText('This touched me. (synthetic)').waitFor(); check(true, `${tag}: accepted, so a visitor sees it`);
+  await own.getByRole('button', { name: fr ? 'Bloquer cette personne: Test Reader' : 'Block this person: Test Reader' }).click();
+  await own.getByRole('button', { name: fr ? 'Oui, bloquer' : 'Yes, block' }).click(); await own.locator('.messages-list').waitFor({ state: 'detached' });
+  await field.fill('Again'); await send.click(); check(/messages/.test(await page.locator('.messages [role=alert]').innerText()), `${tag}: a blocked person cannot write`);
+  await own.goto(`${origin}/profile`); await own.locator('#account-settings summary').click(); await own.getByRole('button', { name: fr ? 'Débloquer: Test Reader' : 'Unblock: Test Reader' }).click(); await own.locator('.blocked-people').waitFor({ state: 'detached' });
+  check(true, `${tag}: and can be unblocked in the profile`);
+  await own.goto(url); await own.locator('.messages-switch input').uncheck(); await own.waitForFunction(() => !document.querySelector('.messages-switch input').disabled);
+  await visitor.reload(); await visitor.locator('.story-detail').waitFor(); await visitor.waitForTimeout(400); check(await visitor.locator('.messages').count() === 0, `${tag}: turned off by the author`);
+  await Promise.all([page, visitor, own].map(item => item.context().close()));
+}
+
 const FLOWS = {
+  messages: [() => messages(1280, 'en'), () => messages(360, 'fr')],
   notifications: [() => notifications(1280, 'en'), () => notifications(360, 'fr')],
   reactions: [() => react(1280, 'en'), () => react(360, 'fr'), reactionsOff, () => reactSignIn('code'), () => reactSignIn('google'), () => reactSignIn('new')],
   bridge: [bridge],

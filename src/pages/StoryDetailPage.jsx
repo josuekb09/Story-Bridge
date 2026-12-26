@@ -4,6 +4,7 @@ import AuthorAvatar, { authorName } from '../components/AuthorAvatar.jsx';
 import ReadInMyLanguage from '../components/ReadInMyLanguage.jsx';
 import KeptText from '../components/KeptText.jsx';
 import StoryBridge from '../components/StoryBridge.jsx';
+import Messages from '../components/Messages.jsx';
 import Reactions from '../components/Reactions.jsx';
 import ReportPostAction from '../components/ReportPostAction.jsx';
 import PostImage from '../components/PostImage.jsx';
@@ -123,6 +124,7 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
       <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/>{story.text ? <KeptText className="story-text" text={story.text} keeps={story.keeps} author={authorName(story)}/> : <p className="story-text">No written text provided.</p>}{showMachineTranslation && <ReadInMyLanguage story={story} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
 
       {canReact && publicStory && <Reactions storyId={story.id} reactions={reactions} signedIn={signedIn} onSignIn={onReactSignIn}/>}
+      {canReact && publicStory && <Messages key={story.id} storyId={story.id} signedIn={signedIn} onSignIn={onReactSignIn} onReported={onReported}/>}
 
       <section className="panel story-detail-documentation">
         <h2>Documentation</h2>
