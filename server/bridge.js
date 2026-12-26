@@ -56,7 +56,7 @@ export const isQuote = (quote, text) => { const value = nfc(quote).trim(); retur
 
 const hashOf = post => crypto.createHash('sha256').update(JSON.stringify([post.title || '', post.text || '']), 'utf8').digest('hex');
 
-export function createBridges({ ai, store, publicPosts, env = process.env, clock = () => Date.now() }) {
+export function createBridges({ ai, store, publicPosts, onCreated = async () => {}, env = process.env, clock = () => Date.now() }) {
   const vectors = new Map(); // story id -> { hash, vector }
   const built = new Map(), running = new Map(), failed = new Map();
   let loaded = false, missingUntil = 0, indexing = Promise.resolve(), day = '', buildsToday = 0;
@@ -125,6 +125,8 @@ export function createBridges({ ai, store, publicPosts, env = process.env, clock
     const match = await choose(from, candidates);
     const row = { from_id: from.id, to_id: null, theme: '', reason: '', quote_from: '', quote_to: '', score: 0, ...match, model: getTask('bridge', env).model, source_hash: match ? hashOf(from) : asked };
     await Promise.resolve(store.saveBridge(row)).catch(() => console.warn('bridge could not be saved'));
+    // Told once: not when an edited story gets the same match again.
+    if (match && !earlier.some(old => old?.to_id === match.to_id)) void Promise.resolve(onCreated(from.id, match.to_id)).catch(() => {});
     return { ...row, created_at: new Date(clock()).toISOString() };
   }
 

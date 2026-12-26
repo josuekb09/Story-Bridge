@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { fileTables, LOCAL_TABLES } from './tables.js';
 import { OBJECT_IDS } from '../src/object-records.js';
 
 // Account-mode file storage is separate from Stage 1's stories.json and uploads/.
@@ -64,8 +65,22 @@ export function createFileAccountStore(directory) {
       const rows = await read(file), kept = rows.filter(row => !belongs(row));
       if (kept.length !== rows.length) await write(file, kept);
     }
+    await dropTableRows('stories', ids);
+  }
+  const tableFile = table => path.join(directory, `table-${table}.json`);
+  const tables = fileTables({ read: table => read(tableFile(table)), write: (table, rows) => write(tableFile(table), rows), change: serialize });
+  // The same cascade for the extra tables: by story ("stories") or by person ("people").
+  async function dropTableRows(kind, ids) {
+    for (const [table, links] of Object.entries(LOCAL_TABLES)) {
+      if (!links[kind]) continue;
+      const rows = await read(tableFile(table)), kept = rows.filter(row => !links[kind].some(column => ids.has(row[column])));
+      if (kept.length !== rows.length) await write(tableFile(table), kept);
+    }
   }
   return {
+    tables,
+    // Local accounts have no address, so a local server can never write to anyone.
+    async contactEmail() { return ''; },
     async getStoryTranslation(storyId, field, target) { return (await read(translationsFile)).find(row => row.story_id === storyId && row.field === field && row.target === target) || null; },
     async saveStoryTranslation(row) { return upsert(translationsFile, row, item => item.story_id === row.story_id && item.field === row.field && item.target === row.target); },
     async listKeeps(storyIds) { const wanted = new Set(storyIds); return (await read(keepsFile)).filter(row => wanted.has(row.story_id)).sort((a, b) => a.sort - b.sort); },
@@ -111,7 +126,7 @@ export function createFileAccountStore(directory) {
     async getProfileAvatar(key) { const buffer=await fs.readFile(path.join(avatarDir,`${key}.webp`));return {buffer,mime:'image/webp'}; },
     async removeProfileAvatar(key) { await fs.rm(path.join(avatarDir,`${key}.webp`),{force:true}); },
     async deleteStory(id,userId) { return serialize(async()=>{const rows=await read(storiesFile);const row=rows.find(item=>item.id===id&&item.owner_user_id===userId);if(!row)return false;if(row.audio_key)await fs.rm(path.join(audioDir,`${row.audio_key}.audio`),{force:true});const media=await read(postMediaFile);for(const item of media.filter(entry=>entry.post_id===id)){await fs.rm(path.join(postMediaDir,`${item.storage_key}.webp`),{force:true});if(item.sha256){await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-640-v1.webp`),{force:true});await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-1280-v1.webp`),{force:true});}}await write(postMediaFile,media.filter(entry=>entry.post_id!==id));await write(storiesFile,rows.filter(item=>item.id!==id));await dropStoryRows(new Set([id]));return true;}); },
-    async deleteAccount(userId) { return serialize(async()=>{const stories=await read(storiesFile);const owned=stories.filter(item=>item.owner_user_id===userId);for(const story of owned)if(story.audio_key)await fs.rm(path.join(audioDir,`${story.audio_key}.audio`),{force:true});const ids=new Set(owned.map(story=>story.id));const media=await read(postMediaFile);for(const item of media.filter(entry=>ids.has(entry.post_id))){await fs.rm(path.join(postMediaDir,`${item.storage_key}.webp`),{force:true});if(item.sha256){await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-640-v1.webp`),{force:true});await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-1280-v1.webp`),{force:true});}}await write(postMediaFile,media.filter(entry=>!ids.has(entry.post_id)));await write(storiesFile,stories.filter(item=>item.owner_user_id!==userId));await dropStoryRows(ids);const profiles=await read(profilesFile);const profile=profiles.find(item=>item.user_id===userId);if(profile?.avatar_key)await fs.rm(path.join(avatarDir,`${profile.avatar_key}.webp`),{force:true});await write(profilesFile,profiles.filter(item=>item.user_id!==userId));const reports=await read(reportsFile);await write(reportsFile,reports.filter(item=>item.reporter_id!==userId));await write(reactionsFile,(await read(reactionsFile)).filter(item=>item.user_id!==userId));return true;}); },
+    async deleteAccount(userId) { return serialize(async()=>{const stories=await read(storiesFile);const owned=stories.filter(item=>item.owner_user_id===userId);for(const story of owned)if(story.audio_key)await fs.rm(path.join(audioDir,`${story.audio_key}.audio`),{force:true});const ids=new Set(owned.map(story=>story.id));const media=await read(postMediaFile);for(const item of media.filter(entry=>ids.has(entry.post_id))){await fs.rm(path.join(postMediaDir,`${item.storage_key}.webp`),{force:true});if(item.sha256){await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-640-v1.webp`),{force:true});await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-1280-v1.webp`),{force:true});}}await write(postMediaFile,media.filter(entry=>!ids.has(entry.post_id)));await write(storiesFile,stories.filter(item=>item.owner_user_id!==userId));await dropStoryRows(ids);const profiles=await read(profilesFile);const profile=profiles.find(item=>item.user_id===userId);if(profile?.avatar_key)await fs.rm(path.join(avatarDir,`${profile.avatar_key}.webp`),{force:true});await write(profilesFile,profiles.filter(item=>item.user_id!==userId));const reports=await read(reportsFile);await write(reportsFile,reports.filter(item=>item.reporter_id!==userId));await write(reactionsFile,(await read(reactionsFile)).filter(item=>item.user_id!==userId));await dropTableRows('people',new Set([userId]));return true;}); },
     async listObjectAccess() { const rows=await read(objectsFile); return OBJECT_IDS.map(id=>({id,access:rows.find(item=>item.id===id)?.access||'Public'})); },
     async setObjectAccess(id,access) { if(!OBJECT_IDS.includes(id)||!['Public','Community only'].includes(access))throw new Error('invalid-object-access');return serialize(async()=>{const rows=await read(objectsFile);const row=rows.find(item=>item.id===id);if(row)row.access=access;else rows.push({id,access});await write(objectsFile,rows);return {id,access};}); },
   };

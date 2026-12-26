@@ -16,7 +16,8 @@ export function summarize(ids, rows, accountId) {
 }
 
 // readableIds(req, ids) returns the ids this reader may open. loadStory(req, id) is the same rule for one story.
-export function mountReactions(app, { store, readableIds, loadStory, guards }) {
+// onChange is told after a change is saved. It is not waited for.
+export function mountReactions(app, { store, onChange = () => {}, readableIds, loadStory, guards }) {
   // Reactions are an extra. When they cannot be read, this says so with a normal answer, and the page hides the buttons.
   const off = res => res.json({ available: false, reactions: {} });
   app.get('/api/reactions', guards.read, guards.identify, async (req, res) => {
@@ -32,16 +33,18 @@ export function mountReactions(app, { store, readableIds, loadStory, guards }) {
     } catch { return off(res); }
   });
 
-  const change = method => async (req, res) => {
+  const change = (method, on) => async (req, res) => {
     const { id, kind } = req.params;
     if (!validId(id) || !REACTION_KINDS.includes(kind)) return res.status(400).json({ error: 'Choose a valid reaction.' });
     const unavailable = () => res.status(503).json({ error: 'Reactions are unavailable right now.' });
     if (!store[method]) return unavailable();
-    const { story, status, error } = await loadStory(req, id);
+    const { story, ownerId, status, error } = await loadStory(req, id);
     if (!story) return res.status(status).json({ error: error || 'Story not found.' });
-    try { return await store[method](id, req.account.id, kind) ? res.status(204).end() : unavailable(); }
+    try { if (!await store[method](id, req.account.id, kind)) return unavailable(); }
     catch { return unavailable(); }
+    void onChange({ ownerId, storyId: id, accountId: req.account.id, kind, on });
+    return res.status(204).end();
   };
-  app.put('/api/stories/:id/reactions/:kind', ...guards.write, change('addReaction'));
-  app.delete('/api/stories/:id/reactions/:kind', ...guards.write, change('removeReaction'));
+  app.put('/api/stories/:id/reactions/:kind', ...guards.write, change('addReaction', true));
+  app.delete('/api/stories/:id/reactions/:kind', ...guards.write, change('removeReaction', false));
 }

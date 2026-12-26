@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { supabaseTables } from './tables.js';
 import { createCircuitBreaker, createTimedFetch, PROBE_HEADER } from './resilience.js';
 
 function stablePostReportId(reporterId,postId){
@@ -48,6 +49,9 @@ export function createSupabaseStore(config, client, { breaker = createCircuitBre
   }
   return {
     breaker,
+    tables: supabaseTables(client),
+    // The address to write to, only when the person has confirmed it. Never sent to a browser.
+    async contactEmail(userId) { const { data, error } = await client.auth.admin.getUserById(userId); if (error?.status === 404) return ''; fail(error); return data?.user?.email_confirmed_at ? data.user.email || '' : ''; },
     // Quick, secret-free check used by /api/health. Probes bypass the open circuit so a
     // recovered project is noticed straight away.
     // Analytics counts. Returns false / null when the analytics migration is not applied yet,
@@ -73,7 +77,11 @@ export function createSupabaseStore(config, client, { breaker = createCircuitBre
     async listMine(userId) { const { data, error } = await client.from('stories').select('*').eq('owner_user_id', userId); fail(error); return data; },
     async listPending() { const { data, error } = await client.from('stories').select('*').eq('moderation_status','pending_review'); fail(error); return data || []; },
     // Only what the access rule needs, for a page of stories.
-    async listAccess(ids) { const { data, error } = await client.from('stories').select('id,owner_user_id,status,visibility,moderation_status,access,object_id').in('id', ids); fail(error); return data; },
+    async listAccess(ids) {
+      const rows = [];
+      for (let at = 0; at < ids.length; at += 100) { const { data, error } = await client.from('stories').select('id,owner_user_id,status,visibility,moderation_status,access,object_id,title').in('id', ids.slice(at, at + 100)); fail(error); rows.push(...data || []); }
+      return rows;
+    },
     // Reactions. Each answers null or false when the table does not exist. One query covers a page of
     // stories; more are needed only past 1,000 reactions, the most PostgREST returns at once.
     async listReactions(storyIds) {
