@@ -348,7 +348,7 @@ async function notifications(width, language) {
   await bell.click(); await page.getByRole('button', { name: fr ? 'Tout marquer comme lu' : 'Mark all as read' }).click();
   await page.locator('.app-bell-count').waitFor({ state: 'detached' });
   check((await call('GET', '/api/notifications', undefined, user)).body.unread === 0, `${tag}: mark all as read is saved`);
-  await page.goto(`${origin}/notifications`); await learned.waitFor(); check(true, `${tag}: the address of a push message opens the list`);
+  await page.goto(`${origin}/notifications`); await learned.waitFor(); check(new URL(page.url()).pathname === '/notifications', `${tag}: the address of a push message opens the list, and stays`);
   await page.goto(`${origin}/profile`); await page.locator('#account-settings summary').click();
   const phone = page.getByRole('button', { name: fr ? 'Me prévenir sur ce téléphone' : 'Notify me on this phone' }); await phone.waitFor();
   check(await page.evaluate(() => window.__push.asked) === 0, `${tag}: permission is not asked before the button`);
