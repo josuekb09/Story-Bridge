@@ -72,7 +72,8 @@ Défaut ancien corrigé : si un récit était publié ou retiré pendant le char
 | 2 | 10 | 257 / 1 | 163 | réussie |
 | 3 | 11 | 265 / 1 | 188 | réussie |
 | 4 | 12 | 272 / 1 | 214 | à vérifier |
-| 5 | 13 | 275 / 1 | 247 | à vérifier |
+| 5 | 13 | 275 / 1 | 252 | à vérifier |
+| 6 | 14 | 275 / 1 | 268, et 57 pour `test:browser` | à vérifier |
 
 Le test ignoré demande la vraie clé Nebius.
 
@@ -120,3 +121,42 @@ Limites :
 - Pas essayé avec un vrai micro ni sur un vrai téléphone : le navigateur de test fournit un son artificiel.
 - L'enregistrement reste dans la page jusqu'à la sauvegarde ; fermer la page le perd (comme avant, et c'est écrit).
 - Le formulaire de partage lui-même est encore en anglais seulement.
+
+Défauts anciens corrigés après coup sur cette branche : `/notifications` et `/checkers` (phases 1 et 4) remplaçaient l'adresse par `/` ; le nouvel enregistreur perdait la durée du son et plantait quand le micro était refusé (vu grâce à l'ancienne suite de navigateur).
+
+## Phase 6 : réparer et polir — terminée
+
+Branche `night/6-polish`. Aucune migration.
+
+**`npm run test:browser`** : avant, la commande ne démarrait pas ; une fois démarrée, 9 contrôles réussis et 8 échoués. Maintenant 57 réussis, 0 échoué, en une minute environ. Aucun contrôle supprimé. Adaptés parce que l'application avait changé : la cloche remplace l'ancien lien « Notifications », la liste publique se charge page par page, un vrai petit fichier son remplace du texte, et l'espace sous le contenu est mesuré au lieu d'être lu dans le CSS. Cette mesure a trouvé un vrai défaut : sur un téléphone, les liens du bas étaient cachés sous la barre. Corrigé. Le test `audience.test.js` qui fixait l'ancienne règle CSS vérifie maintenant la nouvelle.
+
+Corrigé en parcourant le site :
+- Le lien « Ouvrir dans Google Traduction » affichait `{language}`.
+- La recherche ne trouvait que les récits déjà chargés (12 au plus). Elle cherche maintenant dans tous les récits publics.
+- Un récit retiré : la page n'avait pas de titre et montrait deux fois la même erreur en anglais. Elle a un titre et un bouton vers les récits.
+- « Dernières histoires », sur l'accueil, ouvrait la liste au lieu du récit.
+- « Mes histoires » vide était une impasse ; il y a un bouton pour raconter un premier récit.
+- La page À propos annonçait 36 langues ; il y en a 35 (30 africaines). Le chiffre vient maintenant de la liste. README et `docs/submission.md` corrigés. **`docs/lms-submission-text.md` dit encore 36 et 31** : je n'ai pas touché à un texte peut-être déjà envoyé.
+- Si l'outil d'image ne se charge pas, le récit reste lisible.
+
+Accueil : un vrai récit juste après la photo (le plus récent avec une photo et au moins 120 caractères, sinon le plus long), puis comment ça marche, avec un bouton « Raconter ton premier récit ». Les mots sont ceux de l'auteur, seulement raccourcis. À vous de voir si vous préférez choisir ce récit vous-même.
+
+Accessibilité et vitesse (Lighthouse, téléphone, ordinateur local, liste de test sans photos, médiane de 3 mesures ; avant = `main`) :
+
+| Page | Vitesse avant → après | Accessibilité avant → après |
+|---|---|---|
+| Accueil | 78 → 82 | 100 → 100 |
+| Découvrir | 78 → 85 | 100 → 100 |
+| Un récit | 92 → 88 | 100 → 100 |
+| Cultures | 91 → 91 | 96 → 100 |
+
+- Les gains de l'accueil et de Découvrir ne prouvent rien : l'ordinateur était plus rapide pendant la deuxième mesure.
+- La page d'un récit est un peu plus lente (texte visible à 3,8 s au lieu de 3,3 s) : les nouvelles fonctions ajoutent environ 26 Ko. L'outil d'image se charge maintenant à la demande ; je n'ai pas remesuré après ce changement.
+- Contraste : les petites étiquettes couleur argile étaient trop claires (3,7 au lieu de 4,5), y compris sur l'accueil, où Lighthouse ne le voyait pas. Un contrôle de 13 pages ne trouve plus de texte trop clair, ni de bouton sans nom.
+
+Rangement : `REVIEW.md`, `STAGE-2-REVIEW.md`, `TEST-REPORT.md`, `WIRING.md` et l'ancien brouillon du README sont dans `docs/archive/`. `PLAN.md` reste : un script et `AGENTS.md` l'utilisent. Le README passe de 267 à 159 lignes ; les captures sont dans `docs/gallery.md`.
+
+Reste :
+- **Partager, Profil et Mes histoires sont en anglais seulement**, même quand le site est en français. C'était déjà le cas ; c'est le manque le plus visible pour un nouveau membre francophone.
+- La question sur les e-mails apparaît dès la connexion, comme demandé, donc aussi à une personne qui n'a encore aucun récit.
+- Les captures d'écran du README datent du 11 novembre.

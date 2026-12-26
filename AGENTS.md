@@ -1,7 +1,7 @@
 # Story Bridge: agent guide
 
 Live: https://story-bridge.onrender.com · Repo: `josuekb09/Story-Bridge` · Launch plan and status: `docs/LAUNCH.md`.
-History of earlier phases lives in `docs/` (`PHASES_C_to_K.md`, `PHASE_L_SOCIAL.md`, `COLLAB.md`) and `PLAN.md`.
+History of earlier phases lives in `docs/` (`PHASES_C_to_K.md`, `PHASE_L_SOCIAL.md`, `COLLAB.md`) and `PLAN.md`; old reports are in `docs/archive/`.
 
 ## Stack
 
@@ -16,8 +16,8 @@ npm ci                     # install (set npm_config_cache=_npm-cache)
 npm run dev                # local API (file backend) + Vite on 127.0.0.1
 npm run build              # production bundle in dist/
 npm test                   # node unit/API tests in test/ (file + fake Supabase stores, no network)
-npm run test:browser       # Playwright suite (needs TEMP/TMP=_tmp, npm_config_cache=_npm-cache,
-                           #   PLAYWRIGHT_BROWSERS_PATH=.test-data/playwright-browsers)
+npm run test:browser       # Playwright suite, about a minute (sets its own temporary folders and browser path)
+node scripts/nebius-browser.mjs   # browser checks of the newer features, against a fake Nebius
 npm run check:dist-secrets # fails if a server secret leaked into dist/
 node scripts/lighthouse-run.mjs <origin> <outDir>   # mobile Lighthouse summary
 node scripts/live-smoke.mjs <origin>                # read-only live smoke test
