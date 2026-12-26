@@ -1,0 +1,9 @@
+/* Reactions under a story: the same pills as the feed filters, at least 44px high for thumbs. */
+.reactions-block{margin-top:12px}
+.reactions{display:flex;flex-wrap:wrap;gap:8px}
+.reactions button{min-height:44px;border:1px solid var(--line);background:#fff;color:var(--forest);padding:7px 14px;border-radius:999px;font-weight:600;font-size:.9rem;cursor:pointer}
+.reactions button:hover{border-color:var(--moss);background:var(--sand)}
+.reactions button[aria-pressed="true"]{background:var(--forest);border-color:var(--forest);color:#fff}
+.reactions-count{margin-inline-start:4px;font-variant-numeric:tabular-nums;font-weight:800}
+.reactions-error{margin:8px 0 0;color:#9c2f1c;font-size:.9rem}
+@media (max-width:420px){.reactions button{padding:7px 11px;font-size:.85rem}}

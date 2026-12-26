@@ -4,8 +4,10 @@ import AuthorAvatar, { authorName } from '../components/AuthorAvatar.jsx';
 import ReadInMyLanguage from '../components/ReadInMyLanguage.jsx';
 import KeptText from '../components/KeptText.jsx';
 import StoryBridge from '../components/StoryBridge.jsx';
+import Reactions from '../components/Reactions.jsx';
 import ReportPostAction from '../components/ReportPostAction.jsx';
 import PostImage from '../components/PostImage.jsx';
+import { useReactions } from '../lib/use-reactions.js';
 import { translationOriginLabel, useUiLanguage } from '../lib/i18n.js';
 import { shouldShowMachineTranslation } from '../share-validation.js';
 import { audienceLine } from '../audience.js';
@@ -41,12 +43,13 @@ function setMeta(selector, attribute, key, content) {
   element.setAttribute('content', content);
 }
 
-export default function StoryDetailPage({ story, navigate, backPage = 'discover', signedIn = false, isAuthor = !!story._own, profileAvatar = '', onChangeAuthorVisibility = () => {}, saving = false, onReportSignIn = () => {}, onReported = () => {}, onOpenStory = () => {} }) {
+export default function StoryDetailPage({ story, navigate, backPage = 'discover', signedIn = false, isAuthor = !!story._own, profileAvatar = '', onChangeAuthorVisibility = () => {}, saving = false, onReportSignIn = () => {}, onReported = () => {}, canReact = false, onReactSignIn = () => {}, onOpenStory = () => {} }) {
   const { lang: uiLanguage, t } = useUiLanguage();
   const [shareFeedback, setShareFeedback] = useState('');
   const privateAudio = !!story._own && !(story.status === 'shared' && story.visibility === 'public');
   const title = storyTitle(story);
   const publicStory = story.status === 'shared' && story.visibility === 'public';
+  const reactions = useReactions([story.id], { enabled: canReact && publicStory, signedIn });
   const whoCanSee = audienceLine(story, t);
   const date = story.createdAt && !Number.isNaN(new Date(story.createdAt).getTime()) ? new Date(story.createdAt) : null;
   const showMachineTranslation = shouldShowMachineTranslation(story, uiLanguage);
@@ -118,6 +121,8 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
       </section>}
 
       <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/>{story.text ? <KeptText className="story-text" text={story.text} keeps={story.keeps} author={authorName(story)}/> : <p className="story-text">No written text provided.</p>}{showMachineTranslation && <ReadInMyLanguage story={story} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
+
+      {canReact && publicStory && <Reactions storyId={story.id} reactions={reactions} signedIn={signedIn} onSignIn={onReactSignIn}/>}
 
       <section className="panel story-detail-documentation">
         <h2>Documentation</h2>
