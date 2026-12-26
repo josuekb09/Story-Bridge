@@ -208,6 +208,10 @@ STORY_BRIDGE_ADMIN_IDS    (optional, comma-separated extra admin user ids)
 RESEND_API_KEY
 NOTIFY_FROM
 ADMIN_NOTIFY_EMAIL
+USER_NOTIFY_FROM          (optional, sender of emails to members, default NOTIFY_FROM)
+VAPID_PUBLIC_KEY          (phone notifications; create both with node scripts/create-vapid-keys.mjs)
+VAPID_PRIVATE_KEY         (server only)
+VAPID_SUBJECT             (optional, mailto: or https: contact for the push services)
 HOST
 PORT
 STORY_TRUST_PROXY
@@ -230,7 +234,7 @@ STORY_WRITE_RATE_WINDOW_MS
 
 ## Checks
 
-- `npm test`: unit and API tests (no network, synthetic data), including access, rate limits, migration RLS audit and link-preview meta.
+- `npm test`: unit and API tests (no network, synthetic data), including access, rate limits, migration RLS audit and link-preview meta. All migrations run in a real Postgres in memory (PGlite), in order and twice.
 - `node scripts/ci-browser.mjs`: production build with a synthetic saved feed, public routes on desktop and phone plus the new-visitor flow. Runs in GitHub Actions (`ci`) on every push and pull request.
 - `node scripts/live-smoke.mjs` and `node scripts/new-visitor.mjs`: read-only checks of the live site; run nightly by `nightly-live`, which opens an issue on failure.
 - `node scripts/lighthouse-run.mjs <origin> <dir>`: mobile Lighthouse, median of 3 runs. Results and the launch log are in [docs/LAUNCH.md](docs/LAUNCH.md).

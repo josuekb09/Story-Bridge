@@ -8,3 +8,22 @@ Plan suivi : `docs/nebius/night-plan.md`. Une ligne par décision, la plus réce
 - Chiffres de départ : build correct ; 224 tests, 223 réussis, 0 échec, 1 ignoré (il demande la clé Nebius) ; secrets corrects ; 111 contrôles de navigateur réussis.
 - `/verify` ne démarre pas sur cet ordinateur (`WTREE_UNAVAILABLE`, probablement à cause des grosses vidéos non suivies). J'utilise les contrôles du projet à la place.
 - Il y a 176 fichiers non suivis ; ils restent où ils sont.
+
+## Phase 1 : notifications — terminée
+
+Branche `night/1-notifications`. Une cloche, des notifications sur le téléphone et des e-mails.
+
+Décisions :
+- La cloche ouvre une page `/notifications` plutôt qu'un petit menu : plus lisible sur un téléphone, et c'est aussi l'adresse des notifications.
+- Un seul accès aux données pour les nouvelles tables (`server/tables.js`), le même pour Supabase et pour le stockage local. Les phases suivantes l'utilisent.
+- Toutes les migrations tournent maintenant dans un vrai Postgres en mémoire (PGlite), dans l'ordre et deux fois. `202611080004_storyteller_profiles.sql` ne supporte pas une deuxième exécution. Elle est déjà appliquée, je ne l'ai donc pas modifiée ; le test ne l'exécute qu'une fois et le dit.
+- Le jour d'envoi est réservé dans la base avant l'envoi. Après une panne, un message peut être perdu, mais jamais envoyé deux fois.
+- Un récit réservé aux membres n'est jamais nommé, même à son auteur ; les réactions à ce récit ne créent donc pas de notification.
+- Un événement non lu de plus de 3 jours n'est plus envoyé. Les notifications sont effacées après 90 jours.
+- L'adresse d'un téléphone n'est acceptée que si elle appartient à Google, Apple, Mozilla ou Microsoft.
+- Si une autre personne se connecte sur le même navigateur, l'abonnement précédent est supprimé.
+
+Limites :
+- Rien n'a été envoyé pour de vrai. Le service de notification du téléphone est simulé dans les tests : il faut essayer sur un vrai téléphone.
+- Quand le serveur gratuit dort, un message attend son réveil.
+- Les boutons « Sign out », « Edit profile », etc. du profil étaient déjà en anglais seulement.
