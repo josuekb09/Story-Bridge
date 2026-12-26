@@ -10,6 +10,10 @@ import { languageCode } from '../lib/language-code.js';
 import { api } from '../lib/api.js';
 import { useUiLanguage } from '../lib/i18n.js';
 import { getAiStatus, usesNebius } from '../lib/ai-status.js';
+import { checkKept, keepsInText } from '../lib/keeps.js';
+import { nebiusStatus } from '../lib/nebius-languages.js';
+import { authorName } from './AuthorAvatar.jsx';
+import KeptText, { KeptCount } from './KeptText.jsx';
 
 const MAX_CHARS = 5000;
 
@@ -46,7 +50,7 @@ async function translateInBrowser(text, source, target) {
 async function translateOnServer(storyId, field, target) {
   const data = await api('/api/read-translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storyId, field, target }) });
   if (!data?.translation) throw new Error('empty');
-  return data.translation;
+  return data;
 }
 
 const PREF_KEY = 'story-bridge-read-language';
@@ -76,15 +80,16 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
   const source = languageCode(sourceLanguage);
   const [target, setTarget] = useState(() => defaultTarget(uiLang, source));
   const [state, setState] = useState('idle'); // idle | translating | done | error
-  const [output, setOutput] = useState('');
+  const [output, setOutput] = useState(null); // { translation, provider, model, kept, notes }
   const request = useRef(0); // only the newest answer may be shown, whatever order they arrive in
   const lang = findLanguage(target) || findLanguage('en');
 
-  useEffect(() => { request.current += 1; setState('idle'); setOutput(''); }, [text]);
+  useEffect(() => { request.current += 1; setState('idle'); setOutput(null); }, [text]);
   useEffect(() => { setTarget(defaultTarget(uiLang, source)); }, [uiLang, source]);
 
   if (!text || !String(text).trim()) return null;
 
+  const off = nebiusStatus(lang.code) === 'off';
   const googleUrl = `https://translate.google.com/?sl=${encodeURIComponent(source || 'auto')}&tl=${encodeURIComponent(lang.code)}&op=translate&text=${encodeURIComponent(String(text).slice(0, MAX_CHARS))}`;
 
   async function translate(code = target) {
@@ -93,7 +98,12 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
     try {
       let value;
       const server = () => translateOnServer(story.id, field, code);
-      const browser = () => translateInBrowser(String(text).slice(0, MAX_CHARS), source, code);
+      const browser = async () => {
+        const sent = String(text).slice(0, MAX_CHARS), translation = await translateInBrowser(sent, source, code);
+        // This route knows nothing about kept words, so say honestly which ones it changed.
+        const keeps = keepsInText(sent, story.keeps);
+        return { translation, provider: 'google', kept: checkKept(translation, keeps.map(keep => keep.term)), notes: keeps.map(keep => ({ term: keep.term, original: keep.note, note: '' })) };
+      };
       const [first, second] = usesNebius(await getAiStatus()) ? [server, browser] : [browser, server];
       try { value = await first(); }
       catch (error) { console.warn('read-in-my-language: first route failed, trying the other', error?.message); value = await second(); }
@@ -106,7 +116,7 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
     }
   }
 
-  function choose(code) { setTarget(code); saveTarget(code); if (state === 'done' || state === 'error') translate(code); }
+  function choose(code) { setTarget(code); saveTarget(code); if (nebiusStatus(code) === 'off') { request.current += 1; setOutput(null); setState('idle'); return; } if (state === 'done' || state === 'error') translate(code); }
 
   const picker = <select className="read-in-language-select" aria-label={tr('readLanguagePicker', 'Language to read in')} value={target} onChange={event => choose(event.target.value)} translate="no">
     {LANGUAGES.filter(l => l.code !== source).map(l => <option key={l.code} value={l.code}>{l.nativeName}{l.nativeName !== l.name ? ` (${l.name})` : ''}</option>)}
@@ -114,15 +124,16 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
 
   return <div className={`read-in-language ${className}`.trim()}>
     <div className="read-in-language-bar">
-      <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput('')) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
+      {off ? <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate')} ↗</a> : <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput(null)) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
         🌐 {state === 'done' ? tr('showOriginal', 'Hide translation') : state === 'translating' ? tr('translating', 'Translating…') : tr('readIn', 'Read in')}
-      </button>
+      </button>}
       {picker}
     </div>
     {isPrivate && <p className="muted read-in-language-private">{t('nebius.privateRead')}</p>}
     {state === 'done' && <div className="read-in-language-output" lang={lang.code} dir={lang.dir}>
-      <p className="post-translation-label">{lang.nativeName} · {tr('machineTranslationLabel', 'Machine translation, not checked by a speaker')}</p>
-      <p>{output}</p>
+      <p className="post-translation-label"><bdi>{lang.nativeName}</bdi> · <bdi>{output.provider === 'nebius' ? `${t('nebius.read.label').replace('{model}', () => output.model)}${nebiusStatus(lang.code) === 'experimental' ? ` ${t('nebius.read.experimental')}` : ''}` : tr('machineTranslationLabel', 'Machine translation, not checked by a speaker')}</bdi></p>
+      <KeptText dir={lang.dir || 'ltr'} text={output.translation} keeps={output.notes} author={authorName(story)}/>
+      <KeptCount kept={output.kept}/>
     </div>}
     {state === 'error' && <p className="muted read-in-language-fallback" role="status">
       {tr('translationUnavailable', 'Translation is not available right now.')}{' '}

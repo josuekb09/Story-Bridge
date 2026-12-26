@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import { languageCode } from '../src/lib/language-code.js';
 import { checkKept, keepsInText } from '../src/lib/keeps.js';
+import { nebiusOffers } from '../src/lib/nebius-languages.js';
 import { translateLocked } from './ai/locked.js';
 
 export const TRANSLATABLE_FIELDS = ['text', 'translation'];
@@ -84,6 +85,7 @@ export function createStoryTranslator({ ai, store = {} }) {
     if (source === target) return { translation: text, provider: 'none', detected: source };
     // Not knowing the author's kept words is not the same as there being none, so an error here
     // stops the translation instead of quietly dropping them.
+    if (!nebiusOffers(target)) throw new Error('This language is not offered.');
     const keeps = keepsInText(text, await store.listKeeps?.([story.id]));
     const hash = sourceHash({ text, title: story.title, language, keeps });
     const key = `${story.id}|${field}|${target}`;
