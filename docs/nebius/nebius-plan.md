@@ -1,0 +1,127 @@
+# Story Bridge × Nebius AI Builder Hackathon: plan and status
+
+Any person or tool continuing this work reads this file first, then `nebius-spec.md`, then runs the next unticked prompt in `nebius-prompts.md`. All four files live in `docs/nebius/`.
+
+Written 26 December 2026 against commit `64aaabb`.
+
+## Status (update at the end of every session)
+
+- [ ] Gate A: Nebius account answers a request without adding a bank card
+- [ ] Gate B: 20 stories promised, at least 10 in an African language
+- [ ] Stage 0: baseline frozen, licence, AI page (due 3 Jan)
+- [ ] Stage 1: all translation runs on Nebius (due 17 Jan)
+- [ ] Stage 2: Kept Words and the /try page (due 7 Feb)
+- [ ] Stage 3: The Bridge (due 21 Feb)
+- [ ] Stage 4, optional: Photo Questions with Nemotron (go/no-go 22 Feb, due 28 Feb)
+- [ ] Stage 5: video and submission (submit 7 Mar)
+
+Next action: Gate A, then set `NEBIUS_API_KEY` and run the integration test.
+
+Notes from the last session (26 Dec 2026, branch `nebius/stage-1`):
+- Done: MIT licence, `server/ai/` with Nebius behind `AI_PROVIDER` (default `legacy`), the `/ai` page, tests.
+- Not done from Stage 0: the `before-nebius` tag and `BEFORE.md`.
+- Never run against the real Nebius API. Only a fake server was used.
+- Before setting `AI_PROVIDER=nebius` on Render: `/api/read-translate` still accepts any text from anyone, so strangers could spend credit. Change it to story ids first (prompt 3, step 2).
+- Google, MyMemory and OpenAI are still in the code as fallbacks. The rules require hosted inference to go through Token Factory, so remove them before submitting.
+
+## The idea in one sentence
+
+Machine translation erases the words that matter most in a culture. Story Bridge asks the author which words must survive, keeps them through every translation, and lets only the author explain them.
+
+## Rules that shape the work
+
+Source: https://nebiusaibuilderhackathon.devpost.com/rules (read 26 Dec 2026).
+
+- Submission period: 18 Dec 2026, 10:00 PT to 11 Mar 2027, 12:00 PT. The deadline is **22:00 in Cape Town on 11 March**.
+- An existing project must be significantly updated after 18 December. The page does not define "significantly".
+- Hosted model inference must call Token Factory directly.
+- Judging: four equal criteria. Technological Implementation, Presentation & Documentation, Potential Impact, Quality of the Idea. Ties are broken in that order.
+- The demo must stay free and usable until judging ends on **9 April 2027**.
+- Video under 3 minutes, public on YouTube, with audio explaining the Nebius use.
+- One bonus prize per project, and it can be combined with a main prize. Best Use of NVIDIA is 5,000 USD and needs meaningful use of Nemotron 3.5 Super VL.
+- Required feedback questions about Nebius: keep notes in "Nebius feedback" below as you build.
+
+## Where the project really stands
+
+Checked in the repo at `64aaabb` (10 Dec 2026).
+
+| Fact | Consequence |
+|---|---|
+| Last commit is 10 Dec; the period opened 18 Dec | Everything in the repo today is "before". The boundary is clean. |
+| "Read in" already translates every post into 36 languages | Translation alone is not a new feature. |
+| "Read in" calls unofficial Google endpoints, then MyMemory. "Draft with AI" calls OpenAI | Likely conflicts with the Token Factory rule. Remove both. |
+| No LICENSE file | Entry would fail the requirements. Fix first. |
+| 8 public stories on 11 Nov, in English and French only | Search and recommendations have nothing to work on. This is the biggest risk. |
+| `/api/read-translate` accepts any text from anyone | With a paid key behind it, strangers could spend your credits. Must accept story ids only. |
+| New accounts wait for review; sign-in needs an emailed code | A judge cannot try the author side. A no-login `/try` page is needed. |
+| 141 of 141 tests pass after `npm run build` | Good base. Run the build before the tests. |
+
+## Decisions on the six ideas
+
+| Idea | Decision | Why |
+|---|---|---|
+| a. Translation | Merge into Kept Words | Exists already. Alone it is a provider swap. |
+| c. Culture glossary | **Demo feature 1: Kept Words** | The original idea in the list. Changed: the model must not write the explanations. It asks; the author answers. |
+| f. Bridge | **Demo feature 2: The Bridge** | It is the name of the product. Needs 30 or more stories. |
+| b. Semantic search | Small extra on the same index | Cheap once embeddings exist. Ten seconds of video, no more. |
+| d. Sensitivity pass | Cut as AI | A model cannot know what is sacred to a community, and a wrong "safe" is worse than no check. Replace with one plain question to the author at publishing. |
+| e. Listener summary | Cut | Stories are short, and a summary invites people to skip the author's words. |
+
+## Gates: settle these before writing features
+
+**Gate A, the bank card.** Nebius billing docs say onboarding needs a bank card, and that a card is charged automatically when the balance goes negative. The Builder Program (https://dev.nebius.com/builders) gives 25 USD of Token Factory credit; approval can take 2 business days.
+1. Apply for the Builder Program and register on Devpost.
+2. Create a key and send one request to `Qwen/Qwen3-30B-A3B-Instruct-2507`.
+3. If a card is demanded, ask on the sponsor's Discord for card-free credit. Do not start Stage 1 until this is solved.
+
+Ask on Discord at the same time: "May a project keep the browser's built-in speech recognition for dictation, if all our own model calls go to Token Factory?" The app uses it in `src/RecordingCapture.jsx`. Until they say yes, plan to hide it.
+
+**Gate B, the stories.** Target by 14 February: **30 real stories, 6 languages, at least 15 written in an African language.** Start with the seven people who already posted. Ask each for one story of 150 to 400 words in the language they speak at home, and for one friend. Every story needs the author's consent. Never publish invented stories as real ones. If fewer than 20 exist on 14 February, show The Bridge on hand-checked pairs only and say so.
+
+**Speakers.** Find one fluent speaker for each language shown in the video. They rate translations, and their names go in the credits if they agree.
+
+## Stages
+
+About 8 to 10 hours a week is assumed. Each stage ends live on https://story-bridge.onrender.com.
+
+### Stage 0: freeze and prepare (27 Dec to 3 Jan)
+Tag the old state, add MIT licence, add these docs, add the Nebius client.
+**Visible:** `/ai`, a page saying which model does what, and whether Nebius is answering now.
+
+### Stage 1: all AI runs on Nebius (4 to 17 Jan)
+Run the bench, choose the model from numbers, then replace Google, MyMemory and OpenAI.
+**Visible:** "Read in" shows a Nebius translation with the model name. Languages that fail the bench say so and link out.
+
+### Stage 2: Kept Words (18 Jan to 7 Feb)
+Suggestion, author panel, locked translation, tappable words, `/try`.
+**Visible:** a reader taps a kept word inside a translation and reads the author's own explanation. Anyone can try it with no account.
+**This stage alone is a complete entry.** If time runs out, submit this.
+
+### Stage 3: The Bridge (8 to 21 Feb)
+Embeddings, one matched story per story, a reason with a checked quote from each side, meaning search.
+**Visible:** at the end of a story, one story from another language or country, and why they meet.
+
+### Stage 4, optional: Photo Questions (22 to 28 Feb)
+Nemotron 3.5 Super VL looks at the author's photos and asks up to two questions about objects ("What is this blanket called in your language?"). It never states facts. Answers become Kept Words.
+**Go only if** Stage 3 is live, and in a test on 10 real photos at least 8 questions are useful and none is offensive or about a person's body or identity. Otherwise skip it without regret.
+
+### Stage 5: film and submit (1 to 7 March)
+Feature freeze on 28 February. Film, write, test signed out on a phone, submit on 7 March. Four days of buffer.
+
+## Risks
+
+| Risk | Plan |
+|---|---|
+| Open models are weak in African languages | The bench decides which languages are offered. Never claim all 36. Tshiluba may well fail. |
+| Nebius retires models without rerouting requests | Model ids live in environment variables. Check the deprecation notices each month. |
+| Credits run out or are abused | Story ids only, results saved in the database, per-visitor limits, a daily token budget. |
+| Render sleeps, Supabase pauses | Keep the `keep-alive` workflow on until 9 April. Put a note about a possible one-minute first load in the testing instructions. |
+| Private stories reach a third party | Private text goes to Nebius only when the author presses a button that says so. |
+
+Cost estimate at listed prices (0.10 USD in, 0.30 USD out per million tokens): suggesting words and translating one story is about 4,000 tokens in and 2,000 out, or roughly 0.001 USD. 25 USD of credit covers far more than this project needs.
+
+## Nebius feedback (needed on the form)
+
+- Worked well:
+- Confusing or missing:
+- Bugs, with dates:
