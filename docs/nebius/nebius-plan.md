@@ -8,21 +8,45 @@ Written 26 December 2026 against commit `64aaabb`.
 
 - [ ] Gate A: Nebius account answers a request without adding a bank card
 - [ ] Gate B: 20 stories promised, at least 10 in an African language
-- [ ] Stage 0: baseline frozen, licence, AI page (due 3 Jan)
+- [x] Stage 0: baseline frozen, licence, AI page (due 3 Jan)
 - [ ] Stage 1: all translation runs on Nebius (due 17 Jan)
 - [ ] Stage 2: Kept Words and the /try page (due 7 Feb)
 - [ ] Stage 3: The Bridge (due 21 Feb)
 - [ ] Stage 4, optional: Photo Questions with Nemotron (go/no-go 22 Feb, due 28 Feb)
 - [ ] Stage 5: video and submission (submit 7 Mar)
 
-Next action: Gate A, then set `NEBIUS_API_KEY` and run the integration test.
+Next action: Gate A, then put `NEBIUS_API_KEY` in `.env` and run the two commands below.
 
-Notes from the last session (26 Dec 2026, branch `nebius/stage-1`):
-- Done: MIT licence, `server/ai/` with Nebius behind `AI_PROVIDER` (default `legacy`), the `/ai` page, tests.
-- Not done from Stage 0: the `before-nebius` tag and `BEFORE.md`.
-- Never run against the real Nebius API. Only a fake server was used.
-- Before setting `AI_PROVIDER=nebius` on Render: `/api/read-translate` still accepts any text from anyone, so strangers could spend credit. Change it to story ids first (prompt 3, step 2).
-- Google, MyMemory and OpenAI are still in the code as fallbacks. The rules require hosted inference to go through Token Factory, so remove them before submitting.
+### Build log (newest last)
+
+Each step has its own branch, and each branch starts from the one before it. Merge the pull requests in this order.
+
+| Step | Branch | State |
+|---|---|---|
+| 1. AI layer, `/ai`, licence | `nebius/stage-1` | done, pull request 1 |
+| 2. Foundations: tag, `BEFORE.md`, smoke script | `nebius/2-foundations` | done |
+| 3. Safe translation | `nebius/3-safe-translation` | not started |
+| 4. Kept Words, author side | `nebius/4-kept-words-author` | not started |
+| 5. Kept Words, reader side, `/try` | `nebius/5-kept-words-reader` | not started |
+| 6. The Bridge | `nebius/6-bridge` | not started |
+| 7. Bench tools | `nebius/7-bench` | not started |
+| 8. Nebius only | `nebius/8-nebius-only` | only after a real Nebius call has worked |
+
+**The real Nebius API has never been called.** On 26 December 2026 there was no `NEBIUS_API_KEY` in `.env`, so every test uses a fake server. With a key, run:
+
+```sh
+node scripts/nebius-smoke.mjs
+node --env-file=.env --test test/ai.test.js
+```
+
+Notes, step 1:
+- MIT licence, `server/ai/` with Nebius behind `AI_PROVIDER` (default `legacy`), the `/ai` page, tests.
+- Do not set `AI_PROVIDER=nebius` on Render before step 3 is merged. Until then `/api/read-translate` accepts any text from anyone, so strangers could spend credit.
+- Google, MyMemory and OpenAI are still in the code as fallbacks. The rules require hosted inference to go through Token Factory, so step 8 removes them before submitting.
+
+Notes, step 2:
+- The tag `before-nebius` is on `64aaabb` and is on GitHub. `BEFORE.md` was written from the code at that tag.
+- `npm test` does not load `.env`, so the one test that needs a key is skipped there. Use the command above.
 
 ## The idea in one sentence
 
