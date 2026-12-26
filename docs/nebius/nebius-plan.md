@@ -26,7 +26,7 @@ Each step has its own branch, and each branch starts from the one before it. Mer
 | 1. AI layer, `/ai`, licence | `nebius/stage-1` | done, pull request 1 |
 | 2. Foundations: tag, `BEFORE.md`, smoke script | `nebius/2-foundations` | done |
 | 3. Safe translation | `nebius/3-safe-translation` | done |
-| 4. Kept Words, author side | `nebius/4-kept-words-author` | not started |
+| 4. Kept Words, author side | `nebius/4-kept-words-author` | done |
 | 5. Kept Words, reader side, `/try` | `nebius/5-kept-words-reader` | not started |
 | 6. The Bridge | `nebius/6-bridge` | not started |
 | 7. Bench tools | `nebius/7-bench` | not started |
@@ -55,6 +55,15 @@ Notes, step 3:
 - In legacy mode the browser still calls Google first, as before. Step 8 removes that.
 - Authors see a notice before "Read in" sends a story that is not public.
 - New interface text uses keys starting with `nebius.`, in English and French only. Other languages fall back to English.
+
+Notes, step 4:
+- Rules for kept words live once in `src/lib/keeps.js`, for the browser and the server. `server/ai/locked.js` makes the locked translation and checks it in code: one retry that names the lost words, then an answer that says which words changed.
+- "Find words to keep" (`POST /api/keeps/suggest`) needs an account: 15 requests an hour. The prompt is `prompts/keep-words.md`. A question that looks like an explanation is replaced by our own neutral question. This filter works on wording, so it cannot catch everything; read real answers once a key works.
+- A term of three letters or fewer must stand alone. A longer one may carry a prefix, so it can also match inside an unrelated longer word.
+- The publishing question is asked on the review page each time a story is about to be shared, also with members only. The server refuses to share a story sent with "not sure". It does not refuse a request that leaves the answer out, so older tools keep working.
+- If kept words cannot be read, translation stops instead of dropping them silently.
+- `scripts/nebius-browser.mjs` checks the interface with a fake Nebius. CI runs it. Once, under load, the review page did not open after saving; 12 later runs passed and the cause is not known. The script now prints the page if it happens again.
+- `scripts/run-browser-tests.js` (local only, not in CI) already failed 8 checks before this step.
 
 ## The idea in one sentence
 
