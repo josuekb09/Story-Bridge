@@ -137,7 +137,7 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
 
   return <div className={`read-in-language ${className}`.trim()}>
     <div className="read-in-language-bar">
-      {off && state === 'unchecked' ? <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate')} ↗</a> : <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput(null)) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
+      {off && state === 'unchecked' ? <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)} ↗</a> : <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput(null)) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
         🌐 {state === 'done' ? tr('showOriginal', 'Hide translation') : state === 'translating' ? tr('translating', 'Translating…') : tr('readIn', 'Read in')}
       </button>}
       {picker}
@@ -151,7 +151,7 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
     {state === 'error' && <p className="muted read-in-language-fallback" role="status">
       {tr('translationUnavailable', 'Translation is not available right now.')}{' '}
       <button type="button" className="text-button" onClick={() => translate()}>{tr('tryAgain', 'Try again')}</button>
-      {' · '}<a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate')} ↗</a>
+      {' · '}<a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)} ↗</a>
     </p>}
     {checker?.offers && checker.languages.includes(lang.code) && !isPrivate && field === 'text' && <CheckTranslation story={story} language={lang} draft={state === 'done' ? output.translation : ''} onSaved={() => translate()}/>}
   </div>;
