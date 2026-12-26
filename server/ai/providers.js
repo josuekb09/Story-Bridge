@@ -9,6 +9,8 @@ const TASKS = {
   translate: { ...NEBIUS_TEXT, timeoutMs: 30_000, maxTokens: 8_000 },
   // An author asks for a first translation to edit and approve. Texts can be longer.
   draft: { ...NEBIUS_TEXT, timeoutMs: 60_000, maxTokens: 16_000 },
+  // An author asks which of their words may need to stay unchanged. It only asks questions.
+  suggest: { ...NEBIUS_TEXT, timeoutMs: 30_000, maxTokens: 1_500 },
 };
 
 export const TASK_NAMES = Object.keys(TASKS);

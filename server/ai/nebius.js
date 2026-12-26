@@ -18,6 +18,7 @@ const UNAVAILABLE = 'AI is temporarily unavailable. Please try again later.';
 const ERRORS = {
   AI_KEY_MISSING: [503, 'AI is not set up on this server.'],
   AI_UNKNOWN_TASK: [500, UNAVAILABLE],
+  AI_OFF: [503, 'This AI feature is not switched on.'],
   AI_BUDGET_SPENT: [503, 'AI has reached its limit for today. Please try again tomorrow.'],
   AI_AUTH: [502, UNAVAILABLE],
   AI_RATE_LIMITED: [503, 'AI is busy. Please try again in a few minutes.'],

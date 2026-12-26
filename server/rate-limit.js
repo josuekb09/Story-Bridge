@@ -48,6 +48,7 @@ export function createAccountRateLimits(options = {}) {
     upload: createRateLimit('upload', { ip: [30, HOUR], account: [10, HOUR] }, { ...options, message: 'Too many photo uploads in a short time.' }),
     report: createRateLimit('report', { ip: [30, DAY], account: [20, DAY] }, { ...options, message: 'You have sent many reports today. Thank you; moderators will review them.' }),
     translate: createRateLimit('translate', { ip: [60, HOUR], account: [30, HOUR] }, { ...options, message: 'Too many translation requests.' }),
+    suggest: createRateLimit('suggest', { ip: [30, HOUR], account: [15, HOUR] }, { ...options, message: 'You have asked for many suggestions in a short time.' }),
     admin: createRateLimit('admin', { ip: [300, 10 * MINUTE], account: [300, 10 * MINUTE] }, options),
     account: createRateLimit('account', { ip: [60, 10 * MINUTE], account: [30, 10 * MINUTE] }, options),
     publicRead: createRateLimit('public_read', { ip: [600, 10 * MINUTE] }, options),
