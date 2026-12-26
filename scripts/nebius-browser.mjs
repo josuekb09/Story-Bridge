@@ -210,6 +210,9 @@ async function bridge() {
     await page.goto(`${origin}/stories/${id}`); await box.waitFor();
     check(/LINK one\. We shared/.test(await box.innerText()) && /LINK two\. Nous avons/.test(await box.innerText()), `bridge at ${width}px: both quotes are shown`);
     check(!await box.getByRole('button', { name: 'Hide this bridge' }).count(), `bridge at ${width}px: a visitor cannot hide it`);
+    check(await box.getByRole('heading').innerText() === 'This story has a twin', `bridge at ${width}px: it is called a twin`);
+    await box.getByRole('button', { name: 'Image of both stories' }).click(); await box.locator('.share-image img').waitFor();
+    check(/LINK one[^]*LINK two/.test(await box.locator('.share-image img').getAttribute('alt')), `bridge at ${width}px: a picture of both quotes`);
     await page.fits('bridge'); await page.shot('bridge');
     await box.getByRole('link', { name: 'Read the other story' }).click();
     await page.getByText('LINK two. Nous avons du pain.').first().waitFor(); check(true, `bridge at ${width}px: the link opens the other story`);
@@ -394,7 +397,67 @@ async function messages(width, language) {
   await Promise.all([page, visitor, own].map(item => item.context().close()));
 }
 
+// The pictures are drawn with the page's own fonts, then every line is measured again: nothing may
+// leave its box, in any script. The words are invented or repeated on purpose; they are not stories.
+async function images() {
+  const page = await openPage({ width: 1280 });
+  await page.route('**/__test/story-image.js', route => route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync('src/lib/story-image.js', 'utf8') }));
+  await page.goto(`${origin}/discover`);
+  const samples = { latin: 'Ẹ káàárọ̀ ŋɔŋlɔ ɖevi. Lobola, ǃXóõ and ŵ. ', ethiopic: 'ሰላም ለዓለም። ', arabic: 'السلام عليكم ورحمة الله. ', nko: 'ߒߞߏ ߛߓߍ. ', tifinagh: 'ⵜⴰⵎⴰⵣⵉⵖⵜ ⵜⵉⴼⵉⵏⴰⵖ. ', adlam: '𞤀𞤣𞤤𞤢𞤥 𞤆𞤵𞤤𞤢𞤪. ', vai: 'ꕙꔤ ꕙꔤ. ', chinese: '你好世界你好世界。', noSpaces: 'supercalifragilistic'.repeat(12) };
+  for (const [name, sample] of Object.entries(samples)) for (const format of ['portrait', 'square']) for (const repeat of [1, 30]) {
+    const long = sample.repeat(repeat), result = await page.evaluate(async ([format, title, long, word]) => {
+      const { drawStory } = await import('/__test/story-image.js'), canvas = document.createElement('canvas');
+      const plan = await drawStory(canvas, format, [{ kind: 'title', text: title }, { kind: 'quote', text: long }, { kind: 'word', text: word }, { kind: 'note', text: long }, { kind: 'byline', text: `${title} · Language` }, { kind: 'address', text: 'story-bridge.example/stories/00000000-0000-0000-0000-000000000000' }]);
+      const pen = canvas.getContext('2d'); let bad = 0, last = plan.start - 1;
+      for (const line of plan.lines) { pen.font = line.font; const size = pen.measureText(line.text); if (size.width > line.maxWidth + 1 || line.top < last - 1 || line.size < 20) bad += 1; const middle = (line.top + line.bottom) / 2; if (middle - size.actualBoundingBoxAscent < line.top - line.size * .3 || middle + size.actualBoundingBoxDescent > line.bottom + line.size * .3) bad += 1; last = line.bottom; }
+      return { bad, inside: plan.bottom <= plan.end + 1, kinds: new Set(plan.lines.map(line => line.kind)).size, png: canvas.toDataURL('image/png') };
+    }, [format, sample.trim().slice(0, 60), long, sample.trim().slice(0, 20)]);
+    if (result.bad || !result.inside || result.kinds !== 6) check(false, `image ${name} ${format} x${repeat}: bad ${result.bad}, inside ${result.inside}, parts ${result.kinds}`);
+    if (['ethiopic', 'arabic', 'latin'].includes(name)) fs.writeFileSync(path.join(shots, `image-${name}-${format}-${repeat}.png`), Buffer.from(result.png.split(',')[1], 'base64'));
+  }
+  check(true, 'images: 9 scripts, short and long, in both shapes were measured');
+  await page.context().close();
+}
+
+async function answers(width, language) {
+  const tag = `share and answer at ${width}px in ${language}`, fr = language === 'fr', [first, second] = [`ans-first-${width}`, `ans-second-${width}`];
+  const id = await publicStory(`FIRST ${width}. She brought zorali to Mirefu. We sang all night.`, first);
+  await call('PUT', '/api/account/profile', { displayName: 'Second Author' }, second);
+  const page = await openPage({ user: second, width, language });
+  await page.addInitScript(() => { window.__shared = []; Object.defineProperty(navigator, 'canShare', { value: data => !!data.files?.length }); Object.defineProperty(navigator, 'share', { value: async data => { window.__shared.push([data.files[0].type, data.files[0].size, data.text]); } }); });
+  await page.goto(`${origin}/stories/${id}`);
+  const whatsapp = page.getByRole('link', { name: fr ? 'Partager sur WhatsApp' : 'Share on WhatsApp' }); await whatsapp.waitFor();
+  check(decodeURIComponent(await whatsapp.getAttribute('href')).endsWith(`${origin}/stories/${id}`), `${tag}: WhatsApp gets the address`);
+  await page.getByRole('button', { name: fr ? 'Partager en image' : 'Share as image' }).click();
+  const picture = page.locator('.share-image img'); await picture.waitFor();
+  check(/zorali/.test(await picture.getAttribute('alt')) && /FIRST/.test(await picture.getAttribute('alt')), `${tag}: the picture has the line, the word and a text for screen readers`);
+  const before = await picture.getAttribute('src');
+  await page.getByLabel(fr ? 'Phrase du récit' : 'Line from the story').selectOption('2'); await page.getByLabel(fr ? 'Carrée, pour les publications' : 'Square, for posts').check();
+  await page.waitForFunction(old => { const image = document.querySelector('.share-image img'); return image && image.src !== old && image.naturalWidth === image.naturalHeight && /We sang/.test(image.alt); }, before);
+  check(true, `${tag}: another line and shape make a new picture`);
+  await page.fits(`${tag}: image`); await page.locator('.share-image').screenshot({ path: path.join(shots, `share-image-${language}-${width}.png`) });
+  await page.locator('.share-image').getByRole('button', { name: fr ? 'Partager' : 'Share', exact: true }).click(); await page.waitForFunction(() => window.__shared.length === 1);
+  const [[type, size, words]] = await page.evaluate(() => window.__shared); check(type === 'image/png' && size > 10_000 && words.includes(`/stories/${id}`), `${tag}: the share sheet gets a PNG and the address`);
+  await page.locator('.share-image').getByRole('button', { name: fr ? 'Fermer' : 'Close' }).click();
+  await page.getByRole('button', { name: fr ? 'Répondre par votre récit' : 'Answer with your own story' }).click();
+  await page.getByText(fr ? 'Vous répondez à ce récit' : 'You are answering this story').waitFor(); check(true, `${tag}: Share says which story is answered`);
+  await page.fits(`${tag}: share form`);
+  // The form itself is checked elsewhere; here the answer is sent the way the form sends it.
+  const form = new FormData(); for (const [key, value] of Object.entries({ originalLanguage: 'French', text: `SECOND ${width}. Un récit inventé.`, title: 'Synthetic answer', kind: 'story', section: 'stories', region: '', people: '', tags: '', sources: '[]', requestedVisibility: 'public', trustLabel: 'Told by a community member', licence: 'All rights reserved', access: 'Public', consentConfirmed: 'true', openToAnyone: 'yes', answersTo: id })) form.append(key, value);
+  const answer = (await call('POST', '/api/stories', form, second)).body;
+  check((await call('GET', `/api/stories/${id}/around`)).body.answers.length === 0, `${tag}: a draft is not shown as an answer`);
+  await call('PUT', `/api/stories/${answer.id}`, { approve: true, visibility: 'public', openToAnyone: 'yes' }, second); await call('POST', `/api/admin/posts/${answer.id}/approve`, undefined, 'admin-user');
+  await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith('story-bridge-share-draft')) localStorage.removeItem(key); });
+  const visitor = await openPage({ width, language });
+  await visitor.goto(`${origin}/stories/${id}`); await visitor.locator('.story-answers').getByRole('link', { name: 'Synthetic answer' }).click(); await visitor.waitForURL(`${origin}/stories/${answer.id}`);
+  await visitor.locator('.story-answers').getByText(fr ? 'Ce récit répond à :' : 'This story answers:').waitFor(); check(true, `${tag}: both stories show the link`);
+  await visitor.fits(`${tag}: answers`); await visitor.locator('.story-answers').screenshot({ path: path.join(shots, `answers-${language}-${width}.png`) });
+  await Promise.all([page.context().close(), visitor.context().close()]);
+}
+
 const FLOWS = {
+  images: [images],
+  answers: [() => answers(1280, 'en'), () => answers(360, 'fr')],
   messages: [() => messages(1280, 'en'), () => messages(360, 'fr')],
   notifications: [() => notifications(1280, 'en'), () => notifications(360, 'fr')],
   reactions: [() => react(1280, 'en'), () => react(360, 'fr'), reactionsOff, () => reactSignIn('code'), () => reactSignIn('google'), () => reactSignIn('new')],

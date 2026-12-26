@@ -24,8 +24,8 @@ test('language codes are unique and machine locales draft all current UI keys', 
   for (const language of UI_LANGUAGES) {
     const locale = readLocale(language.code);
     const fallbackOnlyKeys = language.uiStatus === 'reviewed' ? [] : ['readIn', 'readLanguagePicker', 'translationUnavailable', 'tryAgain'];
-    // New text under "nebius.", "reactions.", "notify." and "messages." is written in English and French only; other languages show English until a speaker writes it.
-    const expectedKeys = Object.keys(english).filter(key => !fallbackOnlyKeys.includes(key) && (language.uiStatus === 'reviewed' || !/^(nebius|reactions|notify|messages)\./.test(key)));
+    // New text under "nebius.", "reactions.", "notify.", "messages.", "card." and "answer." is written in English and French only; other languages show English until a speaker writes it.
+    const expectedKeys = Object.keys(english).filter(key => !fallbackOnlyKeys.includes(key) && (language.uiStatus === 'reviewed' || !/^(nebius|reactions|notify|messages|card|answer)\./.test(key)));
     assert.deepEqual(Object.keys(locale).sort(), expectedKeys.sort(), `${language.code} keys`);
     for (const [key, value] of Object.entries(locale)) assert.ok(String(value).trim(), `${language.code}.${key} is empty`);
     if (language.uiStatus === 'machine') {

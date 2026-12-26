@@ -4,4 +4,5 @@
 .story-bridge blockquote p{margin:0 0 6px}
 .story-bridge blockquote footer{font-size:.88rem;color:var(--ink-soft);background:none;padding:0}
 .story-bridge-open{display:inline-flex;align-items:center;min-height:44px}
+.story-bridge-image{min-height:44px;margin-inline-start:8px}
 .search-meaning{margin-top:20px}

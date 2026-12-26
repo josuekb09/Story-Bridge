@@ -10,7 +10,7 @@ import { getAiStatus, usesNebius } from '../lib/ai-status.js';
 import { checkKept, keepsInText } from '../lib/keeps.js';
 import KeepWords from '../components/KeepWords.jsx';
 
-export default function SharePage({ objectContext, form, setForm, change, postMeta, setPostMeta, file, fileKind, audioSaved, saving, captureBusy, onAudioChange, onCaptureBusyChange, shareStep, setShareStep, postImages, setPostImages, imageDetails, setImageDetails, translationBusy, translationError, requestTranslationDraft, translationApprovalCanContinue, createDraft, profileName = '', profileAvatar = '', requireAuthorName = false, onSaveAuthorName = async () => {}, onEditProfile = () => {}, submissionError = '', clearSubmissionError = () => {}, uploadProgress = null, draftRestored = false, onDiscardDraft = () => {} }) {
+export default function SharePage({ answerContext = null, onForgetAnswer = () => {}, objectContext, form, setForm, change, postMeta, setPostMeta, file, fileKind, audioSaved, saving, captureBusy, onAudioChange, onCaptureBusyChange, shareStep, setShareStep, postImages, setPostImages, imageDetails, setImageDetails, translationBusy, translationError, requestTranslationDraft, translationApprovalCanContinue, createDraft, profileName = '', profileAvatar = '', requireAuthorName = false, onSaveAuthorName = async () => {}, onEditProfile = () => {}, submissionError = '', clearSubmissionError = () => {}, uploadProgress = null, draftRestored = false, onDiscardDraft = () => {} }) {
   const { lang: uiLanguage, t } = useUiLanguage();
   const [otherLanguageMode, setOtherLanguageMode] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -171,6 +171,7 @@ export default function SharePage({ objectContext, form, setForm, change, postMe
 
   return <main>
     <p className="eyebrow">Create a story</p><h1>Share a story</h1><p className="intro">Your story remains private until you review and explicitly approve it.</p>
+    {answerContext && <section className="object-context"><b>{t('answer.context')}</b><p dir="auto">{answerContext.title}</p><p>{t('answer.contextHelp')}</p><button type="button" className="link-button" onClick={onForgetAnswer}>{t('answer.forget')}</button></section>}
     {objectContext && <section className="object-context"><b>Adding a speaker’s voice to</b><p>{objectContext.title}</p><p>{objectContext.region}</p>{objectContext.question && <p><b>Question:</b> {objectContext.question}</p>}<p>Write your own words. They will be saved as a separate story with your name choice and story record.</p></section>}
     <ol className="share-progress" aria-label="Story creation progress">{['Language','Tell','Translate','Review'].map((label,index) => <li key={label} aria-current={shareStep === index + 1 ? 'step' : undefined} className={shareStep >= index + 1 ? 'step-done' : ''}><span>{index + 1}</span>{label}</li>)}</ol>
     {draftRestored && <p className="notice share-restored" role="status">We restored the text you had not saved yet. <button type="button" className="link-button" onClick={onDiscardDraft}>Start over</button></p>}
