@@ -243,7 +243,8 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const photo = (await store.listPostMedia(req.params.id)).find(item => item.kind === 'image');
       if (!photo) return fallback();
       const image = await createPreviewImage((await store.getPostImage(photo.storage_key)).buffer);
-      return res.set({ 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' }).type('image/jpeg').send(image);
+      // Kept for five minutes only: the author may make the story private.
+      return res.set({ 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' }).type('image/jpeg').send(image);
     } catch { return fallback(); }
   });
   mountMessages(app, { store, publicStories, notifier, isAdmin, scheduleAdminNotify: (...args) => scheduleAdminNotify(...args), guards: { read: [optionalSession, limits.messagesRead], write: [session, limits.message], act: [session, limits.messageAct], report: [session, limits.report], admin: [session, limits.admin] } });
