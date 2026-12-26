@@ -86,7 +86,7 @@ async function author(width) {
   await page.getByRole('button', { name: 'Continue to your story' }).click();
   await page.getByLabel('Post title').fill('Synthetic title');
   await page.getByLabel('Your story', { exact: true }).fill(TEXT);
-  await page.getByRole('heading', { name: 'Words to keep' }).waitFor();
+  await page.getByRole('button', { name: 'Find words to keep' }).waitFor(); // shown once the provider is known
   check(await page.getByText(/Pressing this button sends your story to Nebius/).isVisible(), `${tag}: says what is sent before anything is sent`);
   check(suggestCalls() === 0, `${tag}: nothing is sent before the button`);
   await page.getByRole('button', { name: 'Find words to keep' }).click();

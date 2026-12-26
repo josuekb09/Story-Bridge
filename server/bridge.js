@@ -16,7 +16,7 @@ export const SIMILARITY_THRESHOLD = 0.55;
 const TOP = 5;
 const EMBED_CHARS = 8_000, STORY_CHARS = 3_000;
 const EMBED_BATCH = 16;
-const NO_MATCH_MS = 7 * 24 * 60 * 60_000; // look again for a story that had no match
+const NO_MATCH_MS = 7 * 24 * 60 * 60_000; // ask again after the model found that nothing fits
 const FAILED_MS = 10 * 60_000;
 // Opening many stories must not use the day's tokens that readers need for translation.
 const MAX_BUILDS_PER_DAY = 100;
@@ -109,16 +109,21 @@ export function createBridges({ ai, store, publicPosts, env = process.env, clock
     return null;
   }
 
-  // Builds and saves the row for one story. to_id is null when nothing fitted.
-  async function build(from, posts) {
+  // Builds and saves the row for one story. to_id is null when the model found that nothing fits.
+  // Such a row counts only for the same candidates: a new story may be the one that fits. Finding
+  // candidates costs nothing, so "no candidates" is never saved.
+  async function build(from, posts, earlier) {
+    if (!await ensureIndex(posts)) return null;
+    const candidates = nearest(vectors.get(from.id)?.vector, posts.filter(post => post.id !== from.id && fromElsewhere(from, post)));
+    if (!candidates.length) return null;
+    const asked = crypto.createHash('sha256').update(JSON.stringify([hashOf(from), ...candidates.map(({ post }) => `${post.id} ${hashOf(post)}`).sort()])).digest('hex');
+    for (const row of earlier) if (row && !row.to_id && row.source_hash === asked && clock() - Date.parse(row.created_at || 0) < NO_MATCH_MS) return row;
     const today = new Date(clock()).toISOString().slice(0, 10);
     if (today !== day) { day = today; buildsToday = 0; }
     if (buildsToday >= MAX_BUILDS_PER_DAY) return null;
-    if (!await ensureIndex(posts)) return null;
-    const candidates = nearest(vectors.get(from.id)?.vector, posts.filter(post => post.id !== from.id && fromElsewhere(from, post)));
-    let match = null;
-    if (candidates.length) { buildsToday++; match = await choose(from, candidates); }
-    const row = { from_id: from.id, to_id: null, theme: '', reason: '', quote_from: '', quote_to: '', score: 0, ...match, model: getTask('bridge', env).model, source_hash: hashOf(from) };
+    buildsToday++;
+    const match = await choose(from, candidates);
+    const row = { from_id: from.id, to_id: null, theme: '', reason: '', quote_from: '', quote_to: '', score: 0, ...match, model: getTask('bridge', env).model, source_hash: match ? hashOf(from) : asked };
     await Promise.resolve(store.saveBridge(row)).catch(() => console.warn('bridge could not be saved'));
     return { ...row, created_at: new Date(clock()).toISOString() };
   }
@@ -131,8 +136,7 @@ export function createBridges({ ai, store, publicPosts, env = process.env, clock
       const posts = withText(await publicPosts()), from = posts.find(post => post.id === id);
       if (!from) return none;
       const usable = row => {
-        if (!row || row.source_hash !== hashOf(from)) return false;
-        if (!row.to_id) return clock() - Date.parse(row.created_at || 0) < NO_MATCH_MS;
+        if (!row?.to_id || row.source_hash !== hashOf(from)) return false;
         const to = posts.find(post => post.id === row.to_id);
         return !!to && isQuote(row.quote_from, from.text) && isQuote(row.quote_to, to.text);
       };
@@ -142,7 +146,7 @@ export function createBridges({ ai, store, publicPosts, env = process.env, clock
       let row = usable(saved) ? saved : usable(built.get(id)) ? built.get(id) : null;
       if (!row) {
         if (!on() || clock() < (failed.get(id) || 0)) return none;
-        if (!running.has(id)) running.set(id, build(from, posts).finally(() => running.delete(id)));
+        if (!running.has(id)) running.set(id, build(from, posts, [saved, built.get(id)]).finally(() => running.delete(id)));
         try { row = await running.get(id); } catch (error) { failed.set(id, clock() + FAILED_MS); throw error; }
         if (!row) return none;
         built.set(id, row);

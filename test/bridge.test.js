@@ -71,6 +71,18 @@ test('a quote that is not exact gets one retry, then no bridge', async () => {
   for (const answer of [{ ...good, choice: 0 }, { ...good, choice: 9 }]) { const it = fake([answer]); assert.equal((await createBridges({ ai: it.ai, store: nebiusTables(), publicPosts: async () => posts }).bridgeFor('from')).match, null); assert.equal(it.chats.length, 1); }
 });
 
+test('a story published later can become the match of one that had none', async () => {
+  const it = fake([{ ...good, choice: 0 }, good]), store = nebiusTables(), posts = [post('from', FROM, 'English')];
+  const bridges = createBridges({ ai: it.ai, store, publicPosts: async () => posts });
+  assert.equal((await bridges.bridgeFor('from')).match, null);
+  assert.deepEqual([it.chats.length, store.nebius.bridges.size], [0, 0], 'no candidates costs nothing and is not saved');
+  posts.push(post('cool', 'Une autre histoire warm.', 'Swahili'));
+  assert.equal((await bridges.bridgeFor('from')).match, null);
+  await bridges.bridgeFor('from'); assert.equal(it.chats.length, 1, 'the same candidates are not asked about twice');
+  posts.splice(1, 1, post('to', TO, 'French'));
+  assert.equal((await bridges.bridgeFor('from')).match.id, 'to');
+});
+
 test('nothing close means no bridge and no question to the model', async () => {
   const it = fake(), posts = [post('from', FROM, 'English'), post('far', 'La pluie froide.', 'French')];
   assert.equal((await createBridges({ ai: it.ai, store: nebiusTables(), publicPosts: async () => posts }).bridgeFor('from')).match, null);
