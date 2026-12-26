@@ -381,6 +381,8 @@ if (MODE.backend === 'file' && MODE.authMode === 'legacy') app.put('/api/stories
   if (!isOwner(req, story)) return res.sendStatus(403);
   const body = req.body || {};
   const before={...story};
+  if(body.openToAnyone!==undefined&&!['yes','not_sure'].includes(body.openToAnyone))return res.status(400).json({error:'Answer whether anyone may read this story.'});
+  if(body.openToAnyone==='not_sure'&&(body.visibility==='public'||body.requestedVisibility==='public'))return res.status(400).json({error:'You said you are not sure that anyone may read this. The story stays private until you are.'});
   if(body.requestedVisibility!==undefined){if(!['private','public'].includes(body.requestedVisibility))return res.status(400).json({error:'Choose a valid audience.'});story.requestedVisibility=body.requestedVisibility}
   if (body.text !== undefined) { if (typeof body.text !== 'string' || body.text.length > 12_000) return res.status(413).json({ error: 'Story text is limited to 12,000 characters.' }); story.text = body.text; }
   if (body.translation !== undefined) { if (typeof body.translation !== 'string' || body.translation.length > 12_000) return res.status(413).json({ error: 'Translation is limited to 12,000 characters.' }); story.translation = body.translation; story.translationChecked = false; story.checkedBy = ''; }

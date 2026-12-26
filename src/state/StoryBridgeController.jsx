@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import FeedPage from '../pages/FeedPage.jsx';
 import { AppHeader, AppMobileNav } from '../components/AppHeader.jsx';
 import { api, apiResponse, apiUpload, ownerToken, setAccountSessionToken, authorizedObjectUrl } from '../lib/api.js';
+import { keepsInText } from '../lib/keeps.js';
 import { editAiTranslationDraft, translationApprovalCanContinue } from '../translation-draft.js';
 import { OBJECT_RECORDS, CULTURAL_GROUP_RECORD, OBJECT_IDS, objectRecordView } from '../object-records.js';
 import { prepareImageMetadata, validateTranslationEntry } from '../share-validation.js';
@@ -160,7 +161,7 @@ export default function App() {
   const mutationRequest = useRef(0);
   const translationRequest = useRef(0);
   const translationBusyRef = useRef(false);
-  const emptyForm = { originalLanguage: '', text: '', translationLanguage: '', translation: '', translationOrigin: 'storyteller', translationApproved: false, postAsCommunityMember: false };
+  const emptyForm = { originalLanguage: '', text: '', translationLanguage: '', translation: '', translationOrigin: 'storyteller', translationApproved: false, postAsCommunityMember: false, keeps: [] };
   const [authBusy, setAuthBusy] = useState(false);
   const [welcomeBusy,setWelcomeBusy]=useState(false);
   const [welcomeError,setWelcomeError]=useState('');
@@ -591,7 +592,7 @@ export default function App() {
 
   function hasUnsavedChanges() {
     if (page === 'share') return captureBusy || captureBusyRef.current || JSON.stringify(form) !== JSON.stringify(emptyForm) || JSON.stringify(postMeta)!==JSON.stringify(EMPTY_POST_META) || postImages.length>0 || !!(file && !audioSaved);
-    if (page === 'review' && review && reviewBaseline) return review.text !== reviewBaseline.text || review.translation !== reviewBaseline.translation || reviewAudience !== reviewBaseline.audience;
+    if (page === 'review' && review && reviewBaseline) return review.text !== reviewBaseline.text || review.translation !== reviewBaseline.translation || JSON.stringify(review.keeps || []) !== JSON.stringify(reviewBaseline.keeps || []) || reviewAudience !== reviewBaseline.audience;
     if (page === 'profile' && ['ready','saving'].includes(profileState)) return profileName !== savedProfileName;
     return false;
   }
@@ -616,7 +617,7 @@ export default function App() {
     const scope = captureScope(); const requestId = ++translationRequest.current;
     setTranslationBusy(true); setTranslationError('');
     try {
-      const draft = await api('/api/translation-draft', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: form.text, originalLanguage: form.originalLanguage, targetLanguage: form.translationLanguage }) });
+      const draft = await api('/api/translation-draft', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: form.text, originalLanguage: form.originalLanguage, targetLanguage: form.translationLanguage, ...(form.keeps?.length ? { keeps: keepsInText(form.text, form.keeps) } : {}) }) });
       if (!scopeIsCurrent(scope) || requestId !== translationRequest.current || shareStep !== 3) return;
       setForm(previous => ({ ...previous, translation: draft.translation, translationOrigin: 'ai_draft', translationApproved: false }));
     } catch (cause) { if (scopeIsCurrent(scope) && requestId === translationRequest.current) setTranslationError(cause.status === 502 ? `${cause.message}\nTip: readers can still read your story in their language with the 'Read in…' button.` : cause.message); }
@@ -665,9 +666,11 @@ export default function App() {
     setSaving(true);
     if (form.translationOrigin === 'ai_draft' && !form.translationApproved) { setShareSubmitError('Approve the AI draft before saving it.'); mutationBusyRef.current = false; setSaving(false); return; }
     const formData = new FormData();
-    Object.entries(form).filter(([key]) => !['translationOrigin','translationApproved'].includes(key)).forEach(([key, value]) => formData.append(key, String(value)));
+    Object.entries(form).filter(([key]) => !['translationOrigin','translationApproved','keeps'].includes(key)).forEach(([key, value]) => formData.append(key, String(value)));
     formData.append('translationOrigin', form.translationOrigin === 'ai_draft' ? 'ai_approved' : 'storyteller');
     formData.append('translationApproved', String(form.translationApproved));
+    const keeps = keepsInText(form.text, form.keeps);
+    if (keeps.length) formData.append('keeps', JSON.stringify(keeps));
     Object.entries(postMeta).filter(([key])=>!['sources','access','audience'].includes(key)).forEach(([key,value])=>formData.append(key,String(value)));
     const selectedAudience = audienceFields(postMeta.audience || 'private');
     formData.append('access', selectedAudience.access);
@@ -689,12 +692,13 @@ export default function App() {
       const savedAudio = !!file && !!story.audio;
       setForm(emptyForm); setFile(null); setFileKind(''); setPostImages([]); setImageDetails([]);setPostMeta(EMPTY_POST_META);setShareStep(1);setShareSubmitError('');
       setAudioSaved(savedAudio);
-      setReview({ ...story, audioSaved: savedAudio });
-      setReviewBaseline({ text: story.text || '', translation: story.translation || '', audience: postMeta.audience || 'private' });
+      setReview({ ...story, audioSaved: savedAudio, ...(story.keepsSaved === false ? { keeps } : {}) });
+      setReviewBaseline({ text: story.text || '', translation: story.translation || '', keeps: story.keeps || [], audience: postMeta.audience || 'private' });
       setReviewAudience(postMeta.audience || 'private');
       // Open the review straight away: the draft is saved. Waiting for refresh() first let the
       // view scope change, so the user was sent back to step 1 and thought nothing was saved.
       transitionTo('review');
+      if (story.keepsSaved === false) setError(t('nebius.keep.notSaved'));
       setToast('Draft saved');
       refresh().catch(() => {});
     } catch (cause) {
@@ -716,7 +720,7 @@ export default function App() {
       const story = await api(`/api/stories/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       if (!scopeIsCurrent(scope) || mutationRequest.current !== requestId) return null;
       if (scope.page === 'review' && review?.id === id) {
-        setReview(story); setReviewBaseline({ text: story.text || '', translation: story.translation || '', audience: requestedAudienceFromStory(story) });
+        setReview(story.keepsSaved === false ? { ...story, keeps: body.keeps || review.keeps } : story); setReviewBaseline({ text: story.text || '', translation: story.translation || '', keeps: story.keeps || [], audience: requestedAudienceFromStory(story) });
       }
       if (current?.id === id) setCurrent({ ...story, _own: current._own });
       await refresh(scope.identity);
@@ -742,6 +746,8 @@ export default function App() {
     if (!saved || review.text !== saved.text) edits.text = review.text;
     if (!saved || review.translation !== saved.translation) { edits.translation = review.translation; edits.translationOrigin = 'storyteller'; }
     if (!saved || review.translationLanguage !== saved.translationLanguage) edits.translationLanguage = review.translationLanguage;
+    const keeps = keepsInText(review.text, review.keeps);
+    if (JSON.stringify(keeps) !== JSON.stringify(saved?.keeps || [])) edits.keeps = keeps;
     return edits;
   }
 
@@ -758,17 +764,21 @@ export default function App() {
 
   async function saveReviewEdits(extra = {}) {
     const scope = captureScope();
-    try { return await saveReviewChanges(extra); }
+    try {
+      const saved = await saveReviewChanges(extra);
+      if (saved?.keepsSaved === false && scopeIsCurrent(scope)) setError(t('nebius.keep.notSaved'));
+      return saved;
+    }
     catch (cause) { if (scopeIsCurrent(scope)) setError(cause.message); return null; }
   }
 
-  async function saveReview(approve) {
+  async function saveReview(approve, openToAnyone = '') {
     if (mutationBusyRef.current) return;
     const scope = captureScope();
     try {
       setError('');
-      const saved = await saveReviewChanges({ ...audienceFields(reviewAudience), approve });
-      if (saved && scopeIsCurrent(scope)) transitionTo('mine');
+      const saved = await saveReviewChanges({ ...audienceFields(openToAnyone === 'not_sure' ? 'private' : reviewAudience), approve, ...(openToAnyone ? { openToAnyone } : {}) });
+      if (saved && scopeIsCurrent(scope)) { transitionTo('mine'); if (saved.keepsSaved === false) setError(t('nebius.keep.notSaved')); }
     } catch (cause) { if (scopeIsCurrent(scope)) setError(cause.message); }
   }
 
@@ -779,7 +789,7 @@ export default function App() {
       if(!scopeIsCurrent(scope)||detailRequest.current!==requestId)return;
       const requestedAudience = requestedAudienceFromStory(fullStory);
       setReview(fullStory);setCurrent(fullStory);setReviewAudience(requestedAudience);
-      setReviewBaseline({text:fullStory.text||'',translation:fullStory.translation||'',translationLanguage:fullStory.translationLanguage||'',audience:requestedAudience});
+      setReviewBaseline({text:fullStory.text||'',translation:fullStory.translation||'',translationLanguage:fullStory.translationLanguage||'',keeps:fullStory.keeps||[],audience:requestedAudience});
       setWithdrawConfirmationId('');setCheckedBy(fullStory.checkedBy||'');transitionTo('review');
     } catch(cause) { if(scopeIsCurrent(scope)&&detailRequest.current===requestId)setError(cause.message); }
   }
@@ -846,7 +856,7 @@ export default function App() {
       {page === 'group-record' && <CulturalGroupPage record={CULTURAL_GROUP_RECORD} navigate={navigate} onAddVoice={addVoiceToObject}/>}
       {page.startsWith('object:') && <ObjectRecordPage source={OBJECT_RECORDS.find(item => item.id === page.slice(7))} objectSettings={objectSettings} session={session} objectAccessSaving={objectAccessSaving} objectAccessError={objectAccessError} saveObjectAccess={saveObjectAccess} linkedStories={objectStories(page.slice(7))} showStory={showStory} addVoiceToObject={addVoiceToObject} navigate={navigate}/>}
       {page === 'share' && <SharePage objectContext={objectContext} form={form} setForm={setForm} change={change} postMeta={postMeta} setPostMeta={setPostMeta} file={file} fileKind={fileKind} audioSaved={audioSaved} saving={saving} captureBusy={captureBusy} onAudioChange={onAudioChange} onCaptureBusyChange={onCaptureBusyChange} shareStep={shareStep} setShareStep={setShareStep} postImages={postImages} setPostImages={setPostImages} imageDetails={imageDetails} setImageDetails={setImageDetails} translationBusy={translationBusy} translationError={translationError} requestTranslationDraft={requestTranslationDraft} translationApprovalCanContinue={translationApprovalCanContinue} createDraft={createDraft} profileName={profileName || savedProfileName} profileAvatar={profileAvatar} requireAuthorName={!!accountConfig.account} onSaveAuthorName={saveShareAuthorName} submissionError={shareSubmitError} clearSubmissionError={()=>setShareSubmitError('')} onEditProfile={()=>navigate('profile')} uploadProgress={uploadProgress} draftRestored={draftRestored} onDiscardDraft={discardRestoredDraft}/>}
-      {page === 'review' && review && <ReviewPage review={review} setReview={setReview} saving={saving} saveReviewEdits={saveReviewEdits} checkedBy={checkedBy} setCheckedBy={setCheckedBy} reviewAudience={reviewAudience} setReviewAudience={setReviewAudience} saveReview={saveReview} objectContext={objectContext} transitionTo={transitionTo} navigate={navigate}/>}
+      {page === 'review' && review && <ReviewPage review={review} setReview={setReview} saving={saving} saveReviewEdits={saveReviewEdits} checkedBy={checkedBy} setCheckedBy={setCheckedBy} reviewAudience={reviewAudience} setReviewAudience={setReviewAudience} saveReview={saveReview} keepsEnabled={!!accountConfig.account} objectContext={objectContext} transitionTo={transitionTo} navigate={navigate}/>}
       {page === 'mine' && <MyStoriesPage accountConfig={accountConfig} listState={listState} listErrors={listErrors} retryList={retryList} collectionFilter={collectionFilter} setCollectionFilter={setCollectionFilter} visibleMine={visibleMine} sortedMine={sortedMine} counts={counts} category={category} showStory={showStory} startReview={startReview} withdrawConfirmationId={withdrawConfirmationId} setWithdrawConfirmationId={setWithdrawConfirmationId} saving={saving} withdrawStory={withdrawStory} onChangeAuthorVisibility={changeAuthorVisibility} deleteConfirmationId={deleteConfirmationId} setDeleteConfirmationId={setDeleteConfirmationId} deleteStory={deleteStory} deletingId={deletingId} profileAvatar={profileAvatar}/>}
       {page === 'cultures' && <CulturesPage stories={publicStories} showStory={showStory} navigate={navigate}/>}
       {page === 'search' && <SearchPage stories={publicStories} showStory={showStory}/>}

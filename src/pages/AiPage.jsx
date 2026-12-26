@@ -13,6 +13,10 @@ const TASKS = {
     title: 'Draft a translation for an author',
     text: 'When an author presses "Draft with AI", it writes a first translation for the author to edit; it does not publish anything, and it is not saved unless the author approves it.',
   },
+  suggest: {
+    title: 'Suggest words to keep',
+    text: 'When an author presses "Find words to keep", it points at words in their story that a translation might lose and asks the author about them; it is told never to explain a word, and only the author\'s own explanation is shown to readers.',
+  },
 };
 
 export default function AiPage() {
@@ -26,7 +30,7 @@ export default function AiPage() {
 
   return <main className="legal-page info-page">
     <h1>How we use AI</h1>
-    <p className="legal-lede">AI on Story Bridge helps with translation. People write the stories.</p>
+    <p className="legal-lede">AI on Story Bridge helps with translation and with protecting words from it. People write the stories.</p>
     {status === undefined && <p role="status">Checking which provider is in use…</p>}
     {status === null && <p role="alert">The current provider could not be read. Reload the page to try again.</p>}
     {Object.entries(TASKS).map(([id, task]) => {
@@ -50,7 +54,7 @@ export default function AiPage() {
       </ul>
     </section>
     <h2>Text already on the site</h2>
-    <p>The menus and buttons in 18 languages were drafted by machine and still need checking by speakers. English and French were written by a person.</p>
+    <p>The menus and buttons in 18 languages were drafted by machine and still need checking by speakers. English and French were written by a person, except the newer text about words to keep, which was drafted with AI and still needs checking.</p>
     <p>See the <a href="/privacy">privacy notice</a> for what is sent to each service.</p>
   </main>;
 }

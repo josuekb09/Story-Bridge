@@ -1,0 +1,11 @@
+.keep-words{border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:8px 0 16px;background:var(--paper);min-width:0}
+.keep-words h2{margin:0 0 6px;font-size:1.15rem}
+.keep-words-list{list-style:none;margin:12px 0;padding:0;display:grid;gap:12px}
+.keep-words-list li{border-top:1px solid var(--line);padding-top:12px;min-width:0}
+.keep-words-list p{margin:0 0 6px;overflow-wrap:anywhere}
+.keep-words-list label,.keep-words-add label{display:block;margin:0 0 4px}
+.keep-words-list textarea,.keep-words-add input{width:100%;box-sizing:border-box}
+.keep-words-add>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.keep-words-add input{flex:1 1 180px;min-width:0}
+.keep-words button{min-height:44px}
+.open-question{border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin:16px 0;min-width:0}
