@@ -82,6 +82,8 @@ from `202611090007_social_layer.sql`, and the buttons stay hidden if that table 
    Before: the messages are hidden.
 6. `supabase/migrations/202701110003_story_answers.sql`: which story a new story answers.
    Before: a story is saved without the link.
+7. `supabase/migrations/202701110004_checked_translations.sql`: people who check translations, and their versions.
+   Before: readers get the machine translation, and nobody is offered to check one.
 
 ## Summary
 

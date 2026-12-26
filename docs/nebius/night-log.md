@@ -63,3 +63,36 @@ Limites :
 - L'aperçu n'a pas été essayé dans WhatsApp lui-même.
 
 Défaut ancien corrigé : si un récit était publié ou retiré pendant le chargement de la liste publique, l'ancienne liste restait affichée jusqu'à 30 secondes, et pouvait remplacer la copie de secours. Un test le vérifie.
+
+## Pull requests et contrôles
+
+| Phase | Pull request | Tests (réussis / ignoré) | Contrôles navigateur | CI |
+|---|---|---|---|---|
+| 1 | 9 | 245 / 1 | 141 | réussie |
+| 2 | 10 | 257 / 1 | 163 | réussie |
+| 3 | 11 | 265 / 1 | 188 | réussie |
+| 4 | 12 | 272 / 1 | 212 | à vérifier |
+
+Le test ignoré demande la vraie clé Nebius.
+
+## Phase 4 : des personnes vérifient les traductions — terminée
+
+Branche `night/4-checkers`.
+
+Décisions :
+- Une personne ne peut vérifier que vers les langues de son profil, et doit d'abord proposer son aide (profil ou page `/checkers`).
+- Seulement pour les récits que tout le monde peut lire.
+- Une version par personne, par récit et par langue. S'il y a plusieurs versions acceptées, la plus récente est montrée.
+- Deux questions à chaque envoi, jamais cochées d'avance : afficher mon nom, et utiliser ma version pour mesurer les traductions automatiques.
+- Les mots gardés sont vérifiés pendant l'écriture. Un mot changé est signalé, sans bloquer.
+- Si le texte ou la langue du récit change, la version n'est plus montrée comme vérifiée. Changer seulement le titre ne l'enlève pas.
+- Une version ne peut pas contenir plus de liens que le récit.
+- Modifier une version acceptée la remet en attente (sauf personne de confiance) ; pendant ce temps, les lecteurs revoient la traduction automatique.
+- Retirer sa confiance à une personne ne retire pas ses versions déjà acceptées.
+- L'export ne contient aucun nom. Il indique que l'auteur du récit n'a PAS été consulté : il faut lui demander avant d'utiliser son texte dans le banc d'essai.
+
+Problème : une fois sur quatre, quatre contrôles du navigateur ont dépassé 10 secondes. Cause probable, non prouvée : trop de pages ouvertes en même temps sur cet ordinateur. Le script en lance maintenant 6 à la fois ; aucun contrôle ni délai n'a changé.
+
+Limites :
+- Aucune vraie personne n'a encore vérifié une vraie traduction. Les versions des tests sont inventées.
+- La page d'administration reste en anglais.
