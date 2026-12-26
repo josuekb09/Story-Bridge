@@ -105,6 +105,15 @@ export function createNebius({ env = process.env, fetchImpl, budget = createToke
 
   return {
     usage: () => budget.usage(),
+    // One vector per text, in the same order.
+    async embed(texts) {
+      const response = await call('embed', texts.join('\n'), (client, config) => client.embeddings.create({ model: config.model, input: texts, encoding_format: 'float' }, { timeout: config.timeoutMs }));
+      const vectors = [];
+      for (const [position, item] of (response?.data || []).entries()) vectors[item.index ?? position] = item.embedding;
+      const size = vectors[0]?.length;
+      if (vectors.length !== texts.length || !size || Array.from(vectors).some(vector => !Array.isArray(vector) || vector.length !== size || !vector.every(Number.isFinite))) throw aiError('AI_BAD_RESPONSE');
+      return vectors;
+    },
     async complete({ task, messages, schema }) {
       const response = await call(task, messages.map(message => message.content).join('\n'), (client, config) => client.chat.completions.create({
         model: config.model,

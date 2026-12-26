@@ -16,6 +16,7 @@ import { createAccountRateLimits, createRateLimit, countLinks, DAILY_POST_LIMIT,
 import { createAnalytics } from './analytics.js';
 import { mountReadTranslate } from './read-translate.js';
 import { createStoryTranslator } from './translate-story.js';
+import { createBridges, mountBridges } from './bridge.js';
 import { mountKeepSuggestions } from './keeps.js';
 import { keepsInText, validateKeeps } from '../src/lib/keeps.js';
 
@@ -221,6 +222,11 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   const saveKeeps = async (storyId, keeps) => { try { return !!await store.replaceKeeps?.(storyId, keeps); } catch { return false; } };
   if (ai) mountKeepSuggestions(app, { ai, guards: [session, rateLimit, limits.suggest] });
   if (ai) mountReadTranslate(app, { identify: optionalSession, loadStory: readableStory, translateStory: createStoryTranslator({ ai, store }) });
+  const bridges = ai ? createBridges({ ai, store, publicPosts: publicFeed }) : null;
+  if (bridges) mountBridges(app, { bridges, isAdmin: req => isAdmin(req.account?.id), guards: {
+    identify: optionalSession, read: limits.publicRead, admin: [session, rateLimit, limits.admin],
+    search: createRateLimit('meaning', { ip: [20, 60 * 60_000] }, { message: 'You have used your 20 searches by meaning for this hour.' }),
+  } });
   let healthCache = null;
   app.get('/api/health', async (_req, res) => {
     if (!healthCache || healthCache.expiresAt < Date.now()) {
@@ -389,7 +395,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const saved=typeof store.approvePending==='function'
         ? await store.approvePending(row.id,{status:next.status,visibility:next.visibility,moderation_status:next.moderation_status,first_post:false,version_log:next.version_log})
         : await store.update(row.id,row.owner_user_id,{status:next.status,visibility:next.visibility,moderation_status:next.moderation_status,first_post:false,version_log:next.version_log});
-      if(saved){invalidatePublicList();return res.json(await cleanSinglePost(saved,false,store,saved.visibility==='public'));}
+      if(saved){invalidatePublicList();bridges?.warm(saved.id);return res.json(await cleanSinglePost(saved,false,store,saved.visibility==='public'));}
       const current=await store.get(row.id);
       return current?.moderation_status==='approved'&&current.status==='shared'?res.json(await cleanSinglePost(current,false,store,current.visibility==='public')):res.sendStatus(409);
     } catch(error) {
@@ -669,6 +675,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const row = await store.update(req.params.id, req.account.id, changes);
       if(!row)return res.sendStatus(409);
       invalidatePublicList();
+      if(row.status==='shared'&&row.visibility==='public')bridges?.warm(row.id);
       if(enteredPendingReview)scheduleAdminNotify(`pending-review:${row.id}`,async()=>{
         const profile=await store.profile(row.owner_user_id).catch(()=>null);
         const createdAt=Date.parse(row.created_at||'');

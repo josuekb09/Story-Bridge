@@ -83,6 +83,11 @@ export function createAi({ env = process.env, nebius = createNebius({ env }), le
     return nebius.complete({ task, ...request });
   }
 
+  async function embed(texts) {
+    if (activeProvider(env) !== 'nebius') throw aiError('AI_OFF');
+    return nebius.embed(texts);
+  }
+
   // Public facts for the /ai page. Never includes keys or addresses with credentials.
   function status() {
     const active = activeProvider(env);
@@ -97,7 +102,7 @@ export function createAi({ env = process.env, nebius = createNebius({ env }), le
     };
   }
 
-  return { complete, ask, legacy: (task, payload) => older[task](payload), status };
+  return { complete, ask, embed, legacy: (task, payload) => older[task](payload), status };
 }
 
 const ai = createAi();

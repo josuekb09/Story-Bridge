@@ -17,9 +17,12 @@ const code = expected => error => error instanceof AppError && error.code === ex
 const payload = { text: 'Synthetic story.', source: 'en', target: 'fr' };
 const legacy = { translate: async () => ({ translation: 'legacy', provider: 'google', detected: '' }), draft: async () => ({ translation: 'legacy draft', provider: 'openai' }) };
 
+const EMBED_MODEL = 'Qwen/Qwen3-Embedding-8B';
+
 test('registry maps translate and draft to Nebius, with an overridable address', () => {
-  assert.deepEqual(TASK_NAMES, ['translate', 'draft', 'suggest']);
-  for (const name of TASK_NAMES) {
+  assert.deepEqual(TASK_NAMES, ['translate', 'draft', 'suggest', 'embed', 'bridge']);
+  assert.equal(getTask('embed', {}).model, EMBED_MODEL);
+  for (const name of TASK_NAMES.filter(task => task !== 'embed')) {
     const task = getTask(name, {});
     assert.deepEqual([task.provider, task.model, task.baseURL], ['nebius', MODEL, DEFAULT_NEBIUS_BASE_URL]);
   }
@@ -135,7 +138,7 @@ test('any Nebius failure falls back, and an unconfigured fallback does not hide 
 test('status says what is running and contains no key', () => {
   const on = createAi({ env: { AI_PROVIDER: 'nebius', NEBIUS_API_KEY: KEY }, legacy }).status();
   assert.equal(on.active, 'nebius');
-  assert.deepEqual(on.tasks.map(item => [item.task, item.provider, item.model]), [['translate', 'Nebius Token Factory', MODEL], ['draft', 'Nebius Token Factory', MODEL], ['suggest', 'Nebius Token Factory', MODEL]]);
+  assert.deepEqual(on.tasks.map(item => [item.task, item.provider, item.model]), [['translate', 'Nebius Token Factory', MODEL], ['draft', 'Nebius Token Factory', MODEL], ['suggest', 'Nebius Token Factory', MODEL], ['embed', 'Nebius Token Factory', EMBED_MODEL], ['bridge', 'Nebius Token Factory', MODEL]]);
   assert.doesNotMatch(JSON.stringify(on), new RegExp(KEY));
   const off = createAi({ env: { AI_PROVIDER: 'nebius' }, legacy }).status();
   assert.equal(off.active, 'legacy');

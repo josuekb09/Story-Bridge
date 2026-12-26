@@ -11,6 +11,10 @@ const TASKS = {
   draft: { ...NEBIUS_TEXT, timeoutMs: 60_000, maxTokens: 16_000 },
   // An author asks which of their words may need to stay unchanged. It only asks questions.
   suggest: { ...NEBIUS_TEXT, timeoutMs: 30_000, maxTokens: 1_500 },
+  // Turns public stories and search words into vectors, to find texts that are close in meaning.
+  embed: { provider: 'nebius', model: 'Qwen/Qwen3-Embedding-8B', timeoutMs: 20_000 },
+  // Picks one public story that shares something with another, or none.
+  bridge: { ...NEBIUS_TEXT, timeoutMs: 30_000, maxTokens: 800 },
 };
 
 export const TASK_NAMES = Object.keys(TASKS);
