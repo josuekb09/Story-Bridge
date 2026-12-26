@@ -27,7 +27,7 @@ Each step has its own branch, and each branch starts from the one before it. Mer
 | 2. Foundations: tag, `BEFORE.md`, smoke script | `nebius/2-foundations` | done |
 | 3. Safe translation | `nebius/3-safe-translation` | done |
 | 4. Kept Words, author side | `nebius/4-kept-words-author` | done |
-| 5. Kept Words, reader side, `/try` | `nebius/5-kept-words-reader` | not started |
+| 5. Kept Words, reader side, `/try` | `nebius/5-kept-words-reader` | done, with placeholder passages |
 | 6. The Bridge | `nebius/6-bridge` | not started |
 | 7. Bench tools | `nebius/7-bench` | not started |
 | 8. Nebius only | `nebius/8-nebius-only` | only after a real Nebius call has worked |
@@ -62,8 +62,15 @@ Notes, step 4:
 - A term of three letters or fewer must stand alone. A longer one may carry a prefix, so it can also match inside an unrelated longer word.
 - The publishing question is asked on the review page each time a story is about to be shared, also with members only. The server refuses to share a story sent with "not sure". It does not refuse a request that leaves the answer out, so older tools keep working.
 - If kept words cannot be read, translation stops instead of dropping them silently.
-- `scripts/nebius-browser.mjs` checks the interface with a fake Nebius. CI runs it. Once, under load, the review page did not open after saving; 12 later runs passed and the cause is not known. The script now prints the page if it happens again.
+- `scripts/nebius-browser.mjs` checks the interface with a fake Nebius. CI runs it.
 - `scripts/run-browser-tests.js` (local only, not in CI) already failed 8 checks before this step.
+
+Notes, step 5:
+- `src/components/KeptText.jsx` shows kept words as buttons. It builds React text nodes only; a test fails if any page writes raw HTML.
+- `src/lib/nebius-languages.js` lists how far each language is trusted. All are "experimental" because no speaker has rated any yet.
+- `/try` works, but `server/try-passages.json` holds three marked placeholders. The owner must supply real passages, the author's name, written permission, and the author's own words to keep. The server refuses a passage without a permission and never spends tokens on a placeholder. While one remains, `/try` is not linked, not in the sitemap and marked noindex.
+- `/try` uses Nebius only, 10 live runs per visitor per hour. With Nebius off it shows a saved result, if the file has one.
+- The unexplained failure from step 4 is explained: on Windows the file store could not replace a file while another request read it. Fixed in `server/file-account-store.js`, with a test. The live site uses Supabase and was not affected.
 
 ## The idea in one sentence
 
