@@ -1,0 +1,56 @@
+// How we use AI (/ai). Plain English, like the policy pages. The provider and model come from
+// the server, so this page always shows what is running and not what was planned.
+import { useEffect, useState } from 'react';
+import { getAiStatus, usesNebius } from '../lib/ai-status.js';
+import '../styles/components/legal.css';
+
+const TASKS = {
+  translate: {
+    title: 'Read a post in another language',
+    text: 'When a reader presses "Read in", it translates that post and labels the result as machine translation; it does not change or replace the original, and no speaker has checked it.',
+  },
+  draft: {
+    title: 'Draft a translation for an author',
+    text: 'When an author presses "Draft with AI", it writes a first translation for the author to edit; it does not publish anything, and it is not saved unless the author approves it.',
+  },
+};
+
+export default function AiPage() {
+  const [status, setStatus] = useState(undefined); // undefined: loading, null: could not be read
+  useEffect(() => {
+    let mounted = true;
+    document.title = 'How we use AI — Story Bridge';
+    getAiStatus().then(value => { if (mounted) setStatus(value); });
+    return () => { mounted = false; };
+  }, []);
+
+  return <main className="legal-page info-page">
+    <h1>How we use AI</h1>
+    <p className="legal-lede">AI on Story Bridge helps with translation. People write the stories.</p>
+    {status === undefined && <p role="status">Checking which provider is in use…</p>}
+    {status === null && <p role="alert">The current provider could not be read. Reload the page to try again.</p>}
+    {Object.entries(TASKS).map(([id, task]) => {
+      const live = status?.tasks?.find(item => item.task === id);
+      return <section key={id}>
+        <h2>{task.title}</h2>
+        <p>{task.text}</p>
+        {live && <ul>
+          <li><b>Provider:</b> {live.provider}{!live.available && ' (not set up at the moment)'}</li>
+          <li><b>Model:</b> {live.model || 'not published by the provider'}</li>
+        </ul>}
+      </section>;
+    })}
+    {usesNebius(status) && <p>If Nebius does not answer, reading falls back to Google Translate and then MyMemory, and drafting falls back to OpenAI if it is set up.</p>}
+    <section>
+      <h2>Turn speech into text while recording</h2>
+      <p>If your browser supports it, its own speech recognition suggests a transcript for you to correct; Story Bridge does not run this, and your browser may send the sound to its maker.</p>
+      <ul>
+        <li><b>Provider:</b> your browser</li>
+        <li><b>Model:</b> chosen by your browser</li>
+      </ul>
+    </section>
+    <h2>Text already on the site</h2>
+    <p>The menus and buttons in 18 languages were drafted by machine and still need checking by speakers. English and French were written by a person.</p>
+    <p>See the <a href="/privacy">privacy notice</a> for what is sent to each service.</p>
+  </main>;
+}

@@ -27,6 +27,7 @@ const STATIC_PAGES = {
   '/search': { title: 'Search — Story Bridge', description: 'Search community stories and cultures on Story Bridge.' },
   '/objects': { title: 'Objects — Story Bridge', description: 'Museum object records, kept separate from community stories, with what is known, uncertain and sourced.' },
   '/about': { title: 'About — Story Bridge', description: 'Why Story Bridge exists, what you can do on it and how it stays safe.' },
+  '/ai': { title: 'How we use AI — Story Bridge', description: 'Each AI task on Story Bridge: who runs it, which model, what it does and what it does not do.' },
   '/start': { title: 'Start here — Story Bridge', description: 'Read stories from African cultures in your language, and share one from yours.' },
   '/guidelines': { title: 'Community guidelines — Story Bridge', description: 'How Story Bridge stays respectful, accurate and safe.' },
   '/terms': { title: 'Terms of use — Story Bridge', description: 'The terms for using Story Bridge, in plain language.' },

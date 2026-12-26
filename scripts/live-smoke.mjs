@@ -29,7 +29,7 @@ const routes = [
   ['home', '/', 'h1'], ['discover', '/discover', '.post:not(.skeleton)'], ['story', storyId ? `/stories/${storyId}` : '/discover', 'h1'],
   ['cultures', '/cultures', 'h1'], ['culture', '/cultures/za-zulu-beadwork', 'h1'], ['search', '/search?q=zulu', 'h1'],
   ['objects', '/objects', 'h1'], ['guidelines', '/guidelines', 'h1'], ['privacy', '/privacy', 'h1'], ['terms', '/terms', 'h1'],
-  ['about', '/about', 'h1'], ['start', '/start', 'h1'],
+  ['about', '/about', 'h1'], ['ai', '/ai', 'h1'], ['start', '/start', 'h1'],
   ['share-signed-out', '/share', 'h1'], ['not-found', '/this-page-does-not-exist', 'h1'],
 ];
 const browser = await chromium.launch();

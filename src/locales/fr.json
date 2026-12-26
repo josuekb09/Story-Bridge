@@ -137,5 +137,6 @@
  "signin.back": "Retour à Story Bridge",
  "signin.dismiss": "Fermer",
  "signin.googleError": "La connexion avec Google n’a pas pu démarrer. Réessayez plus tard.",
- "footer.about": "À propos"
+ "footer.about": "À propos",
+ "footer.ai": "Notre usage de l'IA"
 }

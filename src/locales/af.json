@@ -133,5 +133,6 @@
  "signin.back": "Terug na Story Bridge",
  "signin.dismiss": "Maak toe",
  "signin.googleError": "Google-aanmelding kon nie begin nie. Probeer later weer.",
- "footer.about": "Oor ons"
+ "footer.about": "Oor ons",
+ "footer.ai": "AI"
 }

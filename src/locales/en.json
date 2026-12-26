@@ -137,5 +137,6 @@
  "signin.back": "Back to Story Bridge",
  "signin.dismiss": "Dismiss",
  "signin.googleError": "Google sign-in could not be started. Try again later.",
- "footer.about": "About"
+ "footer.about": "About",
+ "footer.ai": "How we use AI"
 }

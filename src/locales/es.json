@@ -133,5 +133,6 @@
  "signin.back": "Volver a Story Bridge",
  "signin.dismiss": "Cerrar",
  "signin.googleError": "No se pudo iniciar sesión con Google. Inténtalo más tarde.",
- "footer.about": "Acerca de"
+ "footer.about": "Acerca de",
+ "footer.ai": "IA"
 }
