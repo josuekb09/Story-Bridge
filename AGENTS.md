@@ -42,8 +42,13 @@ After every change: `npm run build && npm test && npm run check:dist-secrets` (+
 `STORY_TRUST_PROXY`, `RESEND_API_KEY`, `NOTIFY_FROM`, `ADMIN_NOTIFY_EMAIL`, `OPENAI_API_KEY`,
 `OPENAI_TRANSLATION_MODEL`, `OPENAI_TRANSLATION_FALLBACK_MODEL`. The file backend is refused in production.
 
+`AI_PROVIDER` (`nebius`|`legacy`), `NEBIUS_API_KEY` and `NEBIUS_BASE_URL` choose the AI provider.
+
 ## Rules
 
+- Every model call made by the server goes through `server/ai/index.js`. Nebius models are named only in
+  `server/ai/providers.js`. Never import `server/` from `src/`.
+- Current plan (Nebius hackathon): `docs/nebius/nebius-plan.md`.
 - Never print, log or commit secrets or `.env` values. Logs carry codes, never story text, emails or ids.
 - Never treat a browser-provided filename, MIME type or owner token as trusted data.
 - Never run destructive SQL. New migrations are additive and idempotent; code must keep working before they
