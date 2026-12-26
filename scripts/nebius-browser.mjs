@@ -569,7 +569,42 @@ async function refusedMicrophone() {
   await page.context().close();
 }
 
+// Someone who arrives for the first time: one story near the top, every story in the search, and a
+// way out of a story that is gone.
+async function visitor(width, language) {
+  const tag = `visitor at ${width}px in ${language}`, needle = `needle${width}`;
+  const id = await publicStory(`${'A synthetic passage for a first visit. '.repeat(9)}${needle}`, `visitor-${width}`);
+  const page = await openPage({ width, language });
+  await page.goto(origin);
+  const featured = page.locator('.home-featured'); await featured.waitFor();
+  check(await featured.locator('blockquote').innerText().then(text => text.endsWith('…') && text.length <= 262), `${tag}: the home page shows a short passage of one story`);
+  await page.fits(`${tag}: home`);
+  await featured.getByRole('link').first().click(); await page.locator('.story-detail-original').waitFor();
+  check(/\/stories\//.test(page.url()), `${tag}: the passage opens the whole story`);
+  // The code that draws pictures cannot be loaded: the story must stay readable.
+  await page.context().route('**/assets/ShareImage-*.js', route => route.abort());
+  await page.getByRole('button', { name: language === 'fr' ? 'Partager en image' : 'Share as image', exact: true }).click();
+  await page.locator('.story-detail p[role=alert], main p[role=alert]').first().waitFor();
+  check(await page.locator('.story-detail-original .story-text').isVisible(), `${tag}: a picture that cannot be made leaves the story on the page`);
+  await page.goto(origin); await page.locator('.home-latest a').first().click(); await page.locator('.story-detail-original').waitFor();
+  check(/\/stories\//.test(page.url()), `${tag}: a latest story opens that story`);
+  // The list that other pages use is cut short here, as it is when there are more stories than fit on one page.
+  await page.route(url => url.pathname === '/api/stories' && url.searchParams.has('limit'), route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto(`${origin}/search?q=${needle}`); await page.locator('.culture-stories li').first().waitFor();
+  check(await page.locator('.culture-stories li').count() === 1, `${tag}: the search covers stories that are not loaded yet`);
+  await page.goto(`${origin}/stories/00000000-0000-4000-8000-00000000dead`);
+  check(await page.getByRole('heading', { level: 1 }).innerText() === (language === 'fr' ? "Ce récit n'est pas ici" : 'This story is not here'), `${tag}: a story that is gone has a title`);
+  await page.locator('main button.primary').click(); await page.waitForURL('**/discover');
+  check(true, `${tag}: and a way back to the stories`);
+  await call('DELETE', `/api/stories/${id}`, undefined, `visitor-${width}`);
+  const member = await openPage({ user: `new-${width}`, width, language }); await member.goto(`${origin}/mine`);
+  await member.locator('.empty button').click(); await member.waitForURL('**/share');
+  check(await member.locator('#share-language').waitFor().then(() => true, () => false), `${tag}: an empty collection leads to a first story`); await member.context().close();
+  await page.context().close();
+}
+
 const FLOWS = {
+  visitor: [() => visitor(1280, 'en'), () => visitor(360, 'fr')],
   elder: [() => elder(1280, 'en'), () => elder(360, 'fr'), longRecording, refusedMicrophone],
   checkers: [() => checkers(1280, 'en', 'fr'), () => checkers(360, 'fr', 'ar')],
   images: [images],

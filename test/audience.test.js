@@ -41,7 +41,8 @@ test('mobile feed widths are constrained and main clears the fixed navigation', 
   assert.ok(socialCss.includes('.feed-layout,.feed-column,.feed-list,.post,.post-images,.post-images figure{box-sizing:border-box;min-width:0;max-width:100%}'));
   assert.ok(socialCss.includes('.feed-region{display:block;width:100%;min-width:0;max-width:100%}'));
   assert.ok(socialCss.includes('.feed-region select{display:block;width:100%;min-width:0;max-width:100%}'));
-  assert.ok(appCss.includes('.app>main{padding-bottom:calc(74px + env(safe-area-inset-bottom))}'));
+  // The footer comes last, so the space for the fixed bar belongs to it (measured in scripts/run-browser-tests.js).
+  assert.ok(appCss.includes('.app>.site-policy-footer{padding-bottom:calc(90px + env(safe-area-inset-bottom))}'));
   assert.ok(appCss.includes('padding:4px 5px calc(4px + env(safe-area-inset-bottom))'));
 });
 

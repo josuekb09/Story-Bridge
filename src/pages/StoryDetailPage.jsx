@@ -100,7 +100,7 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
   }
 
   return <main className="story-detail-main">
-    <button type="button" className="back" onClick={() => navigate(backPage)}>{backPage === 'discover' ? '← Back to Discover' : '← Back'}</button>
+    <button type="button" className="back" onClick={() => navigate(backPage)}>{t(backPage === 'discover' ? 'visit.backToDiscover' : 'visit.back')}</button>
     <article className="story-detail" aria-labelledby="story-detail-title">
       <header className="story-detail-head">
         <p className="eyebrow">{story.trustLabel || 'Told by a community member'}</p>
@@ -124,19 +124,19 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
         </figure>)}
       </section>}
 
-      <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/>{story.text ? <KeptText className="story-text" text={story.text} keeps={story.keeps} author={authorName(story)}/> : <p className="story-text">No written text provided.</p>}{showMachineTranslation && <ReadInMyLanguage story={story} checker={checker} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
+      <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/>{story.text ? <KeptText className="story-text" text={story.text} keeps={story.keeps} author={authorName(story)}/> : <p className="story-text">{t('visit.noText')}</p>}{showMachineTranslation && <ReadInMyLanguage story={story} checker={checker} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
 
       {canReact && publicStory && <Reactions storyId={story.id} reactions={reactions} signedIn={signedIn} onSignIn={onReactSignIn}/>}
       {publicStory && story.access !== 'Community only' && onAnswer && <StoryAnswers story={story} title={title} isAuthor={isAuthor} onOpen={onOpenStory} onAnswer={onAnswer}/>}
       {canReact && publicStory && <Messages key={story.id} storyId={story.id} signedIn={signedIn} onSignIn={onReactSignIn} onReported={onReported}/>}
 
       <section className="panel story-detail-documentation">
-        <h2>Documentation</h2>
-        {story.people && <p><b>People:</b> {story.people}</p>}
-        {story.region && <p><b>Region:</b> {story.region}</p>}
-        {story.tags?.length > 0 && <p><b>Tags:</b> {story.tags.join(', ')}</p>}
-        {story.sources?.length > 0 && <div><h3>Sources</h3><ul>{story.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label || source.url}</a></li>)}</ul></div>}
-        {story.licence && <p><b>Licence:</b> {story.licence}</p>}
+        <h2>{t('visit.about')}</h2>
+        {story.people && <p><b>{t('visit.people')}</b> {story.people}</p>}
+        {story.region && <p><b>{t('visit.region')}</b> {story.region}</p>}
+        {story.tags?.length > 0 && <p><b>{t('visit.tags')}</b> {story.tags.join(', ')}</p>}
+        {story.sources?.length > 0 && <div><h3>{t('visit.sources')}</h3><ul>{story.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label || source.url}</a></li>)}</ul></div>}
+        {story.licence && <p><b>{t('visit.licence')}</b> {story.licence}</p>}
         <p>{whoCanSee}</p>
       </section>
 

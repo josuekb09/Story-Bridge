@@ -59,7 +59,12 @@ function MeaningSearch({ query, showStory }) {
   </section>;
 }
 
-export default function SearchPage({ stories = [], showStory = () => {} }) {
+export default function SearchPage({ stories: loaded = [], showStory = () => {} }) {
+  const { t } = useUiLanguage();
+  // The rest of the site loads stories page by page; a search needs all the public ones.
+  const [all, setAll] = useState(null);
+  useEffect(() => { let open = true; api('/api/stories').then(value => { if (open && Array.isArray(value)) setAll(value); }, () => { if (open) setAll([]); }); return () => { open = false; }; }, []);
+  const stories = useMemo(() => { const ids = new Set((all || []).map(story => story.id)); return [...(all || []), ...loaded.filter(story => !ids.has(story.id))]; }, [all, loaded]);
   const [query, setQuery] = useState(readQuery);
   const input = useRef(null);
   useEffect(() => { input.current?.focus(); document.title = 'Search — Story Bridge'; }, []);
@@ -79,21 +84,21 @@ export default function SearchPage({ stories = [], showStory = () => {} }) {
 
   const total = results.stories.length + results.cultures.length;
   return <main className="cultures-main search-main">
-    <h1>Search</h1>
+    <h1>{t('visit.search')}</h1>
     <form role="search" className="search-form" onSubmit={event => event.preventDefault()}>
-      <label htmlFor="search-input" className="visually-hidden">Search stories and cultures</label>
-      <input id="search-input" ref={input} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search stories, languages, places, cultures…" autoComplete="off" maxLength="120"/>
+      <label htmlFor="search-input" className="visually-hidden">{t('visit.searchLabel')}</label>
+      <input id="search-input" ref={input} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('visit.searchHint')} autoComplete="off" maxLength="120"/>
     </form>
 
     {!terms.length && <div className="search-hints">
-      <p className="muted">Try a language, a place or a culture:</p>
+      <p className="muted">{t('visit.searchTry')}</p>
       <div className="cultures-chips">{['Ndebele', 'Kasai', 'Ethiopia', 'Ghana', 'Morocco', 'Zanzibar'].map(hint => <button type="button" key={hint} onClick={() => setQuery(hint)}>{hint}</button>)}</div>
     </div>}
 
-    {terms.length > 0 && <p className="muted" role="status" aria-live="polite">{total === 0 ? `No results for “${query.trim()}”.` : `${total} result${total === 1 ? '' : 's'}`}</p>}
+    {terms.length > 0 && <p className="muted" role="status" aria-live="polite">{all === null && total === 0 ? t('visit.searching') : total === 0 ? t('visit.noResults').replace('{query}', () => query.trim()) : t(total === 1 ? 'visit.oneResult' : 'visit.results').replace('{count}', String(total))}</p>}
 
     {results.cultures.length > 0 && <section aria-labelledby="search-cultures" className="culture-section">
-      <h2 id="search-cultures">Cultures</h2>
+      <h2 id="search-cultures">{t('nav.cultures')}</h2>
       <ul className="search-cultures">{results.cultures.map(item => { const image = AFRICA_IMAGES[item.id] || item.local; return <li key={item.id}><a href={cultureHref(item.id)}>
         {image ? <img src={cultureThumb(item.id) || image.src} alt="" loading="lazy" decoding="async" width="56" height="56"/> : <span className="search-culture-letter" aria-hidden="true">{item.culture.slice(0, 1)}</span>}
         <span><b>{item.culture}</b><small>{item.country} · {item.region}</small></span>
@@ -101,7 +106,7 @@ export default function SearchPage({ stories = [], showStory = () => {} }) {
     </section>}
 
     {results.stories.length > 0 && <section aria-labelledby="search-stories" className="culture-section">
-      <h2 id="search-stories">Stories</h2>
+      <h2 id="search-stories">{t('visit.stories')}</h2>
       <StoryList stories={results.stories} showStory={showStory}/>
     </section>}
     <MeaningSearch query={query.trim()} showStory={showStory}/>

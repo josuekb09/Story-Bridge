@@ -1,4 +1,4 @@
-// "Read in my language": every reader can read any post in any of the 36 languages.
+// "Read in my language": every reader can read any post in any of the languages in lib/languages.js.
 // Owner: Claude (see docs/COLLAB.md).
 // With AI_PROVIDER=nebius the server translates first (/api/read-translate) and the browser asks
 // Google only if the server has no answer. With legacy, the browser goes first, then the server. Output is always labelled as

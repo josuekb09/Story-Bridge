@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { authorName } from './AuthorAvatar.jsx';
 import { api } from '../lib/api.js';
 import { useUiLanguage } from '../lib/i18n.js';
+import ShareImageLater from './ShareImageLater.jsx';
 import { languageCode } from '../lib/language-code.js';
-import ShareImage from './ShareImage.jsx';
 import '../styles/components/bridge.css';
 
 export default function StoryBridge({ story, title, isAuthor = false, onOpen }) {
@@ -44,7 +44,7 @@ export default function StoryBridge({ story, title, isAuthor = false, onOpen }) 
       {!image && <button type="button" className="secondary story-bridge-image" onClick={() => setImage(true)}>{t('card.twin')}</button>}
       <p className="muted">{t('nebius.bridge.label').replace('{model}', () => match.model)}</p>
     </>}
-    {match && image && <ShareImage story={story} title={title} twin={match} onClose={() => setImage(false)}/>}
+    {match && image && <ShareImageLater story={story} title={title} twin={match} onClose={() => setImage(false)}/>}
     {data.canHide && (match ? <button type="button" className="text-button" onClick={() => setHidden(true)}>{t('nebius.bridge.hide')}</button>
       : data.hidden && <p className="muted">{t('nebius.bridge.hidden')} <button type="button" className="text-button" onClick={() => setHidden(false)}>{t('nebius.bridge.show')}</button></p>)}
     {message && <p className="field-error" role="alert">{message}</p>}

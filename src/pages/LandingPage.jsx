@@ -1,6 +1,6 @@
 // Landing page. Owner: Claude (see docs/COLLAB.md).
 // Props contract with StoryBridgeController (do not rename without updating both):
-//   onListen, onShare, onObjects, onSignIn, showSignIn, repoUrl
+//   onListen, onShare, onStory(story), onObjects, onSignIn, showSignIn, repoUrl
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BridgeMark, Wordmark } from '../Brand.jsx';
 import { OBJECT_RECORDS } from '../object-records.js';
@@ -146,7 +146,8 @@ function Cultures({ t, onShare, onCulture }) {
   </section>;
 }
 
-function Live({ t, reduced, onListen }) {
+// The public stories, asked for once and used by two sections.
+function usePublicStories() {
   const [state, setState] = useState({ status: 'loading', stories: [] });
   useEffect(() => {
     let active = true;
@@ -155,6 +156,40 @@ function Live({ t, reduced, onListen }) {
       .catch(() => { if (active) setState({ status: 'error', stories: [] }); });
     return () => { active = false; };
   }, []);
+  return state;
+}
+
+// One whole story says what the site is better than a description. The newest story with a photo and
+// some length is shown, else the longest. The words are the author's own, only shortened.
+const EXCERPT = 260;
+export function featuredStory(stories) {
+  const told = stories.filter(story => Array.from(String(story.text || '').trim()).length >= 120 && story.access !== 'Community only');
+  return told.find(story => story.images?.[0]?.url) || [...told].sort((a, b) => b.text.length - a.text.length)[0] || null;
+}
+function excerpt(text) {
+  const letters = Array.from(String(text).trim());
+  if (letters.length <= EXCERPT) return letters.join('');
+  const cut = letters.slice(0, EXCERPT).join(''), space = cut.lastIndexOf(' ');
+  return `${(space > EXCERPT / 2 ? cut.slice(0, space) : cut).trim()}…`;
+}
+const openWith = (action, story) => event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return; event.preventDefault(); action(story); };
+
+function Featured({ t, feed, onStory, onShare }) {
+  const story = useMemo(() => featuredStory(feed.stories), [feed.stories]);
+  if (!story) return null;
+  return <section className="home-section home-featured" aria-labelledby="home-featured-title">
+    {story.images?.[0]?.url && <PostImage className="home-featured-photo" image={story.images[0]} story={story}/>}
+    <div>
+      <p className="home-eyebrow">{t('visit.featured')}</p>
+      <h2 id="home-featured-title" dir="auto">{story.title || authorName(story)}</h2>
+      <p className="home-featured-by"><AuthorAvatar story={story} size="small"/><span dir="auto">{authorName(story)}</span>{story.originalLanguage && <span>{story.originalLanguage}</span>}</p>
+      <blockquote dir="auto">{excerpt(story.text)}</blockquote>
+      <div className="home-actions"><a className="home-btn home-btn-solid" href={`/stories/${encodeURIComponent(story.id)}`} onClick={openWith(onStory, story)}>{t('visit.read')}</a><button type="button" className="home-btn home-btn-outline" onClick={onShare}>{t('hero.share')}</button></div>
+    </div>
+  </section>;
+}
+
+function Live({ t, reduced, feed: state, onStory }) {
   if (state.status === 'error') return null;
   const { stories } = state;
   const languages = new Set(stories.map(story => String(story.originalLanguage || '').trim().toLowerCase()).filter(Boolean));
@@ -166,14 +201,14 @@ function Live({ t, reduced, onListen }) {
         <div><dt>{t('live.stories')}</dt><dd><CountUp value={stories.length} reduced={reduced}/></dd></div>
         <div><dt>{t('live.languages')}</dt><dd><CountUp value={languages.size} reduced={reduced}/></dd></div>
       </dl>
-        {latest.length > 0 && <div className="home-latest"><h3>{t('live.latest')}</h3><ul>{latest.map(story => <li key={story.id}><button type="button" onClick={onListen}>{story.images?.[0]?.url ? <PostImage className="home-latest-thumb" image={story.images[0]} story={story}/> : <span className="home-latest-thumb home-latest-thumb-empty" aria-hidden="true">{String(story.originalLanguage || '?').slice(0, 2)}</span>}<span className="home-latest-body"><span className="home-latest-author"><AuthorAvatar story={story} size="small"/><span>{authorName(story)}</span></span><span className="home-badge">{story.originalLanguage}</span><span>{story.title || String(story.text || '').slice(0, 90)}</span>{story.region && <small>{story.region}</small>}</span></button></li>)}</ul></div>}
+        {latest.length > 0 && <div className="home-latest"><h3>{t('live.latest')}</h3><ul>{latest.map(story => <li key={story.id}><a href={`/stories/${encodeURIComponent(story.id)}`} onClick={openWith(onStory, story)}>{story.images?.[0]?.url ? <PostImage className="home-latest-thumb" image={story.images[0]} story={story}/> : <span className="home-latest-thumb home-latest-thumb-empty" aria-hidden="true">{String(story.originalLanguage || '?').slice(0, 2)}</span>}<span className="home-latest-body"><span className="home-latest-author"><AuthorAvatar story={story} size="small"/><span>{authorName(story)}</span></span><span className="home-badge">{story.originalLanguage}</span><span>{story.title || String(story.text || '').slice(0, 90)}</span>{story.region && <small>{story.region}</small>}</span></a></li>)}</ul></div>}
     </>}
   </section>;
 }
 
-export default function Landing({ onListen, onShare, onObjects, onCulture, onSignIn, showSignIn = true, repoUrl }) {
+export default function Landing({ onListen, onShare, onObjects, onStory = onListen, onCulture, onSignIn, showSignIn = true, repoUrl }) {
   const { lang, t, setLanguage, status } = useUiLanguage();
-  const reduced = usePrefersReducedMotion();
+  const reduced = usePrefersReducedMotion(), feed = usePublicStories();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const rootRef = useRef(null);
@@ -219,16 +254,18 @@ export default function Landing({ onListen, onShare, onObjects, onCulture, onSig
       <div id="top"/>
       <Hero t={t} onListen={onListen} onShare={onShare} reduced={reduced}/>
       <LanguageMarquee reduced={reduced}/>
+      <Featured t={t} feed={feed} onStory={onStory} onShare={onShare}/>
 
       <section className="home-section home-reveal" aria-labelledby="home-how-title">
         <div className="home-heading"><p className="home-eyebrow">{t('how.eyebrow')}</p><h2 id="home-how-title">{t('how.title')}</h2></div>
         <ol className="home-steps">
-          {[1, 2, 3].map(step => <li key={step}><span className="home-step-number">0{step}</span><h3>{t(`how.s${step}t`)}</h3><p>{t(`how.s${step}`)}</p></li>)}
+          {[1, 2, 3].map(step => <li key={step}><span className="home-step-number" aria-hidden="true">0{step}</span><h3>{t(`how.s${step}t`)}</h3><p>{t(`how.s${step}`)}</p></li>)}
         </ol>
+        <div className="home-actions"><button type="button" className="home-btn home-btn-solid" onClick={onShare}>{t('visit.first')}</button><a className="home-link" href="/ask">{t('ask.fromShare')} →</a></div>
       </section>
 
     <Cultures t={t} onShare={onShare} onCulture={onCulture}/>
-      <Live t={t} reduced={reduced} onListen={onListen}/>
+      <Live t={t} reduced={reduced} feed={feed} onStory={onStory}/>
 
       <section className="home-section home-collection home-reveal" aria-labelledby="home-collection-title">
         <div className="home-heading home-heading-row">

@@ -19,3 +19,4 @@ footer{text-align:center;color:var(--ink-soft);font-size:.85rem;padding:18px}
 .link-button{min-height:44px;padding:0 4px;border:0;background:none;color:var(--forest);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .upload-progress{display:flex;align-items:center;gap:12px;margin-top:12px}
 .upload-progress progress{flex:1;height:10px;accent-color:var(--forest)}
+:where(main a:not([class])){color:var(--forest);text-underline-offset:.2em}

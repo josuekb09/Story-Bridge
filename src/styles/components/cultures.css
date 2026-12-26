@@ -1,7 +1,7 @@
 /* Cultures directory, culture page and search. Owner: Claude (see docs/COLLAB.md). */
 .cultures-main{width:min(100%,1080px)}
 .cultures-head h1{font-size:clamp(1.9rem,4.5vw,2.8rem);margin:.15em 0 .3em}
-.culture-meta{margin:0;font-size:.76rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--clay)}
+.culture-meta{margin:0;font-size:.76rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--clay-text)}
 .cultures-chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
 .cultures-chips button{border:1px solid var(--line);background:#fff;color:var(--forest);padding:9px 16px;min-height:44px;border-radius:999px;font-weight:600;cursor:pointer}
 .cultures-chips button[aria-pressed="true"]{background:var(--forest);border-color:var(--forest);color:#fff}
