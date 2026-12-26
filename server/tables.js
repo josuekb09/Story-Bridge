@@ -61,6 +61,7 @@ export const LOCAL_TABLES = {
   notifications: { defaults: () => ({ id: id(), actor_id: null, post_id: null, comment_id: null, detail: '', event_key: null, read_at: null, pushed_at: null, emailed_at: null }), stories: ['post_id'], people: ['user_id', 'actor_id'] },
   notification_settings: { defaults: () => ({ email: false, email_asked_at: null, lang: 'en', last_push_on: '1970-01-01', last_email_on: '1970-01-01' }), people: ['user_id'] },
   comments: { defaults: () => ({ id: id(), parent_id: null, language: null, is_author_answer: false, edited_at: null, deleted_at: null, state: 'waiting' }), stories: ['post_id'], people: ['user_id'] },
+  story_answers: { defaults: () => ({}), stories: ['story_id', 'answers_id'] },
   messages_off: { defaults: () => ({}), stories: ['story_id'] },
   message_blocks: { defaults: () => ({ id: id() }), people: ['author_id', 'blocked_id'] },
   reports: { defaults: () => ({ id: id(), status: 'open', details: null }), people: ['reporter_id'] },

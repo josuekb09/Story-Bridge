@@ -81,3 +81,6 @@ export function sniffAudio(buffer) {
   if (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0) return 'audio/mpeg';
   return '';
 }
+
+// 1200 x 630 JPEG for link previews.
+export const createPreviewImage = buffer => sharp(buffer, { limitInputPixels: 64_000_000 }).rotate().resize({ width: 1200, height: 630, fit: 'cover', position: 'attention' }).flatten({ background: '#FBF8F2' }).jpeg({ quality: 78, mozjpeg: true }).toBuffer();

@@ -62,8 +62,9 @@ export function storyMeta(post) {
   const description = clip(post.text || post.translation || `A story in ${post.originalLanguage || 'its original language'} on Story Bridge.`, 200);
   return {
     title: `${title} — Story Bridge`, description, type: 'article', locale: ogLocale(code),
-    image: image?.url ? `${SITE_ORIGIN}${image.url}` : DEFAULT_IMAGE, imageAlt: image?.altText || title,
-    imageWidth: image?.width, imageHeight: image?.height,
+    // A JPEG in both cases: WhatsApp and others may show no preview for WebP or SVG.
+    image: image?.url ? `${SITE_ORIGIN}/api/stories/${encodeURIComponent(post.id)}/preview.jpg?v=${encodeURIComponent(String(image.sha256 || image.id || image.url).slice(-12))}` : DEFAULT_IMAGE, imageAlt: image?.altText || title,
+    imageWidth: 1200, imageHeight: 630,
     jsonLd: { '@context': 'https://schema.org', '@type': 'Article', headline: title, description, inLanguage: code || undefined, datePublished: post.createdAt || undefined, author: { '@type': 'Person', name: author }, image: image?.url ? [`${SITE_ORIGIN}${image.url}`] : undefined, publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_ORIGIN } },
   };
 }
