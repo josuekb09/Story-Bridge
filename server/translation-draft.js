@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const promptPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../prompts/translation.md');
-const prompt = fs.readFileSync(promptPath, 'utf8').trim();
+export const TRANSLATION_PROMPT = fs.readFileSync(promptPath, 'utf8').trim();
 
 export class TranslationDraftError extends Error {
   constructor(code, status, message) {
@@ -45,7 +45,7 @@ export function createTranslationDraftService({ getApiKey = () => process.env.OP
       body: JSON.stringify({
         model: modelName,
         input: [
-          { role: 'system', content: [{ type: 'input_text', text: prompt }] },
+          { role: 'system', content: [{ type: 'input_text', text: TRANSLATION_PROMPT }] },
           { role: 'user', content: [{ type: 'input_text', text: `Original language: ${originalLanguage}\nTarget language: ${targetLanguage}\n\nOriginal story:\n${text}` }] },
         ],
       }),
