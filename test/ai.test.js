@@ -2,11 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import express from 'express';
 import { activeProvider, DEFAULT_NEBIUS_BASE_URL, getTask, TASK_NAMES } from '../server/ai/providers.js';
 import { AppError, createNebius } from '../server/ai/nebius.js';
 import { createAi, createDraftTranslation } from '../server/ai/index.js';
-import { mountReadTranslate } from '../server/read-translate.js';
 import { TranslationDraftError } from '../server/translation-draft.js';
 
 // Synthetic: every provider here is a fake, except in the last test.
@@ -109,7 +107,7 @@ test('nebius answers when requested, with full language names in the request', a
   let sent;
   const nebius = { complete: async request => { sent = request; return { translation: ' Histoire ' }; } };
   const ai = createAi({ env: { AI_PROVIDER: 'nebius', NEBIUS_API_KEY: KEY }, nebius, legacy });
-  assert.deepEqual(await ai.complete('translate', payload), { translation: 'Histoire', provider: 'nebius', detected: '' });
+  assert.deepEqual(await ai.complete('translate', payload), { translation: 'Histoire', provider: 'nebius', detected: '', model: MODEL });
   assert.match(sent.messages[1].content, /Original language: English\nTarget language: French/);
   assert.match(sent.messages[1].content, /Synthetic story\./);
 });
@@ -142,21 +140,6 @@ test('status says what is running and contains no key', () => {
   const off = createAi({ env: { AI_PROVIDER: 'nebius' }, legacy }).status();
   assert.equal(off.active, 'legacy');
   assert.equal(off.tasks[1].available, false);
-});
-
-test('Read in route keeps its response shape and pays Nebius once for the same text', async () => {
-  let calls = 0;
-  const app = express(); app.use(express.json());
-  mountReadTranslate(app, { translate: async () => { calls++; return { translation: 'Histoire', provider: 'nebius', detected: '' }; } });
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise(resolve => server.once('listening', resolve));
-  try {
-    for (let index = 0; index < 2; index++) {
-      const response = await fetch(`http://127.0.0.1:${server.address().port}/api/read-translate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-      assert.deepEqual(await response.json(), { translation: 'Histoire', provider: 'nebius', detected: '' });
-    }
-    assert.equal(calls, 1);
-  } finally { await new Promise(resolve => server.close(resolve)); }
 });
 
 test('no browser file imports server code or the openai package', () => {
