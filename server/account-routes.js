@@ -198,7 +198,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     let row;
     try { row = await store.get(id); }
     catch { const saved = snapshot.find(id); return saved ? { story: saved } : { status: 503, error: 'Story storage is unavailable.' }; }
-    if (row && req.account?.id && row.owner_user_id === req.account.id) return { story: from(row), row, owner: true };
+    if (row && req.account?.id && row.owner_user_id === req.account.id) return { story: from(row), onlyAuthor: !(row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review') };
     if (!row || row.status !== 'shared' || row.visibility !== 'public' || row.moderation_status === 'pending_review') return req.authUnavailable ? authDown : { status: 404 };
     if (!req.account) {
       if (row.access === 'Community only') return req.authUnavailable ? authDown : { status: 404 };
@@ -207,7 +207,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
         catch { return { status: 503, error: 'Story access is unavailable.' }; }
       }
     }
-    return { story: from(row), row, owner: false };
+    return { story: from(row) };
   };
   // The author's kept words for one post. Reading them must never stop a story from opening, but an
   // author is told when they could not be read, so the editor does not overwrite them.
@@ -221,7 +221,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   // False when the words could not be saved: the migration is not applied, or storage failed.
   const saveKeeps = async (storyId, keeps) => { try { return !!await store.replaceKeeps?.(storyId, keeps); } catch { return false; } };
   if (ai) mountKeepSuggestions(app, { ai, guards: [session, rateLimit, limits.suggest] });
-  if (ai) mountReadTranslate(app, { identify: optionalSession, loadStory: readableStory, translateStory: createStoryTranslator({ ai, store }) });
+  if (ai) mountReadTranslate(app, { identify: optionalSession, privateLimit: createRateLimit('private_read', { account: [30, 60 * 60_000] }, { message: 'Too many translations of your own drafts.' }), loadStory: readableStory, translateStory: createStoryTranslator({ ai, store }) });
   const bridges = ai ? createBridges({ ai, store, publicPosts: publicFeed }) : null;
   if (bridges) mountBridges(app, { bridges, isAdmin: req => isAdmin(req.account?.id), guards: {
     identify: optionalSession, read: limits.publicRead, admin: [session, rateLimit, limits.admin],
@@ -317,7 +317,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   });
   app.get('/api/admin/posts/pending', session, limits.admin,async (req,res)=>{
     if(!isAdmin(req.account.id))return res.sendStatus(403);
-    try{const rows=await store.listPending();res.json(await cleanPosts(rows,false,store))}catch{res.status(503).json({error:'Pending posts are unavailable.'})}
+    try{const rows=await store.listPending();const posts=await cleanPosts(rows,false,store);const byId=new Map(rows.map(row=>[row.id,row]));res.json(await Promise.all(posts.map(post=>withKeeps(post,byId.get(post.id)))))}catch{res.status(503).json({error:'Pending posts are unavailable.'})}
   });
   app.post('/api/posts/:id/report',session,rateLimit,limits.report,async(req,res)=>{
     const reason=req.body?.reason;

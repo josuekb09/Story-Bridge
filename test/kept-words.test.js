@@ -167,6 +167,15 @@ test('kept words are saved with a story, follow its text, and only its author ma
   assert.equal((await call('PUT', url, { keeps: [{ term: 'Mirefu' }] }, 'author')).status, 503);
 });
 
+test('an administrator sees the author\'s explanations before approving a post', async t => {
+  const store = nebiusTables(fixtureStore()), { base, server } = await serverFor(store, { objectAdminId: 'admin' });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  store.rows.set('one', { ...storyRow('one', 'author'), text: TEXT, moderation_status: 'pending_review' });
+  await store.replaceKeeps('one', [{ term: 'zorali', kind: 'food', note: 'Mine' }]);
+  const posts = await (await fetch(`${base}/api/admin/posts/pending`, { headers: auth('admin') })).json();
+  assert.deepEqual(posts[0].keeps, [{ term: 'zorali', kind: 'food', note: 'Mine' }]);
+});
+
 test('"I am not sure" keeps a story private, and no model is asked', async t => {
   const { call, add, store, sent } = await site(t, [{ words: [] }]);
   add('one');

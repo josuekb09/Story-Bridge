@@ -89,6 +89,17 @@ test('a stranger cannot translate a private, pending, withdrawn or members-only 
   assert.equal((await read({ storyId: 'draft', target: 'fr' })).status, 404, 'a saved translation is not a way in');
 });
 
+test('translating your own drafts has a limit for each account; public stories do not count', async t => {
+  const { read, add, sent } = await site(t);
+  add('public-1'); add('draft', { status: 'draft', visibility: 'private' });
+  await read({ storyId: 'public-1', target: 'fr' }, 'author');
+  const statuses = [];
+  for (let index = 0; index < 31; index++) statuses.push((await read({ storyId: 'draft', target: 'fr' }, 'author')).status);
+  assert.deepEqual([statuses.filter(status => status === 200).length, statuses.at(-1)], [30, 429]);
+  assert.equal((await read({ storyId: 'public-1', target: 'fr' }, 'author')).status, 200);
+  assert.equal(sent.length, 2);
+});
+
 test('a story tied to a members-only object follows that object', async t => {
   const { OBJECT_IDS } = await import('../src/object-records.js');
   const { store, read, add } = await site(t);

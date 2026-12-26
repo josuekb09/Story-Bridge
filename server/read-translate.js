@@ -101,7 +101,9 @@ export async function readTranslate({ text, source, target }, fetchImpl = fetch)
 // identify: middleware that sets req.account when there is a session.
 // loadStory(req, id): { story } when this visitor may read it, otherwise { status, error }.
 // translateStory: see server/translate-story.js.
-export function mountReadTranslate(app, { identify = (_req, _res, next) => next(), loadStory, translateStory }) {
+// privateLimit: extra rate limit for a story that only its author can read. Without it, one account
+// could write drafts and translate them until the day's tokens are gone.
+export function mountReadTranslate(app, { identify = (_req, _res, next) => next(), loadStory, translateStory, privateLimit = (_req, _res, next) => next() }) {
   app.post('/api/read-translate', identify, async (req, res) => {
     const ip = clientIp(req);
     const now = Date.now();
@@ -116,9 +118,14 @@ export function mountReadTranslate(app, { identify = (_req, _res, next) => next(
     if (!TRANSLATABLE_FIELDS.includes(field)) return res.status(400).json({ error: 'Choose which text to translate.' });
     if (typeof target !== 'string' || !CODES.has(target)) return res.status(400).json({ error: 'Unknown target language.' });
     try {
-      const { story, status, error } = await loadStory(req, storyId);
+      const { story, status, error, onlyAuthor } = await loadStory(req, storyId);
       if (!story) return res.status(status || 404).json({ error: error || 'This story could not be found.' });
       if (!String(story[field] || '').trim()) return res.status(400).json({ error: 'Nothing to translate.' });
+      if (onlyAuthor) {
+        let allowed = false;
+        privateLimit(req, res, () => { allowed = true; });
+        if (!allowed) return undefined; // the limiter has answered
+      }
       return res.json(await translateStory({ story, field, target }));
     } catch (error) {
       // Codes only: details can quote an address, never the story.
