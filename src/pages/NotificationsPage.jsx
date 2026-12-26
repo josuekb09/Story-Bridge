@@ -1,0 +1,29 @@
+import { useEffect, useState } from 'react';
+import { useUiLanguage } from '../lib/i18n.js';
+import { notificationText } from '../lib/notification-text.js';
+import '../styles/components/notifications.css';
+
+export default function NotificationsPage({ notifications, onOpenStory }) {
+  const { t, lang } = useUiLanguage();
+  const [error, setError] = useState('');
+  const { items, unread, status, load, markRead } = notifications;
+  useEffect(() => { load(); }, [load]);
+  const day = value => { try { return new Date(value).toLocaleDateString(lang, { day: 'numeric', month: 'long' }); } catch { return new Date(value).toLocaleDateString(); } };
+  // Opening the story never waits for this, and still works when it fails.
+  const open = item => { markRead(item).catch(() => {}); onOpenStory(item.storyId); };
+  const read = item => { setError(''); markRead(item).catch(() => setError('notify.failed')); };
+  return <main className="notifications-page">
+    <div className="notifications-head"><h1>{t('notify.title')}</h1>{unread > 0 && <button type="button" className="secondary" onClick={() => read()}>{t('notify.markAll')}</button>}</div>
+    {error && <p className="field-error" role="alert">{t(error)}</p>}
+    {status === 'loading' && !items.length ? <p role="status">…</p>
+      : status === 'unavailable' && !items.length ? <p role="status">{t('notify.unavailable')}</p>
+        : !items.length ? <p>{t('notify.none')}</p>
+          : <ul className="notifications-list">{items.map(item => {
+            const content = <><span dir="auto">{notificationText(t, item)}</span><small>{item.unread && <b>{t('notify.new')} · </b>}<time dateTime={item.at}>{day(item.at)}</time></small></>;
+            return <li key={item.key} className={item.unread ? 'is-unread' : ''}>{item.storyId
+              ? <a href={`/stories/${encodeURIComponent(item.storyId)}`} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); open(item); }}>{content}</a>
+              : <div>{content}</div>}</li>;
+          })}</ul>}
+    <p className="muted">{t('notify.private')}</p>
+  </main>;
+}

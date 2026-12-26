@@ -3,6 +3,7 @@ import { Wordmark } from '../Brand.jsx';
 import AppIcon from './AppIcon.jsx';
 import { UI_LANGUAGES } from '../lib/languages.js';
 import { useUiLanguage } from '../lib/i18n.js';
+import '../styles/components/notifications.css';
 
 const links = [
   { key: 'discover', labelKey: 'nav.discover', path: '/discover', icon: 'discover' },
@@ -25,7 +26,7 @@ function LanguagePicker({ lang, setLanguage, label, compact = false }) {
   </label>;
 }
 
-export function AppHeader({ page, signedIn, accountEnabled, adminEnabled = false, profileName, profileAvatar, onNavigate, onSignIn, onSignOut, onSettings }) {
+export function AppHeader({ page, signedIn, accountEnabled, adminEnabled = false, profileName, profileAvatar, onNavigate, onSignIn, onSignOut, onSettings, notifications }) {
   const { lang, setLanguage, t } = useUiLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -57,6 +58,7 @@ export function AppHeader({ page, signedIn, accountEnabled, adminEnabled = false
     </nav>
     <div className="app-header-tools">
       <a translate="no" className={`app-header-icon-link notranslate${activePage === 'search' ? ' is-active' : ''}`} href="/search" aria-label={t('nav.search')} onClick={event => go(event, 'search')}><AppIcon name="search"/></a>
+      {signedIn && notifications?.available && <a translate="no" className={`app-header-icon-link app-header-bell notranslate${page === 'notifications' ? ' is-active' : ''}`} href="/notifications" aria-current={page === 'notifications' ? 'page' : undefined} aria-label={notifications.unread ? `${t('notify.open')}: ${t('notify.unread').replace('{count}', String(notifications.unread))}` : t('notify.open')} onClick={event => go(event, 'notifications')}><AppIcon name="bell"/>{notifications.unread > 0 && <span className="app-bell-count" aria-hidden="true">{notifications.unread > 99 ? '99+' : notifications.unread}</span>}</a>}
       <LanguagePicker lang={lang} setLanguage={setLanguage} label={t('nav.language')}/>
       <div className="app-avatar-menu" ref={menuRef}>
         <button translate="no" className="app-avatar-button notranslate" type="button" aria-label={signedIn ? t('nav.openProfileMenu') : t('nav.openAccountMenu')} aria-haspopup="true" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>{avatar}</button>

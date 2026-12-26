@@ -8,6 +8,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { generateVAPIDKeys } from 'web-push';
 import { signTestToken } from '../server/auth.js';
 
 const shots = path.resolve(process.argv[2] || '_tmp/nebius-browser');
@@ -17,7 +18,7 @@ fs.writeFileSync(path.join(work, 'passages.json'), JSON.stringify([
   { id: 'synthetic', title: 'Synthetic passage', author: 'Test Author', permission: 'Synthetic test data', language: 'English', text: 'My aunt brought zorali to Mirefu.', keeps: [{ term: 'zorali', kind: 'food', note: 'My words.' }, { term: 'Mirefu', kind: 'place', note: '' }] },
   { id: 'later', placeholder: true, title: 'PLACEHOLDER', text: 'PLACEHOLDER' },
 ]));
-const failures = [];
+const failures = [], vapid = generateVAPIDKeys();
 const check = (ok, name) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) failures.push(name); };
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 
@@ -53,6 +54,7 @@ const server = spawn(process.execPath, ['server/static-test-server.js'], { stdio
   PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, HOST: '127.0.0.1', PORT: String(port),
   STORY_BACKEND: 'file', STORY_AUTH_MODE: 'account', STORY_NO_LISTEN: '0', STORY_SKIP_DOTENV: '1', STORY_ACCOUNT_DATA_DIR: path.join(work, 'account'), STORY_DATA_DIR: path.join(work, 'data'), STORY_UPLOAD_DIR: path.join(work, 'uploads'),
   STORY_JWKS_URL: `http://127.0.0.1:${jwksPort}/jwks.json`, SUPABASE_URL: supabase, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake_local_test_key_123456', SUPABASE_SECRET_KEY: 'sb_secret_fake_local_test_key_123456', SUPABASE_BUCKET: 'story-bridge-audio', STORY_EMAIL_CODE_SIGN_IN: 'true', STORY_GOOGLE_SIGN_IN: 'true',
+  VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, RESEND_API_KEY: 'fake-local-key', NOTIFY_FROM: 'Test <test@example.test>', // the first round of messages comes after this script has ended
   STORY_WRITE_RATE_LIMIT: '300', // every synthetic author shares one address
   STORY_BRIDGE_ADMIN_IDS: 'admin-user', STORY_TRY_PASSAGES_FILE: path.join(work, 'passages.json'), AI_PROVIDER: 'nebius', NEBIUS_API_KEY: 'fake-local-key', NEBIUS_BASE_URL: `http://127.0.0.1:${nebiusPort}/v1/`,
 } });
@@ -309,7 +311,62 @@ async function reactSignIn(how) {
   await page.context().close();
 }
 
+// The bell, the list, the question about email, and the two switches. The push service is a stand-in:
+// headless Chromium has none, and no test may send a real message.
+async function notifications(width, language) {
+  const tag = `notifications at ${width}px in ${language}`, user = `bell-${width}-${language}`, fr = language === 'fr';
+  const id = await publicStory(`BELL ${width}. A synthetic story.`, user, 'English', []);
+  // The approval of this first post is the third one.
+  for (const [kind, who] of [['learned', 'a'], ['learned', 'b'], ['thanks', 'a']]) await call('PUT', `/api/stories/${id}/reactions/${kind}`, undefined, `fan-${who}`);
+  for (let tries = 0; tries < 60 && (await call('GET', '/api/notifications', undefined, user)).body.unread < 3; tries++) await new Promise(resolve => setTimeout(resolve, 50));
+  const page = await openPage({ user, width, language });
+  await page.addInitScript(() => {
+    window.__push = { asked: 0, value: null };
+    let permission = 'default';
+    Object.defineProperty(Notification, 'permission', { get: () => permission });
+    Notification.requestPermission = async () => { window.__push.asked += 1; permission = 'granted'; return permission; };
+    PushManager.prototype.getSubscription = async () => window.__push.value;
+    PushManager.prototype.subscribe = async options => { window.__push.key = options.applicationServerKey; window.__push.value = { endpoint: 'https://fcm.googleapis.com/fcm/send/browser-test', toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/browser-test', keys: { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) } }), unsubscribe: async () => { window.__push.value = null; return true; } }; return window.__push.value; };
+  });
+  let asks = 0; page.on('request', request => { if (request.url().endsWith('/api/notifications')) asks += 1; });
+  await page.goto(`${origin}/discover`);
+  const bell = page.locator('.app-header-bell'); await bell.waitFor();
+  check(await bell.getAttribute('aria-label') === (fr ? 'Notifications: 3 non lues' : 'Notifications: 3 unread') && await bell.locator('.app-bell-count').innerText() === '3', `${tag}: the bell says how many are unread`);
+  const box = await bell.boundingBox(); check(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width, `${tag}: the bell is visible and big enough for a thumb`);
+  await page.fits(`${tag}: header`);
+  const ask = page.getByRole('button', { name: fr ? 'Non merci' : 'No thanks' }); await ask.waitFor(); await page.shot(`notifications-ask-${language}`); await ask.click(); await ask.waitFor({ state: 'detached' });
+  await page.reload(); await bell.waitFor(); await page.waitForTimeout(300);
+  check(await ask.count() === 0, `${tag}: the question about email is asked once`);
+  const before = asks; await page.waitForTimeout(1500); check(asks === before, `${tag}: no polling`);
+  await bell.focus(); await page.keyboard.press('Enter');
+  const learned = page.getByRole('link', { name: fr ? /2 personnes ont appris/ : /2 people learned something/ }); await learned.waitFor();
+  check(!/fan-/.test(await page.content()), `${tag}: nobody is named`);
+  await page.fits(`${tag}: list`); await page.shot(`notifications-list-${language}`);
+  await learned.click(); await page.waitForURL(`${origin}/stories/${id}`);
+  await page.waitForFunction(() => document.querySelector('.app-bell-count')?.textContent === '2');
+  check(true, `${tag}: opening the story marks it as read`);
+  await bell.click(); await page.getByRole('button', { name: fr ? 'Tout marquer comme lu' : 'Mark all as read' }).click();
+  await page.locator('.app-bell-count').waitFor({ state: 'detached' });
+  check((await call('GET', '/api/notifications', undefined, user)).body.unread === 0, `${tag}: mark all as read is saved`);
+  await page.goto(`${origin}/notifications`); await learned.waitFor(); check(true, `${tag}: the address of a push message opens the list`);
+  await page.goto(`${origin}/profile`); await page.locator('#account-settings summary').click();
+  const phone = page.getByRole('button', { name: fr ? 'Me prévenir sur ce téléphone' : 'Notify me on this phone' }); await phone.waitFor();
+  check(await page.evaluate(() => window.__push.asked) === 0, `${tag}: permission is not asked before the button`);
+  await phone.click(); const off = page.getByRole('button', { name: fr ? 'Ne plus me prévenir sur ce téléphone' : 'Stop notifications on this phone' }); await off.waitFor();
+  check(await page.evaluate(() => window.__push.key) === vapid.publicKey, `${tag}: the phone is connected with the public key`);
+  const email = page.getByRole('checkbox', { name: fr ? "M'écrire quand on réagit" : 'Email me when people respond' }); await email.check();
+  await page.waitForFunction(() => !document.querySelector('.notify-check input').disabled);
+  check((await call('GET', '/api/notifications', undefined, user)).body.email === true, `${tag}: the email switch is saved`);
+  await page.fits(`${tag}: settings`); await page.shot(`notifications-settings-${language}`);
+  const removed = page.waitForRequest(request => request.method() === 'DELETE' && request.url().endsWith('/api/notifications/devices'));
+  await page.locator('.app-avatar-button').click(); await page.locator('.app-avatar-dropdown').getByRole('button', { name: fr ? 'Se déconnecter' : 'Sign out' }).click();
+  check((await (await removed).response()).status() === 204, `${tag}: signing out disconnects this phone`);
+  await bell.waitFor({ state: 'detached' });
+  await page.context().close();
+}
+
 const FLOWS = {
+  notifications: [() => notifications(1280, 'en'), () => notifications(360, 'fr')],
   reactions: [() => react(1280, 'en'), () => react(360, 'fr'), reactionsOff, () => reactSignIn('code'), () => reactSignIn('google'), () => reactSignIn('new')],
   bridge: [bridge],
   author: [() => author(1280), () => author(360)],

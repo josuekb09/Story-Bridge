@@ -74,10 +74,11 @@ function Privacy() {
     <p className="legal-lede">This notice explains, in plain language, what Story Bridge collects, why, who helps us run it, and what you can do. We do not sell data, show ads or use tracking cookies.</p>
     <h2>What we collect</h2>
     <ul>
-      <li><b>Account:</b> your email address (or Google sign-in identity), used only to sign you in. It is never shown on public pages.</li>
+      <li><b>Account:</b> your email address (or Google sign-in identity), used to sign you in and, only if you turn it on, to email you when people respond to your stories. It is never shown on public pages.</li>
       <li><b>Profile:</b> display name, country, languages and an optional photo that you choose to add.</li>
       <li><b>Posts:</b> text, translations, images, audio, sources and the choices you make (licence, audience, whether your name is shown), plus a version history of changes.</li>
       <li><b>Reactions:</b> which stories you marked "Thank you", "I learned something" or "This is my culture too", with your account and the time.</li>
+      <li><b>Notifications:</b> what happened to your stories, whether you read it, your choice about email, and, if you press "Notify me on this phone", the address your browser gives us to reach that phone. Notifications are deleted after 90 days.</li>
       <li><b>Moderation:</b> reports you send, and moderation decisions about your posts.</li>
       <li><b>Technical:</b> basic server logs (time, page requested, errors) kept for security and debugging. Your network address is used in memory to apply request limits; Story Bridge does not store it.</li>
     </ul>
@@ -85,7 +86,7 @@ function Privacy() {
     <ul>
       <li>Drafts and private posts: only you (and the moderator, for a first post under review or a reported post).</li>
       <li>Public posts: anyone. By default a post shows your profile name and photo (or your initials if you have no photo). For a sensitive story you can choose "Community member" instead, and your name and photo stay hidden on that post.</li>
-      <li>Reactions: people who can open a story see how many of each it has. We never show who reacted, not even to the author. You can undo yours at any time.</li>
+      <li>Reactions: people who can open a story see how many of each it has. We never show who reacted, not even to the author, in the app, on a phone or in an email. You can undo yours at any time.</li>
       <li>Your photo, audio and image files are stored privately and delivered only according to these rules.</li>
       <li>So the site keeps working during an outage, our server keeps a saved copy of the public feed and its public photos. When a post is deleted or made private, or an account is deleted, its saved copy is removed the next time the feed refreshes (usually within a minute).</li>
     </ul>
@@ -93,6 +94,8 @@ function Privacy() {
     <ul>
       <li><b>Supabase</b>: database, file storage and sign-in.</li>
       <li><b>Render</b>: hosts the website and server.</li>
+      <li><b>Your browser's push service</b> (Google, Apple, Mozilla or Microsoft): only if you turn on phone notifications; it delivers them. They are encrypted, so the service cannot read them.</li>
+      <li><b>Resend</b>: only if you turn on emails; it receives your address and the message, and delivers it. At most one a day, and every email has a link to stop.</li>
       <li><b>Google</b>: only if you choose "Continue with Google". Fonts are served by Story Bridge itself, not by Google.</li>
       <li><b>Nebius Token Factory, for words to keep</b>: only when an author presses "Find words to keep"; the story text is sent to suggest words. The words an author keeps and their explanations are stored with the story, and are sent with it when it is translated.</li>
       <li><b>Nebius Token Factory, for links between stories</b>: when Nebius is in use, the text of a post that everyone can read is sent, after it is published or when it is opened, to find a story from elsewhere that shares something with it, and to make search by meaning possible. Members-only and private posts are not sent for this. When you press "Search by meaning", your search words are sent and are not saved.</li>
@@ -107,7 +110,7 @@ function Privacy() {
     <h2>Your rights</h2>
     <ul>
       <li>See and correct what you posted, and edit your profile, at any time. Ask us for a copy of your data.</li>
-      <li>Delete a post, or delete your account from your profile, which removes your profile, posts, files and reactions. Deleting a post also removes the reactions to it.</li>
+      <li>Delete a post, or delete your account from your profile, which removes your profile, posts, files, reactions, notifications and connected phones. Deleting a post also removes the reactions to it and the notifications about it.</li>
       <li>Object to how your information is used, or ask us a question, using the contact below.</li>
       <li>If you are in South Africa, the Protection of Personal Information Act (POPIA) applies, and you may complain to the Information Regulator. People elsewhere have the rights given by their own law.</li>
     </ul>
