@@ -534,6 +534,8 @@ async function elder(width, language) {
   check(await page.locator('.elder-questions li').count() === 2 && await page.locator('.elder-questions').isVisible(), `${tag}: the questions are there while recording`);
   if (width === 360) { await record.getByRole('button', { name: 'Stop recording' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `elder-recording-${language}.png`) }); }
   await page.waitForTimeout(1500); await record.getByRole('button', { name: 'Stop recording' }).click(); await record.locator('audio').waitFor();
+  await page.waitForFunction(() => document.querySelector('.record audio')?.readyState >= 1);
+  check(await record.locator('audio').evaluate(audio => Number.isFinite(audio.duration) && audio.duration > 0.5), `${tag}: the recording has a length, so one can move in it`);
   check(await page.evaluate(() => window.heard) === 0 && !await record.locator('.transcript-status').count(), `${tag}: no speech recognition`);
   check(await page.locator('#share-people').inputValue() === 'Synthetic Elder', `${tag}: the person is named`);
   await page.fits(`${tag}: recorder`);
@@ -550,7 +552,7 @@ async function elder(width, language) {
 // A story that is longer than the limit is kept up to there. The recorder here is a stand-in that is quick.
 async function longRecording() {
   const page = await openPage({ user: 'long-recording' });
-  await page.addInitScript(() => { window.MediaRecorder = class { constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; } start() { this.state = 'recording'; this.timer = setInterval(() => this.ondataavailable({ data: new Blob([new Uint8Array(200 * 1024)], { type: 'audio/webm' }) }), 10); } stop() { clearInterval(this.timer); this.state = 'inactive'; setTimeout(() => this.onstop(), 0); } }; });
+  await page.addInitScript(() => { window.MediaRecorder = class { constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; this.audioBitsPerSecond = 80_000_000; } start() { this.state = 'recording'; } stop() { this.state = 'inactive'; setTimeout(() => { this.ondataavailable({ data: new Blob([new Uint8Array(9 * 1024 * 1024)], { type: 'audio/webm' }) }); this.onstop(); }, 0); } }; });
   await page.goto(`${origin}/share`); await page.locator('#share-language').fill('English'); await page.locator('form.form button.primary').click();
   await page.getByRole('button', { name: 'Record voice' }).click(); await page.getByText('stopped by itself').waitFor(); await page.locator('.record audio').waitFor();
   check(await page.locator('.record audio').count() === 1 && !await page.locator('.recording-error').count(), 'recorder: a long recording stops before the limit and is kept');

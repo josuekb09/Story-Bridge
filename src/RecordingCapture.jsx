@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const MAX_BYTES = 10 * 1024 * 1024;
-// Clear for a voice, and about 20 minutes fit in 10 MB. A browser may ignore the number, so the
-// recorder also stops by itself just before the limit: a long story is kept, never thrown away.
-const VOICE_BITS_PER_SECOND = 64_000, STOP_AT_BYTES = MAX_BYTES - 256 * 1024;
-const MICROPHONE_UNAVAILABLE = 'Microphone not available. You can upload an audio file or write your story instead.';
+// Clear for a voice, and about 20 minutes fit in 10 MB. The recorder stops by itself before the limit:
+// a long story is kept, never thrown away. The time comes from the rate the recorder reports, because
+// asking for the sound in pieces, to count its size, gives a file without a duration.
+const VOICE_BITS_PER_SECOND = 64_000;
+const longestMs = recorder => MAX_BYTES * 0.9 * 8 * 1000 / Math.max(VOICE_BITS_PER_SECOND, recorder.audioBitsPerSecond || 128_000);
 
 function formatDuration(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -169,9 +170,6 @@ export default function RecordingCapture({ file, fileKind, saved, disabled = fal
       chunksRef.current = [];
       recorder.ondataavailable = event => {
         if (event.data?.size) chunksRef.current.push(event.data);
-        if (recorder.state === 'recording' && chunksRef.current.reduce((sum, chunk) => sum + chunk.size, 0) >= STOP_AT_BYTES) {
-          setFull(true); setPhase('stopping'); clearTimer(); recorder.stop();
-        }
       };
       recorder.onerror = event => {
         failCapture(recordingError(event.error));
@@ -210,12 +208,16 @@ export default function RecordingCapture({ file, fileKind, saved, disabled = fal
         setPhase('captured');
       };
 
-      recorder.start(1000); // one piece a second, to know the size while recording
+      recorder.start();
+      const longest = longestMs(recorder);
       startTimeRef.current = Date.now();
       setElapsedMs(0);
       setPhase('recording');
       timerRef.current = setInterval(() => {
-        if (startTimeRef.current) setElapsedMs(Date.now() - startTimeRef.current);
+        if (!startTimeRef.current) return;
+        const elapsed = Date.now() - startTimeRef.current;
+        setElapsedMs(elapsed);
+        if (elapsed >= longest && recorder.state === 'recording') { setFull(true); setPhase('stopping'); clearTimer(); recorder.stop(); }
       }, 250);
     } catch (cause) {
       if (permissionTimerRef.current === timeoutId) {
