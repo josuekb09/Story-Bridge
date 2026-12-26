@@ -30,6 +30,7 @@ const SharePage = lazy(() => import('../pages/SharePage.jsx'));
 const ReviewPage = lazy(() => import('../pages/ReviewPage.jsx'));
 const WorkspacePage = lazy(() => import('../pages/WorkspacePage.jsx'));
 const MyStoriesPage = lazy(() => import('../pages/MyStoriesPage.jsx'));
+const CheckersPage = lazy(() => import('../pages/CheckersPage.jsx'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage.jsx'));
 const CulturesPage = lazy(() => import('../pages/CulturesPage.jsx'));
 const SearchPage = lazy(() => import('../pages/SearchPage.jsx'));
@@ -62,6 +63,7 @@ export default function App() {
     if (path === '/mine') return 'mine';
     if (path === '/workspace') return 'workspace';
     if (path === '/notifications') return 'notifications';
+    if (path === '/checkers') return 'checkers';
     if (path === '/profile') return 'profile';
     if (path === '/share') return 'share';
     if (path === '/objects') return 'objects';
@@ -319,7 +321,7 @@ export default function App() {
     if (identityChanged) {
       currentSession.current = sessionKey;
       identityEpoch.current += 1;
-      const initialPublicPage = ['landing','discover','listen','detail','objects','group-record','cultures','search','terms','privacy','guidelines','about','ai','try','start','not-found'].includes(pageRef.current) || pageRef.current.startsWith('object:') ? pageRef.current : ['profile','mine','workspace','notifications','share','admin'].includes(pageRef.current) ? pageRef.current : 'discover';
+      const initialPublicPage = ['landing','checkers','discover','listen','detail','objects','group-record','cultures','search','terms','privacy','guidelines','about','ai','try','start','not-found'].includes(pageRef.current) || pageRef.current.startsWith('object:') ? pageRef.current : ['profile','mine','workspace','notifications','share','admin'].includes(pageRef.current) ? pageRef.current : 'discover';
       const keepPublicObjectRoute = initialPublicPage === 'objects' || initialPublicPage === 'group-record' || initialPublicPage.startsWith('object:');
       const needsWelcome=!!session&&!session.user?.user_metadata?.story_bridge_welcome_completed;
       // Someone who pressed a reaction while signed out goes back to that story. New members answer the welcome page first.
@@ -560,7 +562,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, shareUserId]);
   const notifications = useNotifications(session?.user?.id || '');
-  const policyFooter = <footer className="site-policy-footer"><span>{t('footer.tagline')}</span><nav aria-label={t('policy.navLabel')}><a href="/about">{t('footer.about')}</a><span aria-hidden="true"> · </span><a href="/ai">{t('footer.ai')}</a><span aria-hidden="true"> · </span><a href="/guidelines">{t('policy.guidelines')}</a><span aria-hidden="true"> · </span><a href="/terms">{t('policy.terms')}</a><span aria-hidden="true"> · </span><a href="/privacy">{t('policy.privacy')}</a></nav></footer>;
+  const policyFooter = <footer className="site-policy-footer"><span>{t('footer.tagline')}</span><nav aria-label={t('policy.navLabel')}><a href="/about">{t('footer.about')}</a><span aria-hidden="true"> · </span><a href="/ai">{t('footer.ai')}</a><span aria-hidden="true"> · </span><a href="/checkers">{t('check.footer')}</a><span aria-hidden="true"> · </span><a href="/guidelines">{t('policy.guidelines')}</a><span aria-hidden="true"> · </span><a href="/terms">{t('policy.terms')}</a><span aria-hidden="true"> · </span><a href="/privacy">{t('policy.privacy')}</a></nav></footer>;
   const signInToReact = storyId => { rememberReturnStory(storyId); setShowSignIn(true); window.scrollTo(0, 0); };
   const appHeader = <AppHeader page={page} signedIn={!!session} accountEnabled={!!accountConfig?.account} adminEnabled={adminAccess==='available'} profileName={profileName || savedProfileName} profileAvatar={profileAvatar} onNavigate={navigate} onSignIn={() => setShowSignIn(true)} onSignOut={signOut} onSettings={openSettings} notifications={notifications}/>;
   const mobileNav = <AppMobileNav page={page} onNavigate={navigate}/>;
@@ -875,6 +877,7 @@ export default function App() {
 
       <Suspense fallback={pageLoading}>
       {session && ['discover','listen','mine','notifications'].includes(page) && <EmailQuestion notifications={notifications}/>}
+      {page === 'checkers' && <CheckersPage signedIn={!!session} onSignIn={() => setShowSignIn(true)} onOpenStory={showStory} onEditProfile={() => navigate('profile')}/>}
       {page === 'notifications' && accountConfig.account && <NotificationsPage notifications={notifications} onOpenStory={id => showStory({ id })}/>}
       {page === 'workspace' && accountConfig.account && <WorkspacePage savedProfileName={savedProfileName} profileState={profileState} navigate={navigate} listState={listState} listErrors={listErrors} retryList={retryList} counts={counts} setCollectionFilter={setCollectionFilter} draftStories={draftStories} startReview={startReview}/>}
       {(page === 'listen' || page === 'discover') && <FeedPage accountConfig={accountConfig} onReactSignIn={signInToReact} visibleStories={visibleStories} ownedStoryIds={ownedStoryIds} languageFilter={languageFilter} setLanguageFilter={setLanguageFilter} regionFilter={regionFilter} setRegionFilter={setRegionFilter} audioOnly={audioOnly} setAudioOnly={setAudioOnly} listState={listState} listErrors={listErrors} retryList={retryList} filteredStories={filteredStories} hasMoreStories={!!storiesCursor} storiesMoreLoading={storiesMoreLoading} storiesMoreError={storiesMoreError} loadMoreStories={loadMoreStories} navigate={navigate} translationStoryId={translationStoryId} setTranslationStoryId={setTranslationStoryId} showStory={showStory} transitionTo={transitionTo} signedIn={!!session} onReportSignIn={()=>setShowSignIn(true)} onReported={()=>setToast('Thanks. A moderator will review this.')} onCulture={openCulture}/>}

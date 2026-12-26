@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
+import AdminChecked from '../components/AdminChecked.jsx';
 import PostImage from '../components/PostImage.jsx';
 import '../styles/components/admin.css';
+import '../styles/components/checkers.css';
 
 function dateLabel(value) {
   const date = value ? new Date(value) : null;
@@ -55,7 +57,9 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
     <div className="admin-tabs" role="tablist" aria-label="Moderation queues">
       <button type="button" role="tab" aria-selected={tab==='posts'} onClick={()=>setTab('posts')}>First posts</button>
       <button type="button" role="tab" aria-selected={tab==='reports'} onClick={()=>setTab('reports')}>Reports</button>
+      <button type="button" role="tab" aria-selected={tab==='checked'} onClick={()=>setTab('checked')}>Translations</button>
     </div>
+    {tab==='checked' && <AdminChecked/>}
     {tab==='reports' && <section className="admin-report-queue" aria-label="Open reports">
       {reportsError && <section className="panel" role="alert"><p>{reportsError}</p><button type="button" className="secondary" onClick={loadReports}>Try again</button></section>}
       {reportsBusy && <p role="status">Loading reports…</p>}

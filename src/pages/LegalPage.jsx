@@ -79,6 +79,7 @@ function Privacy() {
       <li><b>Profile:</b> display name, country, languages and an optional photo that you choose to add.</li>
       <li><b>Posts:</b> text, translations, images, audio, sources and the choices you make (licence, audience, whether your name is shown), plus a version history of changes.</li>
       <li><b>Reactions:</b> which stories you marked "Thank you", "I learned something" or "This is my culture too", with your account and the time.</li>
+      <li><b>Translations you check:</b> your version, whether your name may be shown with it, and whether it may be used to measure machine translation. You are asked both each time.</li>
       <li><b>Messages:</b> the short messages you leave under stories, and, for authors, which people you blocked and which stories take no messages.</li>
       <li><b>Notifications:</b> what happened to your stories, whether you read it, your choice about email, and, if you press "Notify me on this phone", the address your browser gives us to reach that phone. Notifications are deleted after 90 days.</li>
       <li><b>Moderation:</b> reports you send, and moderation decisions about your posts.</li>
@@ -113,7 +114,7 @@ function Privacy() {
     <h2>Your rights</h2>
     <ul>
       <li>See and correct what you posted, and edit your profile, at any time. Ask us for a copy of your data.</li>
-      <li>Delete a post, or delete your account from your profile, which removes your profile, posts, files, reactions, messages, notifications and connected phones. Deleting a post also removes the reactions and messages under it and the notifications about it.</li>
+      <li>Delete a post, or delete your account from your profile, which removes your profile, posts, files, reactions, messages, checked translations, notifications and connected phones. Deleting a post also removes the reactions and messages under it and the notifications about it.</li>
       <li>Object to how your information is used, or ask us a question, using the contact below.</li>
       <li>If you are in South Africa, the Protection of Personal Information Act (POPIA) applies, and you may complain to the Information Regulator. People elsewhere have the rights given by their own law.</li>
     </ul>

@@ -9,6 +9,7 @@ import Messages from '../components/Messages.jsx';
 import Reactions from '../components/Reactions.jsx';
 import ReportPostAction from '../components/ReportPostAction.jsx';
 import PostImage from '../components/PostImage.jsx';
+import { useChecker } from '../lib/use-checker.js';
 import { useReactions } from '../lib/use-reactions.js';
 import { translationOriginLabel, useUiLanguage } from '../lib/i18n.js';
 import { shouldShowMachineTranslation } from '../share-validation.js';
@@ -52,6 +53,7 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
   const title = storyTitle(story);
   const publicStory = story.status === 'shared' && story.visibility === 'public';
   const reactions = useReactions([story.id], { enabled: canReact && publicStory, signedIn });
+  const checker = useChecker(signedIn && canReact && publicStory);
   const whoCanSee = audienceLine(story, t);
   const date = story.createdAt && !Number.isNaN(new Date(story.createdAt).getTime()) ? new Date(story.createdAt) : null;
   const showMachineTranslation = shouldShowMachineTranslation(story, uiLanguage);
@@ -122,7 +124,7 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
         </figure>)}
       </section>}
 
-      <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/>{story.text ? <KeptText className="story-text" text={story.text} keeps={story.keeps} author={authorName(story)}/> : <p className="story-text">No written text provided.</p>}{showMachineTranslation && <ReadInMyLanguage story={story} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
+      <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/>{story.text ? <KeptText className="story-text" text={story.text} keeps={story.keeps} author={authorName(story)}/> : <p className="story-text">No written text provided.</p>}{showMachineTranslation && <ReadInMyLanguage story={story} checker={checker} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
 
       {canReact && publicStory && <Reactions storyId={story.id} reactions={reactions} signedIn={signedIn} onSignIn={onReactSignIn}/>}
       {publicStory && story.access !== 'Community only' && onAnswer && <StoryAnswers story={story} title={title} isAuthor={isAuthor} onOpen={onOpenStory} onAnswer={onAnswer}/>}

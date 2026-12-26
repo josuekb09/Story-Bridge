@@ -455,7 +455,51 @@ async function answers(width, language) {
   await Promise.all([page.context().close(), visitor.context().close()]);
 }
 
+// A speaker offers to check, corrects what is on screen, an administrator accepts it, a visitor reads it.
+async function checkers(width, language, target) {
+  const fr = language === 'fr', tag = `checkers at ${width}px in ${language}`, speaker = `check-speaker-${width}`, title = `Needs a speaker ${width}`;
+  const id = await publicStory(`CHECK ${width}. My aunt brought zorali to Mirefu.`, `check-author-${width}`);
+  await call('PUT', `/api/stories/${id}`, { title }, `check-author-${width}`);
+  await call('PUT', '/api/account/profile', { displayName: 'Synthetic Speaker', languages: [target === 'ar' ? 'Arabic' : 'French', 'isiZulu'] }, speaker);
+  const page = await openPage({ user: speaker, width, language });
+  await page.goto(`${origin}/checkers`);
+  await page.locator('.checkers-language select').selectOption(target);
+  const link = page.getByRole('link', { name: title }); await link.waitFor();
+  await page.locator('.check-offer input').check();
+  await page.waitForFunction(() => { const box = document.querySelector('.check-offer input'); return box?.checked && !box.disabled; });
+  check((await call('GET', '/api/account/checker', undefined, speaker)).body.offers === true, `${tag}: the offer is saved`);
+  await page.fits(`${tag}: list`); await page.shot(`checkers-list-${language}`);
+  await link.focus(); await page.keyboard.press('Enter'); await page.waitForURL(`${origin}/stories/${id}`);
+  check(await page.locator('.read-in-language-select').inputValue() === target, `${tag}: the story opens with the chosen language`);
+  await page.locator('.read-in-language-button').click(); await page.locator('.read-in-language-output').waitFor();
+  await page.locator('.check-translation button').click();
+  const box = page.locator('.check-translation textarea');
+  check(/^\(Test translation\)/.test(await box.inputValue()) && await box.getAttribute('dir') === (target === 'ar' ? 'rtl' : 'ltr'), `${tag}: the machine text is the start, in the right direction`);
+  const boxes = page.locator('.check-translation input[type=checkbox]');
+  check(!await boxes.nth(0).isChecked() && !await boxes.nth(1).isChecked(), `${tag}: nothing is agreed in advance`);
+  await box.fill(`Synthetic version ${width} with zorali`);
+  check(await page.locator('.check-translation .kept-lost').count() === 1 && /Mirefu/.test(await page.locator('.check-translation .kept-lost').innerText()), `${tag}: a changed word is named while writing`);
+  await page.fits(`${tag}: form`); await page.shot(`checkers-form-${language}`);
+  if (!fr) await boxes.nth(0).check();
+  await page.locator('.check-translation button.primary').click(); await page.locator('.check-translation [role=status]').waitFor();
+  check((await call('GET', `/api/stories/${id}/checked/${target}`)).body.checked === null, `${tag}: a version that is waiting is not public`);
+  const admin = await openPage({ user: 'admin-user', width });
+  await admin.goto(`${origin}/admin`); await admin.getByRole('tab', { name: 'Translations' }).click();
+  const row = admin.locator('.admin-checked article').filter({ hasText: title }); await row.waitFor();
+  await admin.fits(`${tag}: queue`); await admin.shot(`checkers-admin-${language}`);
+  await row.getByRole('button', { name: 'Accept', exact: true }).click(); await row.waitFor({ state: 'detached' });
+  const visitor = await openPage({ width, language }); await visitor.goto(`${origin}/stories/${id}`);
+  await visitor.locator('.read-in-language-select').selectOption(target); await visitor.locator('.read-in-language-button').click();
+  const shown = visitor.locator('.read-in-language-output'); await shown.getByText(`Synthetic version ${width} with`).waitFor();
+  const words = await shown.innerText();
+  check(words.includes(fr ? 'Vérifié par une personne qui parle la langue' : 'Checked by a speaker') && words.includes('Synthetic Speaker') === !fr, `${tag}: the label is shown, with the name only after a yes`);
+  check(await visitor.locator('.story-detail-original > .story-text').isVisible() && !await visitor.locator('.check-translation').count(), `${tag}: the original stays above, and a visitor has no form`);
+  await visitor.fits(`${tag}: story`); await visitor.shot(`checkers-story-${language}`);
+  await Promise.all([page, admin, visitor].map(item => item.context().close()));
+}
+
 const FLOWS = {
+  checkers: [() => checkers(1280, 'en', 'fr'), () => checkers(360, 'fr', 'ar')],
   images: [images],
   answers: [() => answers(1280, 'en'), () => answers(360, 'fr')],
   messages: [() => messages(1280, 'en'), () => messages(360, 'fr')],
@@ -474,7 +518,12 @@ try {
     await new Promise(resolve => setTimeout(resolve, 150));
   }
   browser = await chromium.launch();
-  const together = names => Promise.all(names.flatMap(name => FLOWS[name]).map(run => run().catch(error => { failures.push(error.message); console.log(`FAIL ${error.message.slice(0, 900)}`); })));
+  // A few at a time: all at once, a small computer stalls for longer than a page may take to answer.
+  const together = async names => {
+    const left = names.flatMap(name => FLOWS[name]);
+    const next = async () => { for (let run = left.shift(); run; run = left.shift()) await run().catch(error => { failures.push(error.message); console.log(`FAIL ${error.message.slice(0, 900)}`); }); };
+    await Promise.all(Array.from({ length: 6 }, next));
+  };
   // Reactions look for their story on the first page of the feed, so no other flow may publish meanwhile.
   await together(only.filter(name => name !== 'reactions'));
   if (only.includes('reactions')) await together(['reactions']);
