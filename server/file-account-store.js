@@ -67,13 +67,19 @@ export function createFileAccountStore(directory) {
     }
     await dropTableRows('stories', ids);
   }
-  const tableFile = table => path.join(directory, `table-${table}.json`);
+  const tableFile = table => table === 'reports' ? reportsFile : path.join(directory, `table-${table}.json`);
   const tables = fileTables({ read: table => read(tableFile(table)), write: (table, rows) => write(tableFile(table), rows), change: serialize });
   // The same cascade for the extra tables: by story ("stories") or by person ("people").
   async function dropTableRows(kind, ids) {
     for (const [table, links] of Object.entries(LOCAL_TABLES)) {
       if (!links[kind]) continue;
       const rows = await read(tableFile(table)), kept = rows.filter(row => !links[kind].some(column => ids.has(row[column])));
+      if (kept.length !== rows.length) await write(tableFile(table), kept);
+    }
+    // What pointed to a message that is now gone.
+    const messages = new Set((await read(tableFile('comments'))).map(row => row.id));
+    for (const [table, isOrphan] of [['notifications', row => row.comment_id && !messages.has(row.comment_id)], ['reports', row => row.target_type === 'comment' && !messages.has(row.target_id)]]) {
+      const rows = await read(tableFile(table)), kept = rows.filter(row => !isOrphan(row));
       if (kept.length !== rows.length) await write(tableFile(table), kept);
     }
   }

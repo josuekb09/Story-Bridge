@@ -21,7 +21,14 @@ const SUPABASE = `
   create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
   alter table storage.objects enable row level security;`;
 
-export async function database({ until = '~', times = 1 } = {}) {
+// Running every migration takes seconds, so it is done once in each test file and then copied.
+let ready;
+export async function database(options) {
+  if (options) return build(options);
+  ready ||= build().then(db => db.dumpDataDir('none'));
+  return new PGlite({ loadDataDir: await ready });
+}
+async function build({ until = '~', times = 1 } = {}) {
   const db = new PGlite();
   await db.exec(SUPABASE);
   for (let round = 0; round < times; round++) for (const name of MIGRATIONS.filter(file => file <= until && !(round && file === RUN_ONCE))) {

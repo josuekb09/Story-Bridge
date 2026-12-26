@@ -19,6 +19,7 @@ import { createStoryTranslator } from './translate-story.js';
 import { createBridges, mountBridges } from './bridge.js';
 import { mountKeepSuggestions } from './keeps.js';
 import { mountReactions } from './reactions.js';
+import { mountMessages } from './messages.js';
 import { createNotifier, mountNotifications } from './notifications.js';
 import { keepsInText, validateKeeps } from '../src/lib/keeps.js';
 
@@ -225,6 +226,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   const notifier = createNotifier({ tables: store.tables, publicStories, emailOf: id => store.contactEmail(id), secret: config.secretKey, ...notifierOptions });
   mountNotifications(app, { notifier, tables: store.tables, guards: { read: [session, limits.notifyRead], write: [session, limits.notify], link: limits.link } });
   if (notifyEvery) notifier.start(notifyEvery);
+  mountMessages(app, { store, publicStories, notifier, isAdmin, scheduleAdminNotify: (...args) => scheduleAdminNotify(...args), guards: { read: [optionalSession, limits.messagesRead], write: [session, limits.message], act: [session, limits.messageAct], report: [session, limits.report], admin: [session, limits.admin] } });
   // Not behind the general write limit: many reactions must never stop someone from saving a story.
   mountReactions(app, { store, onChange: ({ ownerId, storyId, accountId, kind, on }) => {
     const key = `reaction:${storyId}:${accountId}:${kind}`;

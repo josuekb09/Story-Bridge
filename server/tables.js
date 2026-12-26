@@ -14,6 +14,7 @@ const PAGE = 1000; // the most rows PostgREST returns at once
 
 export function supabaseTables(client) {
   const check = ({ data, error }) => {
+    if (error?.code === '22P02') return []; // an id that is not a uuid: nothing has it
     if (error) throw Object.assign(new Error('storage-unavailable', { cause: error }), { code: NOT_MIGRATED.has(error.code) ? 'NOT_MIGRATED' : 'STORAGE' });
     return data;
   };
@@ -59,6 +60,10 @@ const id = () => crypto.randomUUID();
 export const LOCAL_TABLES = {
   notifications: { defaults: () => ({ id: id(), actor_id: null, post_id: null, comment_id: null, detail: '', event_key: null, read_at: null, pushed_at: null, emailed_at: null }), stories: ['post_id'], people: ['user_id', 'actor_id'] },
   notification_settings: { defaults: () => ({ email: false, email_asked_at: null, lang: 'en', last_push_on: '1970-01-01', last_email_on: '1970-01-01' }), people: ['user_id'] },
+  comments: { defaults: () => ({ id: id(), parent_id: null, language: null, is_author_answer: false, edited_at: null, deleted_at: null, state: 'waiting' }), stories: ['post_id'], people: ['user_id'] },
+  messages_off: { defaults: () => ({}), stories: ['story_id'] },
+  message_blocks: { defaults: () => ({ id: id() }), people: ['author_id', 'blocked_id'] },
+  reports: { defaults: () => ({ id: id(), status: 'open', details: null }), people: ['reporter_id'] },
   push_subscriptions: { defaults: () => ({ id: id(), lang: 'en' }), people: ['user_id'] },
 };
 
