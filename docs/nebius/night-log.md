@@ -42,3 +42,24 @@ Décisions :
 - Un message masqué par un administrateur ne peut pas être réaffiché par l'auteur.
 
 Limite : le détecteur de liens reconnaît les adresses courantes, pas toutes les façons de les cacher.
+
+## Phase 3 : partager un récit, et son jumeau — terminée
+
+Branche `night/3-share-and-twin`.
+
+Décisions :
+- L'image est dessinée dans le navigateur ; rien n'est envoyé. L'auteur du partage choisit la phrase et le mot expliqué.
+- Image, WhatsApp et « Répondre par votre récit » n'apparaissent que si une personne non connectée peut ouvrir le récit.
+- Le lien entre deux récits est enregistré avec le brouillon, et montré quand les deux récits sont publics. S'il ne peut pas être enregistré, le récit l'est quand même.
+- Le premier auteur est prévenu une seule fois, sans nom.
+- « Un récit d'ailleurs » s'appelle maintenant « Votre récit a un jumeau » (ou « Ce récit a un jumeau » pour les autres).
+- Aperçus de liens : les photos étaient envoyées en WebP, que WhatsApp peut ne pas afficher. Elles sont maintenant servies en JPEG 1200 × 630 (`/api/stories/:id/preview.jpg`). Sans photo, c'est l'image JPEG du site.
+
+Vérifié : 9 écritures (latin étendu, guèze, arabe, n'ko, tifinagh, adlam, vaï, chinois, mots très longs), textes courts et longs, dans les deux formes ; aucune ligne ne dépasse.
+
+Limites :
+- L'écriture des images dépend des polices de l'appareil pour les écritures non latines : un vieux téléphone peut montrer des carrés vides.
+- Les pages de cultures gardent leur aperçu en WebP.
+- L'aperçu n'a pas été essayé dans WhatsApp lui-même.
+
+Défaut ancien corrigé : si un récit était publié ou retiré pendant le chargement de la liste publique, l'ancienne liste restait affichée jusqu'à 30 secondes, et pouvait remplacer la copie de secours. Un test le vérifie.

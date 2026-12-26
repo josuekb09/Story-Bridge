@@ -80,6 +80,8 @@ from `202611090007_social_layer.sql`, and the buttons stay hidden if that table 
    Before: the bell and the switches are hidden, and nothing is sent.
 5. `supabase/migrations/202701110002_messages.sql`: short messages under a story, blocking, and turning them off.
    Before: the messages are hidden.
+6. `supabase/migrations/202701110003_story_answers.sql`: which story a new story answers.
+   Before: a story is saved without the link.
 
 ## Summary
 
