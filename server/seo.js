@@ -4,6 +4,7 @@
 // JSON-LD for each route, from public data only (the saved public feed and culture list).
 import { LANGUAGES } from '../src/lib/languages.js';
 import { SHOWCASE } from '../src/data/showcase.js';
+import { ELDER_QUESTIONS_REVIEWED } from '../src/lib/elder-questions.js';
 import { hasPlaceholders, loadPassages } from './try-it.js';
 
 export const SITE_ORIGIN = 'https://story-bridge.onrender.com';
@@ -29,6 +30,7 @@ const STATIC_PAGES = {
   '/objects': { title: 'Objects — Story Bridge', description: 'Museum object records, kept separate from community stories, with what is known, uncertain and sourced.' },
   '/about': { title: 'About — Story Bridge', description: 'Why Story Bridge exists, what you can do on it and how it stays safe.' },
   '/ai': { title: 'How we use AI — Story Bridge', description: 'Each AI task on Story Bridge: who runs it, which model, what it does and what it does not do.' },
+  '/ask': { title: 'Questions to ask an elder — Story Bridge', description: 'Open questions to ask a parent or grandparent, to print or share, and a simple way to record the answers with their consent.' },
   '/try': { title: 'What does a translation lose? — Story Bridge', description: 'Compare a plain machine translation with one that keeps the author\'s own words.' },
   '/start': { title: 'Start here — Story Bridge', description: 'Read stories from African cultures in your language, and share one from yours.' },
   '/guidelines': { title: 'Community guidelines — Story Bridge', description: 'How Story Bridge stays respectful, accurate and safe.' },
@@ -38,7 +40,7 @@ const STATIC_PAGES = {
 // Routes the app knows; anything else gets HTTP 404 (the app still shows its own "Page not found").
 const APP_ROUTES = new Set([...Object.keys(STATIC_PAGES), '/listen', '/share', '/mine', '/notifications', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review']);
 // /try stays out of search engines while it still shows placeholder passages.
-const NOINDEX = new Set(['/share', '/mine', '/notifications', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
+const NOINDEX = new Set(['/share', '/mine', '/notifications', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(ELDER_QUESTIONS_REVIEWED ? [] : ['/ask']), ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
 
 export function cultureMeta(id, images = {}) {
   const item = SHOWCASE.find(entry => entry.id === id);
