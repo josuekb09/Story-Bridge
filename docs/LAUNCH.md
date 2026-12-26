@@ -78,6 +78,8 @@ from `202611090007_social_layer.sql`, and the buttons stay hidden if that table 
    Before: kept words cannot be saved, and Nebius translations are remembered in memory only, so they are paid for again after a restart.
 4. `supabase/migrations/202701110001_notifications.sql`: what the bell, phone notifications and emails need.
    Before: the bell and the switches are hidden, and nothing is sent.
+5. `supabase/migrations/202701110002_messages.sql`: short messages under a story, blocking, and turning them off.
+   Before: the messages are hidden.
 
 ## Summary
 

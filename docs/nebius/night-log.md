@@ -27,3 +27,18 @@ Limites :
 - Rien n'a été envoyé pour de vrai. Le service de notification du téléphone est simulé dans les tests : il faut essayer sur un vrai téléphone.
 - Quand le serveur gratuit dort, un message attend son réveil.
 - Les boutons « Sign out », « Edit profile », etc. du profil étaient déjà en anglais seulement.
+
+## Phase 2 : petits messages sous un récit — terminée
+
+Branche `night/2-messages`. L'auteur accepte ou refuse chaque message avant que les autres le voient.
+
+Décisions :
+- 3 messages par personne et par récit, 10 par jour et par compte.
+- Seulement sous les récits que tout le monde peut lire, pas sous ceux réservés aux membres.
+- Une personne refusée ou bloquée n'en est pas informée : son message garde le texte « Seuls vous et l'auteur voyez ce message ». Cela évite les disputes.
+- Bloquer retire aussi les messages de cette personne sous tous les récits de l'auteur. On peut débloquer dans le profil.
+- Quand l'auteur désactive les messages, ils sont tous masqués, puis reviennent s'il les réactive.
+- Les messages signalés ont leur propre liste dans la page d'administration. L'e-mail à l'administrateur ne contient pas le texte du message.
+- Un message masqué par un administrateur ne peut pas être réaffiché par l'auteur.
+
+Limite : le détecteur de liens reconnaît les adresses courantes, pas toutes les façons de les cacher.
