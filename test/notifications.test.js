@@ -249,3 +249,14 @@ test('service worker: shows a push, opens only this site, and still caches as be
   for (const url of ['/stories/one', 'https://evil.test/']) await fire('notificationclick', { notification: { close() {}, data: { url } } });
   assert.deepEqual(opened, ['https://site.test/stories/one', 'https://site.test/notifications']);
 });
+
+test('notifications are deleted after 90 days even when no push or email is set up', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const now = Date.parse('2026-12-28T10:00:00Z'), removed = [];
+  const notifier = createNotifier({ tables: { remove: async (...args) => { removed.push(args); return 0; } }, publicStories: async () => new Map(), env: {}, clock: () => now });
+  assert.deepEqual([notifier.canPush, notifier.canEmail], [false, false]);
+  notifier.start(300_000);
+  t.mock.timers.tick(30_000);
+  await notifier.dispatch();
+  assert.deepEqual(removed, [['notifications', { created_at: { lt: new Date(now - 90 * 86_400_000).toISOString() } }]]);
+});

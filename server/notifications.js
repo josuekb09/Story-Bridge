@@ -193,8 +193,8 @@ export function createNotifier({ tables, publicStories, emailOf = async () => ''
     running ||= round().catch(error => { if (isNotMigrated(error)) quietUntil = clock() + 60 * MINUTE; else console.warn('notifications failed', error?.code || 'unexpected'); }).finally(() => { running = null; });
     return running;
   }
+  // Runs even when nothing can be sent: it also deletes notifications after 90 days, as we promise.
   function start(everyMs) {
-    if (!push && !emailConfigured(env)) return;
     setTimeout(dispatch, 30_000).unref?.();
     setInterval(dispatch, everyMs).unref?.();
   }
