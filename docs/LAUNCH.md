@@ -8,7 +8,7 @@ Each section lists what "done" means; a ticked box carries the commit that did i
 Things only the owner can do (dashboards, money, keys). Everything else is done in code.
 
 **Short checklist, in order of value (details below):**
-1. Apply the two database files under "Owner: apply these migrations" (5 minutes, free). Visit counts are only kept once file 2 is applied.
+1. Done on 26 December 2026: the database files under "Owner: apply these migrations".
 2. Render: deploy only when the checks pass (action H, 1 minute, free).
 3. Supabase: check the sign-in limits (action E, 2 minutes, free).
 4. UptimeRobot: get an email when the site is down (action B, 5 minutes, free).
@@ -66,6 +66,9 @@ GitHub → your profile picture → **Settings** → **Notifications** → make 
 
 Open Supabase → SQL editor → New query, paste the file, Run. Each file is idempotent (safe to run twice).
 The app keeps working before they are applied.
+
+**All three were applied by 26 December 2026.** Nothing is waiting. Reactions need no new file: they use the `reactions` table
+from `202611090007_social_layer.sql`, and the buttons stay hidden if that table is missing.
 
 1. `supabase/migrations/202612090001_feed_indexes.sql`: three indexes for the public feed, "My stories" and the review queue.
    Before: the feed query scans the stories table. Nothing else changes.

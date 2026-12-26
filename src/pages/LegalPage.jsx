@@ -77,6 +77,7 @@ function Privacy() {
       <li><b>Account:</b> your email address (or Google sign-in identity), used only to sign you in. It is never shown on public pages.</li>
       <li><b>Profile:</b> display name, country, languages and an optional photo that you choose to add.</li>
       <li><b>Posts:</b> text, translations, images, audio, sources and the choices you make (licence, audience, whether your name is shown), plus a version history of changes.</li>
+      <li><b>Reactions:</b> which stories you marked "Thank you", "I learned something" or "This is my culture too", with your account and the time.</li>
       <li><b>Moderation:</b> reports you send, and moderation decisions about your posts.</li>
       <li><b>Technical:</b> basic server logs (time, page requested, errors) kept for security and debugging. Your network address is used in memory to apply request limits; Story Bridge does not store it.</li>
     </ul>
@@ -84,6 +85,7 @@ function Privacy() {
     <ul>
       <li>Drafts and private posts: only you (and the moderator, for a first post under review or a reported post).</li>
       <li>Public posts: anyone. By default a post shows your profile name and photo (or your initials if you have no photo). For a sensitive story you can choose "Community member" instead, and your name and photo stay hidden on that post.</li>
+      <li>Reactions: people who can open a story see how many of each it has. We never show who reacted, not even to the author. You can undo yours at any time.</li>
       <li>Your photo, audio and image files are stored privately and delivered only according to these rules.</li>
       <li>So the site keeps working during an outage, our server keeps a saved copy of the public feed and its public photos. When a post is deleted or made private, or an account is deleted, its saved copy is removed the next time the feed refreshes (usually within a minute).</li>
     </ul>
@@ -105,7 +107,7 @@ function Privacy() {
     <h2>Your rights</h2>
     <ul>
       <li>See and correct what you posted, and edit your profile, at any time. Ask us for a copy of your data.</li>
-      <li>Delete a post, or delete your account from your profile, which removes your profile, posts and files.</li>
+      <li>Delete a post, or delete your account from your profile, which removes your profile, posts, files and reactions. Deleting a post also removes the reactions to it.</li>
       <li>Object to how your information is used, or ask us a question, using the contact below.</li>
       <li>If you are in South Africa, the Protection of Personal Information Act (POPIA) applies, and you may complain to the Information Regulator. People elsewhere have the rights given by their own law.</li>
     </ul>

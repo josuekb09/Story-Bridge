@@ -37,6 +37,10 @@ Posts can include people, region, tags, sources, photo credits, a licence and a 
 
 Discover has language and audio filters. Search brings public stories and culture entries together; culture pages show related stories and country languages. Museum object records remain distinct from community stories and identify what is known, uncertain and sourced.
 
+### Reactions
+
+Under a public story, signed-in readers can say "Thank you", "I learned something" or "This is my culture too", and undo it. Everyone who may open the story sees the counts. Nobody sees who reacted, not even the author.
+
 ### Consent & Community Safety
 
 Stories can be public, members-only or private. A new member's first post waits for review. Readers can report a post; moderators can hide it. Terms, Privacy and Community Guidelines explain the rules, and account deletion is available.
