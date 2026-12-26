@@ -14,6 +14,11 @@ export function createFileAccountStore(directory) {
   const postMediaFile = path.join(directory, 'post-media.json');
   const postMediaDir = path.join(directory, 'post-media');
   const reportsFile = path.join(directory, 'account-reports.json');
+  // Nebius tables (see supabase/migrations/202701100001_nebius.sql), one JSON file each.
+  const keepsFile = path.join(directory, 'story-keeps.json');
+  const translationsFile = path.join(directory, 'story-translations.json');
+  const embeddingsFile = path.join(directory, 'story-embeddings.json');
+  const bridgesFile = path.join(directory, 'story-bridges.json');
   let writes = Promise.resolve();
   const serialize = operation => { const next = writes.then(operation, operation); writes = next.catch(() => {}); return next; };
   async function read(file) {
@@ -26,7 +31,29 @@ export function createFileAccountStore(directory) {
     try { await fs.writeFile(temporary, JSON.stringify(value,null,2), { flag:'wx' }); await fs.rename(temporary,file); }
     catch (error) { await fs.rm(temporary,{force:true}); throw new Error('storage-unavailable',{cause:error}); }
   }
+  const upsert = (file, row, sameRow) => serialize(async () => {
+    const rows = await read(file), index = rows.findIndex(sameRow), saved = { ...(index < 0 ? {} : rows[index]), ...row, created_at: new Date().toISOString() };
+    if (index < 0) rows.push(saved); else rows[index] = saved;
+    await write(file, rows);
+    return true;
+  });
+  // What "on delete cascade" does in the database. Call inside serialize().
+  async function dropStoryRows(ids) {
+    for (const [file, belongs] of [[keepsFile, row => ids.has(row.story_id)], [translationsFile, row => ids.has(row.story_id)], [embeddingsFile, row => ids.has(row.story_id)], [bridgesFile, row => ids.has(row.from_id) || ids.has(row.to_id)]]) {
+      const rows = await read(file), kept = rows.filter(row => !belongs(row));
+      if (kept.length !== rows.length) await write(file, kept);
+    }
+  }
   return {
+    async getStoryTranslation(storyId, field, target) { return (await read(translationsFile)).find(row => row.story_id === storyId && row.field === field && row.target === target) || null; },
+    async saveStoryTranslation(row) { return upsert(translationsFile, row, item => item.story_id === row.story_id && item.field === row.field && item.target === row.target); },
+    async listKeeps(storyIds) { const wanted = new Set(storyIds); return (await read(keepsFile)).filter(row => wanted.has(row.story_id)).sort((a, b) => a.sort - b.sort); },
+    async replaceKeeps(storyId, keeps) { return serialize(async () => { const rows = (await read(keepsFile)).filter(row => row.story_id !== storyId); keeps.forEach((keep, sort) => rows.push({ id: crypto.randomUUID(), story_id: storyId, term: keep.term, kind: keep.kind, note: keep.note, sort, created_at: new Date().toISOString() })); await write(keepsFile, rows); return true; }); },
+    async listEmbeddings() { return read(embeddingsFile); },
+    async saveEmbedding(row) { return upsert(embeddingsFile, row, item => item.story_id === row.story_id); },
+    async getBridge(fromId) { return (await read(bridgesFile)).find(row => row.from_id === fromId) || null; },
+    async saveBridge(row) { const { hidden: _hidden, ...rest } = row; return upsert(bridgesFile, rest, item => item.from_id === row.from_id); },
+    async setBridgeHidden(fromId, hidden) { return serialize(async () => { const rows = await read(bridgesFile), row = rows.find(item => item.from_id === fromId); if (!row) return false; row.hidden = hidden; await write(bridgesFile, rows); return true; }); },
     async health() { try { await read(storiesFile); return { db:'ok', storage:'ok' }; } catch { return { db:'down', storage:'down' }; } },
     async listPublic() { return (await read(storiesFile)).filter(row=>row.status==='shared'&&row.visibility==='public'); },
     async listMine(userId) { return (await read(storiesFile)).filter(row=>row.owner_user_id===userId); },
@@ -58,8 +85,8 @@ export function createFileAccountStore(directory) {
     async putProfileAvatar(key,buffer) { await fs.mkdir(avatarDir,{recursive:true});await fs.writeFile(path.join(avatarDir,`${key}.webp`),buffer,{flag:'wx'});return {key,mime:'image/webp'}; },
     async getProfileAvatar(key) { const buffer=await fs.readFile(path.join(avatarDir,`${key}.webp`));return {buffer,mime:'image/webp'}; },
     async removeProfileAvatar(key) { await fs.rm(path.join(avatarDir,`${key}.webp`),{force:true}); },
-    async deleteStory(id,userId) { return serialize(async()=>{const rows=await read(storiesFile);const row=rows.find(item=>item.id===id&&item.owner_user_id===userId);if(!row)return false;if(row.audio_key)await fs.rm(path.join(audioDir,`${row.audio_key}.audio`),{force:true});const media=await read(postMediaFile);for(const item of media.filter(entry=>entry.post_id===id)){await fs.rm(path.join(postMediaDir,`${item.storage_key}.webp`),{force:true});if(item.sha256){await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-640-v1.webp`),{force:true});await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-1280-v1.webp`),{force:true});}}await write(postMediaFile,media.filter(entry=>entry.post_id!==id));await write(storiesFile,rows.filter(item=>item.id!==id));return true;}); },
-    async deleteAccount(userId) { return serialize(async()=>{const stories=await read(storiesFile);const owned=stories.filter(item=>item.owner_user_id===userId);for(const story of owned)if(story.audio_key)await fs.rm(path.join(audioDir,`${story.audio_key}.audio`),{force:true});const ids=new Set(owned.map(story=>story.id));const media=await read(postMediaFile);for(const item of media.filter(entry=>ids.has(entry.post_id))){await fs.rm(path.join(postMediaDir,`${item.storage_key}.webp`),{force:true});if(item.sha256){await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-640-v1.webp`),{force:true});await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-1280-v1.webp`),{force:true});}}await write(postMediaFile,media.filter(entry=>!ids.has(entry.post_id)));await write(storiesFile,stories.filter(item=>item.owner_user_id!==userId));const profiles=await read(profilesFile);const profile=profiles.find(item=>item.user_id===userId);if(profile?.avatar_key)await fs.rm(path.join(avatarDir,`${profile.avatar_key}.webp`),{force:true});await write(profilesFile,profiles.filter(item=>item.user_id!==userId));const reports=await read(reportsFile);await write(reportsFile,reports.filter(item=>item.reporter_id!==userId));return true;}); },
+    async deleteStory(id,userId) { return serialize(async()=>{const rows=await read(storiesFile);const row=rows.find(item=>item.id===id&&item.owner_user_id===userId);if(!row)return false;if(row.audio_key)await fs.rm(path.join(audioDir,`${row.audio_key}.audio`),{force:true});const media=await read(postMediaFile);for(const item of media.filter(entry=>entry.post_id===id)){await fs.rm(path.join(postMediaDir,`${item.storage_key}.webp`),{force:true});if(item.sha256){await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-640-v1.webp`),{force:true});await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-1280-v1.webp`),{force:true});}}await write(postMediaFile,media.filter(entry=>entry.post_id!==id));await write(storiesFile,rows.filter(item=>item.id!==id));await dropStoryRows(new Set([id]));return true;}); },
+    async deleteAccount(userId) { return serialize(async()=>{const stories=await read(storiesFile);const owned=stories.filter(item=>item.owner_user_id===userId);for(const story of owned)if(story.audio_key)await fs.rm(path.join(audioDir,`${story.audio_key}.audio`),{force:true});const ids=new Set(owned.map(story=>story.id));const media=await read(postMediaFile);for(const item of media.filter(entry=>ids.has(entry.post_id))){await fs.rm(path.join(postMediaDir,`${item.storage_key}.webp`),{force:true});if(item.sha256){await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-640-v1.webp`),{force:true});await fs.rm(path.join(postMediaDir,`${item.sha256}-${item.storage_key}-1280-v1.webp`),{force:true});}}await write(postMediaFile,media.filter(entry=>!ids.has(entry.post_id)));await write(storiesFile,stories.filter(item=>item.owner_user_id!==userId));await dropStoryRows(ids);const profiles=await read(profilesFile);const profile=profiles.find(item=>item.user_id===userId);if(profile?.avatar_key)await fs.rm(path.join(avatarDir,`${profile.avatar_key}.webp`),{force:true});await write(profilesFile,profiles.filter(item=>item.user_id!==userId));const reports=await read(reportsFile);await write(reportsFile,reports.filter(item=>item.reporter_id!==userId));return true;}); },
     async listObjectAccess() { const rows=await read(objectsFile); return OBJECT_IDS.map(id=>({id,access:rows.find(item=>item.id===id)?.access||'Public'})); },
     async setObjectAccess(id,access) { if(!OBJECT_IDS.includes(id)||!['Public','Community only'].includes(access))throw new Error('invalid-object-access');return serialize(async()=>{const rows=await read(objectsFile);const row=rows.find(item=>item.id===id);if(row)row.access=access;else rows.push({id,access});await write(objectsFile,rows);return {id,access};}); },
   };
