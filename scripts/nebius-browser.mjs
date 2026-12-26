@@ -250,6 +250,8 @@ async function react(width, language) {
   await page.keyboard.press('Tab'); await page.keyboard.press('Space');
   check(await learned.getAttribute('aria-pressed') === 'true', `${tag}: Tab and Space reach the next one`);
   await page.fits(`${tag}: feed`); await card.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `reactions-feed-${language}-${width}.png`) });
+  // Undone only once it has been saved, or the check below could pass and fail by chance.
+  for (let tries = 0; tries < 100 && !(await reactionsOf(id, user)).mine.includes('learned'); tries++) await page.waitForTimeout(50);
   await learned.click();
   for (let tries = 0; tries < 40 && JSON.stringify((await reactionsOf(id, user)).mine) !== '["thanks"]'; tries++) await page.waitForTimeout(50);
   check(JSON.stringify(await reactionsOf(id, user)) === JSON.stringify({ counts: { thanks: 2, learned: 0, my_culture: 0 }, mine: ['thanks'] }), `${tag}: saved, and the second one undone`);
