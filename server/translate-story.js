@@ -2,13 +2,12 @@
 // to read; it never takes free text. Nebius results are saved and reused until the source changes.
 import crypto from 'node:crypto';
 import { languageCode } from '../src/lib/language-code.js';
-import { checkKept, keepsInText } from '../src/lib/keeps.js';
+import { keepsInText } from '../src/lib/keeps.js';
 import { nebiusOffers } from '../src/lib/nebius-languages.js';
 import { translateLocked } from './ai/locked.js';
 
 export const TRANSLATABLE_FIELDS = ['text', 'translation'];
-// The older providers were always sent at most this much. Nebius gets the whole text in parts.
-const LEGACY_MAX_CHARS = 5000;
+// A longer text is sent in parts.
 export const PART_CHARS = 5000;
 const MEMORY_MAX = 800;
 // Raise this when the translation instructions change, so saved rows are made again.
@@ -50,7 +49,6 @@ export function createStoryTranslator({ ai, store = {} }) {
     for (const part of splitText(text)) {
       if (!part.trim()) { done.push(part); continue; }
       const result = await translateLocked(ai, 'translate', { ...payload, text: part });
-      if (result.provider !== 'nebius') return { result };
       // The model trims its answer; put the spacing between parts back.
       done.push(part.match(/^\s*/)[0] + result.translation + part.match(/\s*$/)[0]);
       for (const { term, ok } of result.kept) kept.set(term, (kept.get(term) ?? true) && ok);
@@ -64,13 +62,6 @@ export function createStoryTranslator({ ai, store = {} }) {
     const saved = await Promise.resolve(store.getStoryTranslation?.(story.id, field, target)).catch(() => null);
     if (saved?.source_hash === hash) { remember(key, saved); return answer(saved, keeps); }
     const made = await translateParts(text, { keeps, source, target, language });
-    // One provider answers the whole text. If an older one stepped in, use it for everything and
-    // do not save it: a saved row always means "Nebius wrote this". Its words are checked too.
-    if (made.result) {
-      const { translation, provider, detected = '' } = splitText(text).length === 1 ? made.result : await ai.legacy('translate', { text: text.slice(0, LEGACY_MAX_CHARS), source, target });
-      const sent = text.slice(0, LEGACY_MAX_CHARS);
-      return withKeeps({ translation, provider, detected, notes: [], kept: checkKept(translation, keepsInText(sent, keeps).map(keep => keep.term)) }, keeps);
-    }
     const row = { story_id: story.id, field, target, source_hash: hash, model: made.model, translation: made.translation, notes: made.notes, kept: made.kept };
     remember(key, row);
     // A reader who already has the translation should not see an error because saving failed.

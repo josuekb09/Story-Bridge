@@ -15,31 +15,31 @@ const KEY = ['not', 'a', 'real', 'key'].join('-');
 const passage = { id: 'p', title: 'Synthetic', author: 'Test Author', permission: 'Synthetic test data', language: 'English', text: 'We brought zorali to Mirefu.', keeps: [{ term: 'zorali', kind: 'food', note: 'Author note' }, { term: 'Mirefu', kind: 'place', note: '' }] };
 
 async function site(t, { list = [passage], env = { AI_PROVIDER: 'nebius', NEBIUS_API_KEY: KEY }, status = 200 } = {}) {
-  const sent = [], old = [];
+  const sent = [];
   const nebius = createNebius({ env, log: () => {}, fetchImpl: async (_url, options) => {
     const body = JSON.parse(options.body); sent.push(body);
     if (status !== 200) return new Response('x', { status });
     const locked = body.response_format.json_schema.name === 'locked_translation';
     return Response.json({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: JSON.stringify(locked ? { translation: 'Nous avons apporté zorali à Mirefu.', notes: [{ term: 'zorali', note: 'Note traduite' }] } : { translation: 'Nous avons apporté du pain à Mirefu.' }) } }], usage: { total_tokens: 10 } });
   } });
-  const ai = createAi({ env, nebius, warn: () => {}, legacy: { translate: async () => { old.push(1); return { translation: 'x', provider: 'google' }; } } });
+  const ai = createAi({ env, nebius });
   const app = express(); app.use(express.json()); mountTry(app, { ai, passages: checkPassages(list) });
   const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const url = `http://127.0.0.1:${server.address().port}/api/try`;
-  return { sent, old, get: async () => (await fetch(url)).json(), run: async body => { const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: response.status, body: await response.json() }; } };
+  return { sent, get: async () => (await fetch(url)).json(), run: async body => { const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: response.status, body: await response.json() }; } };
 }
 const saved = { fr: { plain: 'Du pain à Mirefu.', translation: 'Du zorali à Mirefu.', notes: [], model: 'an-earlier-model' } };
 
 test('both translations are run and compared in code', async t => {
-  const { run, sent, old } = await site(t);
+  const { run, sent } = await site(t);
   const { body } = await run({ passageId: 'p', target: 'fr', keep: [1, 0] });
   assert.deepEqual([body.plainKept, body.kept], [[{ term: 'zorali', ok: false }, { term: 'Mirefu', ok: true }], [{ term: 'zorali', ok: true }, { term: 'Mirefu', ok: true }]]);
   assert.deepEqual(body.notes, [{ term: 'zorali', original: 'Author note', note: 'Note traduite' }, { term: 'Mirefu', original: '', note: '' }]);
   assert.equal(body.saved, false);
   assert.equal(sent.length, 2);
   assert.equal((await run({ passageId: 'p', target: 'fr', keep: [0, 1] })).body.saved, true, 'the same choices are not paid for twice');
-  assert.deepEqual([sent.length, old.length], [2, 0]);
+  assert.equal(sent.length, 2);
 });
 
 test('only our passages, words and languages are accepted, and no text from a visitor is sent', async t => {
@@ -69,7 +69,6 @@ test('when Nebius fails or is off, a saved result or a plain message, and never 
   for (const options of [{ status: 500 }, { env: {} }, { env: { AI_PROVIDER: 'nebius' } }]) {
     const bare = await site(t, options); assert.ok((await bare.run(body)).status >= 500);
     const having = await site(t, { ...options, list: [{ ...passage, saved }] }); assert.equal((await having.run(body)).body.saved, true);
-    assert.deepEqual([bare.old.length, having.old.length], [0, 0]);
   }
   const quick = await site(t, { list: [{ ...passage, saved }] });
   assert.equal((await quick.run({ ...body, savedOnly: true })).body.saved, true);

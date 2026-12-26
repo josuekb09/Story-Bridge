@@ -7,7 +7,7 @@ History of earlier phases lives in `docs/` (`PHASES_C_to_K.md`, `PHASE_L_SOCIAL.
 
 React 19 + Vite 7 SPA (`src/`), Express 5 on Node 24 (`server/`), Supabase (Auth: Google + email code;
 Postgres with RLS; private bucket `story-bridge-audio`), Render free web service auto-deploying `main`,
-Resend for admin email, optional OpenAI translation drafts, Google public endpoint for "Read in".
+Resend for admin email, Nebius Token Factory for every AI task.
 
 ## Commands
 
@@ -39,10 +39,10 @@ After every change: `npm run build && npm test && npm run check:dist-secrets` (+
 `STORY_BACKEND` (`file`|`supabase`), `STORY_AUTH_MODE` (`legacy`|`account`), `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_BUCKET`, `STORY_GOOGLE_SIGN_IN`,
 `STORY_EMAIL_CODE_SIGN_IN`, `STORY_BRIDGE_OBJECT_ADMIN_ID`, `STORY_BRIDGE_ADMIN_IDS`, `STORY_HTTPS`,
-`STORY_TRUST_PROXY`, `RESEND_API_KEY`, `NOTIFY_FROM`, `ADMIN_NOTIFY_EMAIL`, `OPENAI_API_KEY`,
-`OPENAI_TRANSLATION_MODEL`, `OPENAI_TRANSLATION_FALLBACK_MODEL`. The file backend is refused in production.
+`STORY_TRUST_PROXY`, `RESEND_API_KEY`, `NOTIFY_FROM`, `ADMIN_NOTIFY_EMAIL`. The file backend is refused in production.
 
-`AI_PROVIDER` (`nebius`|`legacy`), `NEBIUS_API_KEY` and `NEBIUS_BASE_URL` choose the AI provider.
+`NEBIUS_API_KEY` switches AI on; `AI_PROVIDER=off` switches it off. `NEBIUS_BASE_URL` is optional. No other AI or
+translation service may be called (`test/nebius-only.test.js`).
 `NEBIUS_DAILY_TOKEN_BUDGET` is the most tokens a day (UTC, counted in memory).
 
 ## Rules

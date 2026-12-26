@@ -1,16 +1,15 @@
-// The one entry point for model calls: complete(task, payload).
-// AI_PROVIDER=nebius sends the task to Nebius Token Factory. If Nebius fails for any reason
-// (including no key), the older provider answers instead. The default, legacy, skips Nebius.
-import { readTranslate } from '../read-translate.js';
-import { createTranslationDraftService, TranslationDraftError, TRANSLATION_PROMPT } from '../translation-draft.js';
+// The one entry point for model calls: complete(task, payload). Nebius Token Factory does every
+// task. Without a key, or when it fails, the task fails: no other service is ever asked.
+import { TranslationDraftError, TRANSLATION_PROMPT } from '../translation-draft.js';
 import { findLanguage } from '../../src/lib/languages.js';
 import { validateKeeps } from '../../src/lib/keeps.js';
 import { translateLocked } from './locked.js';
 import { aiError, AppError, createNebius } from './nebius.js';
-import { activeProvider, getTask, requestedProvider, TASK_NAMES } from './providers.js';
+import { activeProvider, getTask, TASK_NAMES } from './providers.js';
 
 export { AppError };
 
+const TRANSLATIONS = ['translate', 'draft'];
 const MAX_OUTPUT_CHARS = 20_000;
 const languageName = value => findLanguage(value)?.name || String(value || '');
 const TRANSLATION_SCHEMA = {
@@ -42,42 +41,20 @@ function translationMessages({ text, source, target, language, keeps, missing })
   ];
 }
 
-export function createAi({ env = process.env, nebius = createNebius({ env }), legacy, warn = console.warn } = {}) {
-  const older = legacy || {
-    translate: payload => readTranslate(payload),
-    draft: (service => async ({ text, source, target }) => ({ translation: await service({ text, originalLanguage: source, targetLanguage: target }), provider: 'openai' }))(createTranslationDraftService()),
-  };
-  let keyWarningShown = false;
-
-  async function withNebius(task, payload) {
+export function createAi({ env = process.env, nebius = createNebius({ env }) } = {}) {
+  // Translation tasks. payload: { text, source, target, language, keeps, missing }. Languages may be
+  // codes or names. keeps are words that must stay unchanged; use server/translate-story.js, which
+  // checks that they did. Returns { translation, provider, model } and, with keeps, notes.
+  async function complete(task, payload) {
+    if (!TRANSLATIONS.includes(task)) throw aiError('AI_UNKNOWN_TASK');
+    if (activeProvider(env) !== 'nebius') throw aiError('AI_OFF');
     const result = await nebius.complete({ task, messages: translationMessages(payload), schema: payload.keeps?.length ? LOCKED_SCHEMA : TRANSLATION_SCHEMA });
     const translation = typeof result.translation === 'string' ? result.translation.trim() : '';
     if (!translation || translation.length > MAX_OUTPUT_CHARS) throw aiError('AI_BAD_RESPONSE');
     return { translation, provider: 'nebius', detected: '', model: getTask(task, env).model, ...(payload.keeps?.length ? { notes: Array.isArray(result.notes) ? result.notes : [] } : {}) };
   }
 
-  // Translation tasks. payload: { text, source, target, language, keeps, missing }. Languages may be
-  // codes or names. keeps are words that must stay unchanged; use server/translate-story.js, which
-  // checks that they did. nebiusOnly skips the older providers, for a second attempt.
-  // Returns { translation, provider }, plus model (and notes, with keeps) for Nebius.
-  async function complete(task, payload) {
-    if (!Object.hasOwn(older, task)) throw aiError('AI_UNKNOWN_TASK');
-    if (requestedProvider(env) !== 'nebius') return older[task](payload);
-    let first;
-    try { return await withNebius(task, payload); }
-    catch (error) { first = error instanceof AppError ? error : aiError('AI_PROVIDER_ERROR'); }
-    if (payload.nebiusOnly) throw first;
-    if (first.code !== 'AI_KEY_MISSING' || !keyWarningShown) warn(`ai: ${task} on nebius failed (${first.code}), using the legacy provider`);
-    if (first.code === 'AI_KEY_MISSING') keyWarningShown = true;
-    try { return await older[task](payload); }
-    catch (error) {
-      // "Not configured" would be the wrong message when Nebius is set up but had a bad moment.
-      if (error?.code === 'AI_NOT_CONFIGURED' && first.code !== 'AI_KEY_MISSING') throw first;
-      throw error;
-    }
-  }
-
-  // Tasks that only Nebius does. Without it they are switched off; nothing older steps in.
+  // The other tasks: the caller writes the messages.
   async function ask(task, request) {
     if (activeProvider(env) !== 'nebius') throw aiError('AI_OFF');
     return nebius.complete({ task, ...request });
@@ -91,18 +68,10 @@ export function createAi({ env = process.env, nebius = createNebius({ env }), le
   // Public facts for the /ai page. Never includes keys or addresses with credentials.
   function status() {
     const active = activeProvider(env);
-    return {
-      active,
-      tasks: TASK_NAMES.map(task => {
-        if (active === 'nebius') return { task, provider: 'Nebius Token Factory', model: getTask(task, env).model, available: true };
-        if (!Object.hasOwn(older, task)) return { task, provider: 'Nebius Token Factory', model: getTask(task, env).model, available: false };
-        if (task === 'draft') return { task, provider: 'OpenAI', model: env.OPENAI_TRANSLATION_MODEL?.trim() || 'gpt-6-luna', available: Boolean(env.OPENAI_API_KEY) };
-        return { task, provider: 'Google Translate, then MyMemory', model: '', available: true };
-      }),
-    };
+    return { active, tasks: TASK_NAMES.map(task => ({ task, provider: 'Nebius Token Factory', model: getTask(task, env).model, available: active === 'nebius' })) };
   }
 
-  return { complete, ask, embed, legacy: (task, payload) => older[task](payload), status };
+  return { complete, ask, embed, status };
 }
 
 const ai = createAi();
@@ -124,6 +93,7 @@ export function createDraftTranslation(run = complete) {
       if (translation.length > 12_000) throw aiError('AI_BAD_RESPONSE');
       return list.keeps.length ? { translation, kept } : translation;
     } catch (error) {
+      if (error?.code === 'AI_OFF') throw new TranslationDraftError('AI_NOT_CONFIGURED', 503, 'AI translation is not configured. You can write the translation yourself.');
       if (error instanceof AppError) throw new TranslationDraftError(error.code, error.status, 'AI translation is temporarily unavailable. Your story has not been saved. You can write the translation yourself or retry.');
       throw error;
     }

@@ -2,7 +2,7 @@
 // with a fake Nebius. It uses the app's own code; only the stories and the storage are stand-ins.
 import OpenAI from 'openai';
 import { createAi } from '../server/ai/index.js';
-import { aiError, createNebius } from '../server/ai/nebius.js';
+import { createNebius } from '../server/ai/nebius.js';
 import { getTask, TASK_NAMES } from '../server/ai/providers.js';
 import { createBridges, embedText, fromElsewhere, isQuote, similarity, SIMILARITY_THRESHOLD } from '../server/bridge.js';
 import { suggestKeeps } from '../server/keeps.js';
@@ -22,13 +22,11 @@ export const STORIES = [
 ];
 const KEEPS = [{ story_id: 'check-1', term: 'zorali', kind: 'food', note: 'A word invented for this check.', sort: 0 }, { story_id: 'check-1', term: 'Mirefu', kind: 'place', note: '', sort: 1 }];
 
-// Nothing older may answer for Nebius here, or a check could pass without it.
-const noFallback = { translate: async () => { throw aiError('AI_PROVIDER_ERROR'); }, draft: async () => { throw aiError('AI_PROVIDER_ERROR'); } };
 function connect({ env, fetchImpl, tokens = RUN_TOKENS }) {
   const settings = { ...env, AI_PROVIDER: 'nebius', NEBIUS_DAILY_TOKEN_BUDGET: String(tokens) };
   const calls = [];
   const nebius = createNebius({ env: settings, fetchImpl, log: line => calls.push(JSON.parse(line)) });
-  return { settings, calls, ai: createAi({ env: settings, nebius, legacy: noFallback, warn: () => {} }) };
+  return { settings, calls, ai: createAi({ env: settings, nebius }) };
 }
 
 // say(line) prints. Returns { passed, failed, tokens }. Never prints the key or a provider's message.

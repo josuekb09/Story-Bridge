@@ -1,51 +1,21 @@
 // "Read in my language": every reader can read any post in any of the languages in lib/languages.js.
 // Owner: Claude (see docs/COLLAB.md).
-// With AI_PROVIDER=nebius the server translates first (/api/read-translate) and the browser asks
-// Google only if the server has no answer. With legacy, the browser goes first, then the server. Output is always labelled as
-// machine translation and never replaces the original. The server keeps Nebius answers so the same
-// text is not paid for twice.
+// The server translates (/api/read-translate) and keeps the answer, so the same text is not paid
+// for twice. The output is always labelled as machine translation and never replaces the original.
+// If there is no answer, a link opens Google Translate in a new tab; nothing is sent until it is pressed.
 import { useEffect, useRef, useState } from 'react';
 import { findLanguage, LANGUAGES } from '../lib/languages.js';
 import { languageCode } from '../lib/language-code.js';
 import { api } from '../lib/api.js';
 import { useUiLanguage } from '../lib/i18n.js';
-import { getAiStatus, usesNebius } from '../lib/ai-status.js';
-import { checkKept, keepsInText } from '../lib/keeps.js';
+import { keepsInText } from '../lib/keeps.js';
 import { nebiusStatus } from '../lib/nebius-languages.js';
 import { authorName } from './AuthorAvatar.jsx';
 import CheckTranslation from './CheckTranslation.jsx';
 import KeptText, { KeptCount } from './KeptText.jsx';
 
-const MAX_CHARS = 5000;
+const MAX_LINK_CHARS = 5000;
 
-// Translate in the reader's own browser first (Google's public endpoint; works from home and
-// mobile networks), then fall back to our server. Chunked so long posts work too.
-function chunks(text, size = 600) {
-  const out = []; let rest = String(text);
-  while (rest.length > size) {
-    let cut = Math.max(rest.lastIndexOf('\n', size), rest.lastIndexOf('. ', size));
-    if (cut < size * 0.4) cut = rest.lastIndexOf(' ', size);
-    if (cut < 1) cut = size;
-    out.push(rest.slice(0, cut + 1)); rest = rest.slice(cut + 1);
-  }
-  if (rest) out.push(rest);
-  return out;
-}
-async function translateInBrowser(text, source, target) {
-  const parts = [];
-  for (const part of chunks(text)) {
-    if (!part.trim()) { parts.push(part); continue; }
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=${encodeURIComponent(source || 'auto')}&tl=${encodeURIComponent(target)}&q=${encodeURIComponent(part)}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
-    if (!res.ok) throw new Error(`google-${res.status}`);
-    const data = await res.json();
-    if (!Array.isArray(data?.[0])) throw new Error('google-shape');
-    parts.push(data[0].map(row => row?.[0] || '').join(''));
-  }
-  const value = parts.join(' ').replace(/ +\n/g, '\n').trim();
-  if (!value) throw new Error('empty');
-  return value;
-}
 // The server is told which story and which of its texts, never the text itself. It checks that
 // this reader may see the story, so the session goes with the request.
 async function translateOnServer(storyId, field, target) {
@@ -101,7 +71,7 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
   if (!text || !String(text).trim()) return null;
 
   const off = nebiusStatus(lang.code) === 'off';
-  const googleUrl = `https://translate.google.com/?sl=${encodeURIComponent(source || 'auto')}&tl=${encodeURIComponent(lang.code)}&op=translate&text=${encodeURIComponent(String(text).slice(0, MAX_CHARS))}`;
+  const googleUrl = `https://translate.google.com/?sl=${encodeURIComponent(source || 'auto')}&tl=${encodeURIComponent(lang.code)}&op=translate&text=${encodeURIComponent(String(text).slice(0, MAX_LINK_CHARS))}`;
 
   async function translate(code = target) {
     const id = ++request.current;
@@ -109,17 +79,8 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
     try {
       let value = field === 'text' && !isPrivate ? await checkedVersion(story, code).catch(() => null) : null;
       if (id !== request.current) return;
-      const server = () => translateOnServer(story.id, field, code);
-      const browser = async () => {
-        const sent = String(text).slice(0, MAX_CHARS), translation = await translateInBrowser(sent, source, code);
-        // This route knows nothing about kept words, so say honestly which ones it changed.
-        const keeps = keepsInText(sent, story.keeps);
-        return { translation, provider: 'google', kept: checkKept(translation, keeps.map(keep => keep.term)), notes: keeps.map(keep => ({ term: keep.term, original: keep.note, note: '' })) };
-      };
       if (!value && nebiusStatus(code) === 'off') { setOutput(null); setState('unchecked'); return; }
-      const [first, second] = value ? [() => value] : usesNebius(await getAiStatus()) ? [server, browser] : [browser, server];
-      try { value = await first(); }
-      catch (error) { console.warn('read-in-my-language: first route failed, trying the other', error?.message); value = await second(); }
+      value ||= await translateOnServer(story.id, field, code);
       if (id !== request.current) return;
       setOutput(value); setState('done');
     } catch (error) {

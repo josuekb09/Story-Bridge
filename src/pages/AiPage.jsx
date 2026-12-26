@@ -1,7 +1,7 @@
 // How we use AI (/ai). Plain English, like the policy pages. The provider and model come from
 // the server, so this page always shows what is running and not what was planned.
 import { useEffect, useState } from 'react';
-import { getAiStatus, usesNebius } from '../lib/ai-status.js';
+import { getAiStatus } from '../lib/ai-status.js';
 import '../styles/components/legal.css';
 
 const TASKS = {
@@ -52,7 +52,7 @@ export default function AiPage() {
         </ul>}
       </section>;
     })}
-    {usesNebius(status) && <p>If Nebius does not answer, reading falls back to Google Translate and then MyMemory, and drafting falls back to OpenAI if it is set up.</p>}
+    <p>No other AI service is used. If Nebius does not answer, readers get the translation already saved, or a link that opens Google Translate in a new tab; nothing is sent to Google unless they press it.</p>
     <section>
       <h2>Turn speech into text while recording</h2>
       <p>If your browser supports it, its own speech recognition suggests a transcript for you to correct; Story Bridge does not run this, and your browser may send the sound to its maker.</p>

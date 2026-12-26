@@ -24,8 +24,7 @@ export function getTask(name, env = process.env) {
   return { task: name, ...TASKS[name], baseURL: env.NEBIUS_BASE_URL?.trim() || DEFAULT_NEBIUS_BASE_URL };
 }
 
-// Only the exact value "nebius" switches providers. Anything else, including a typo, is legacy.
-export const requestedProvider = (env = process.env) => env.AI_PROVIDER?.trim().toLowerCase() === 'nebius' ? 'nebius' : 'legacy';
 export const hasNebiusKey = (env = process.env) => Boolean(env.NEBIUS_API_KEY?.trim());
-// What new requests use right now. Without a key, legacy answers even when nebius is requested.
-export const activeProvider = (env = process.env) => requestedProvider(env) === 'nebius' && hasNebiusKey(env) ? 'nebius' : 'legacy';
+// Nebius is the only provider. A key switches it on. AI_PROVIDER with any value other than
+// "nebius", such as "off" or a typo, switches all AI off without removing the key.
+export const activeProvider = (env = process.env) => hasNebiusKey(env) && ['', 'nebius'].includes((env.AI_PROVIDER || '').trim().toLowerCase()) ? 'nebius' : 'off';

@@ -31,12 +31,11 @@ Existing account-mode configuration:
 - `STORY_EMAIL_CODE_SIGN_IN`
 - `STORY_GOOGLE_SIGN_IN`
 
-Optional server-side translation draft configuration:
+Optional, for AI:
 
-- `OPENAI_API_KEY`
-- `OPENAI_TRANSLATION_MODEL` (optional)
+- `NEBIUS_API_KEY`
 
-Never use a `VITE_` prefix for a server secret. If `OPENAI_API_KEY` is absent, the app should keep working and explain that storytellers can write their own translation. Setting a key may incur API charges and requires the project owner's explicit authorization.
+Never use a `VITE_` prefix for a server secret. Without the key, the app keeps working and storytellers can write their own translation.
 
 ## Live smoke test after the owner authorizes deployment
 
@@ -45,6 +44,6 @@ Never use a `VITE_` prefix for a server secret. If `OPENAI_API_KEY` is absent, t
 3. Edit the AI draft; verify approval clears. Approve the edited draft and save it as a draft. Confirm My stories and Story record label its origin `AI draft approved by the storyteller`.
 4. Review again, explicitly choose public, and publish. Open the story from a signed-out browser and verify original-first reading and translation attribution.
 5. Withdraw the story with confirmation. Confirm a signed-out browser receives no access while the owner can still see it in My stories.
-6. If no OpenAI key is configured, verify Draft with AI shows the recoverable “write the translation yourself” message and that manual translation, save, review, and publication still work.
+6. If no Nebius key is configured, verify Draft with AI shows the recoverable “write the translation yourself” message and that manual translation, save, review, and publication still work.
 
 This smoke test has not been run against a live URL in this session.

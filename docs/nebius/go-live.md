@@ -55,25 +55,26 @@ Render → le service → **Environment**. Ajoutez :
 | Nom | Valeur |
 |---|---|
 | `NEBIUS_API_KEY` | la clé |
-| `AI_PROVIDER` | `nebius` |
+| `AI_PROVIDER` | `nebius` (ou rien : la clé suffit) |
 | `NEBIUS_DAILY_TOKEN_BUDGET` | facultatif ; un nombre de jetons par jour (1 500 000 si elle est absente ; `0` = ne rien dépenser) |
 
 N'ajoutez pas `NEBIUS_BASE_URL` : la bonne adresse est déjà dans le code. Enregistrez ; Render redémarre le site en quelques minutes.
 
 ## 6. Vérifier le site
 
-1. Ouvrez `/ai`. **À voir :** « Nebius Token Factory » et le nom d'un modèle devant chaque tâche. Si vous voyez encore Google, `AI_PROVIDER` ou la clé est absente ou mal écrite.
-2. Ouvrez un récit public, choisissez une langue, touchez « Lire en ». **À voir :** « Traduction automatique par … sur Nebius ». Si l'étiquette ne nomme pas Nebius, Nebius a échoué et l'ancien service a répondu à sa place.
+1. Ouvrez `/ai`. **À voir :** « Nebius Token Factory » et le nom d'un modèle devant chaque tâche, sans « not set up at the moment ». Si vous voyez ces mots, la clé est absente ou mal écrite, ou `AI_PROVIDER` a une autre valeur que `nebius`.
+2. Ouvrez un récit public, choisissez une langue, touchez « Lire en ». **À voir :** « Traduction automatique par … sur Nebius ». Si un message dit que la traduction n'est pas disponible, Nebius n'a pas répondu.
 3. Rechargez et recommencez : la réponse doit être immédiate, car elle est enregistrée.
 4. Commencez un récit et utilisez la recherche de mots à garder. **À voir :** des questions, jamais des explications. Ne publiez pas ce brouillon.
-5. Dans Render → **Logs**, cherchez `nebius_call`. Chaque appel donne la tâche, le modèle, le statut, les jetons et la durée. `ok` est normal. `AI_AUTH` = clé refusée. `AI_BUDGET_SPENT` = budget du jour atteint. Une ligne `using the legacy provider` = l'ancien service a répondu.
+5. Dans Render → **Logs**, cherchez `nebius_call`. Chaque appel donne la tâche, le modèle, le statut, les jetons et la durée. `ok` est normal. `AI_AUTH` = clé refusée. `AI_BUDGET_SPENT` = budget du jour atteint.
 6. Le lendemain, comparez la dépense affichée par Nebius avec ce que vous attendiez.
 
 Un Bridge se prépare à la première visite d'un récit ; il peut prendre quelques secondes, et beaucoup de récits n'en auront pas. C'est voulu.
 
 ## 7. Revenir en arrière
 
-- **Tout de suite :** sur Render, mettez `AI_PROVIDER` à `legacy` et enregistrez. Google, MyMemory et OpenAI répondent de nouveau. Rien n'est perdu : mots gardés, traductions et liens restent dans la base.
+- **Tout de suite :** sur Render, mettez `AI_PROVIDER` à `off` et enregistrez. Toute l'IA s'arrête. Les récits, les traductions déjà enregistrées et celles vérifiées par des personnes restent lisibles ; pour le reste, le lecteur a un lien vers Google Translate.
+- **Retrouver Google, MyMemory et OpenAI :** il faut annuler la pull request qui les a retirés (bouton « Revert » sur GitHub), puis remettre `AI_PROVIDER` à `legacy` et `OPENAI_API_KEY` si elle a été supprimée.
 - **Arrêter la dépense sans rien changer d'autre :** mettez `NEBIUS_DAILY_TOKEN_BUDGET` à `0`.
 - **Si la clé a été vue par quelqu'un :** supprimez-la d'abord dans Nebius, puis créez-en une autre.
 
@@ -81,4 +82,4 @@ Un Bridge se prépare à la première visite d'un récit ; il peut prendre quelq
 
 - `/try` montre encore des passages provisoires. Il faut de vrais passages, avec une permission écrite (`server/try-passages.json`).
 - Aucune langue n'a été notée par un locuteur. Le banc d'essai est prêt : `docs/nebius/bench/README.md`.
-- La pull request « DO NOT MERGE until the Nebius key works on Render » retire Google, MyMemory et OpenAI. Ne la fusionnez qu'après l'étape 6, et après quelques jours sans ligne `using the legacy provider`. Une fois fusionnée, `AI_PROVIDER=legacy` n'est plus un retour en arrière.
+- Sur Render, vous pouvez supprimer `OPENAI_API_KEY`, `OPENAI_TRANSLATION_MODEL` et `OPENAI_TRANSLATION_FALLBACK_MODEL` : plus rien ne les lit. Attendez d'être sûr de ne pas revenir en arrière.

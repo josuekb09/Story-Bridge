@@ -23,9 +23,9 @@ export async function translateLocked(ai, task, { keeps = [], ...payload }) {
   const lost = result => checkKept(result.translation, terms).filter(item => !item.ok).map(item => item.term);
   let best = await ai.complete(task, { ...payload, keeps: present });
   const missing = lost(best);
-  if (missing.length && best.provider === 'nebius') {
+  if (missing.length) {
     try {
-      const second = await ai.complete(task, { ...payload, keeps: present, missing, nebiusOnly: true });
+      const second = await ai.complete(task, { ...payload, keeps: present, missing });
       if (lost(second).length < missing.length) best = second;
     } catch { /* the first answer stands, with its lost words marked */ }
   }

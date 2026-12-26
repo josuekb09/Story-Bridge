@@ -75,6 +75,7 @@ Défaut ancien corrigé : si un récit était publié ou retiré pendant le char
 | 5 | 13 | 275 / 1 | 252 | à vérifier |
 | 6 | 14 | 275 / 1 | 268, et 57 pour `test:browser` | à vérifier |
 | 7 | 15 | 280 / 1 | 268 | à vérifier |
+| 8 | 16, **ne pas fusionner** | 276 / 1 | 268, et 57 pour `test:browser` | à vérifier |
 
 Le test ignoré demande la vraie clé Nebius.
 
@@ -175,3 +176,17 @@ Décisions :
 - Je n'affiche pas de prix en dollars : `prices.json` n'a pas de prix vérifié. L'outil montre les jetons.
 
 Pas testé : **rien n'a été envoyé au vrai Nebius**. Les deux outils ont été essayés avec un faux serveur, y compris clé refusée, mot perdu, modèle absent et citation inexacte.
+
+## Phase 8 : Nebius seulement — préparée, à ne pas fusionner
+
+Branche `night/8-nebius-only`, à part. **Ne la fusionnez qu'une fois la clé vérifiée sur Render** : sans clé, il n'y aurait plus de traduction, sauf celles déjà enregistrées ou vérifiées par une personne.
+
+Retirés : Google Translate et MyMemory (navigateur et serveur), OpenAI, leurs trois variables et l'autorisation de contacter Google dans la CSP. Le lien « Ouvrir dans Google Translate » reste : rien n'est envoyé tant qu'on ne le touche pas. `test/nebius-only.test.js` échoue si l'un de ces services revient.
+
+Décisions :
+- La clé suffit à activer Nebius. `AI_PROVIDER=off` (ou toute autre valeur que `nebius`) coupe toute l'IA sans retirer la clé.
+- Si Nebius ne répond pas : version vérifiée par une personne, sinon traduction enregistrée, sinon le message habituel. Une traduction enregistrée d'une **ancienne version** du récit n'est pas montrée : elle pourrait contenir une phrase que l'auteur a retirée.
+- Le paquet npm `openai` reste : c'est le client de Nebius, qui parle le même langage. Il n'appelle que l'adresse de Nebius.
+- Tests retirés parce qu'ils ne concernaient que les anciens services : `test/read-translate.test.js`, cinq tests du service OpenAI dans `translation-draft.test.js`, un dans `kept-words.test.js`. Ceux sur le passage d'un service à l'autre sont remplacés par « rien d'autre n'est appelé ».
+
+**Question pour les organisateurs :** pendant un enregistrement, la reconnaissance vocale est celle du navigateur. Chrome envoie le son à Google. Ce n'est pas un service appelé par Story Bridge, et `/ai` le dit, mais il faut leur demander si c'est accepté. Elle est déjà coupée pour les enregistrements d'un aîné.
