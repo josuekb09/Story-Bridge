@@ -1,7 +1,7 @@
 // Focused browser checks for CI. Needs a production build (npm run build) and Playwright's
 // Chromium. Starts the server with a synthetic saved feed and no database (no secrets, no
-// network), then runs the public-route smoke test on desktop and phone and the new-visitor
-// flow. Usage: node scripts/ci-browser.mjs [screenshotDir]
+// network), then runs the public-route smoke test on desktop and phone, the new-visitor
+// flow and the Nebius features. Usage: node scripts/ci-browser.mjs [screenshotDir]
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 
@@ -25,6 +25,8 @@ else {
   if (await run('scripts/live-smoke.mjs', [origin, `${shots}/smoke`], { SMOKE_SAVED_FEED: '1' })) failed = true;
   console.log('\n== New visitor (French phone)');
   if (await run('scripts/new-visitor.mjs', [origin, `${shots}/new-visitor`], { NEW_VISITOR_TRANSLATION_OPTIONAL: '1' })) failed = true;
+  console.log('\n== Nebius features (fake Nebius, test sign-in)');
+  if (await run('scripts/nebius-browser.mjs', [`${shots}/nebius`])) failed = true;
 }
 rig.kill();
 console.log(failed ? '\nBrowser checks FAILED' : '\nBrowser checks passed');
