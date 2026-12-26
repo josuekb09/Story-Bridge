@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const MAX_BYTES = 10 * 1024 * 1024;
+// Clear for a voice, and about 20 minutes fit in 10 MB. A browser may ignore the number, so the
+// recorder also stops by itself just before the limit: a long story is kept, never thrown away.
+const VOICE_BITS_PER_SECOND = 64_000, STOP_AT_BYTES = MAX_BYTES - 256 * 1024;
 const MICROPHONE_UNAVAILABLE = 'Microphone not available. You can upload an audio file or write your story instead.';
 
 function formatDuration(milliseconds) {
@@ -47,9 +50,10 @@ function recordingError(error) {
   }
 }
 
-export default function RecordingCapture({ file, fileKind, saved, disabled = false, onChange, onBusyChange, language='', onTranscript=()=>{} }) {
+export default function RecordingCapture({ file, fileKind, saved, disabled = false, onChange, onBusyChange, language='', onTranscript=()=>{}, transcribe = true }) {
   const [phase, setPhase] = useState('ready');
   const [error, setError] = useState('');
+  const [full, setFull] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [previewUrl, setPreviewUrl] = useState('');
   const [mediaDurationMs, setMediaDurationMs] = useState(0);
@@ -116,7 +120,7 @@ export default function RecordingCapture({ file, fileKind, saved, disabled = fal
 
   const startRecording = useCallback(async () => {
     if (busy || disabled || saved) return;
-    setError('');
+    setError(''); setFull(false);
     if (!window.isSecureContext) {
       setError('Microphone access requires localhost or HTTPS. Choose an audio file if recording is unavailable here.');
       return;
@@ -149,8 +153,9 @@ export default function RecordingCapture({ file, fileKind, saved, disabled = fal
       }
       streamRef.current = stream;
 
-      const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-      setTranscriptStatus(SpeechRecognition?'Listening for words…':'Speech transcription is unavailable in this browser. You can type the story or use an audio file.');
+      // Some browsers send speech to their maker to turn it into words, so this can be switched off.
+      const SpeechRecognition=transcribe&&(window.SpeechRecognition||window.webkitSpeechRecognition);
+      if(transcribe)setTranscriptStatus(SpeechRecognition?'Listening for words…':'Speech transcription is unavailable in this browser. You can type the story or use an audio file.');
       if(SpeechRecognition){
         const recognition=new SpeechRecognition();recognitionRef.current=recognition;recognition.lang=/kiswahili|swahili/i.test(language)?'sw-KE':/français|french/i.test(language)?'fr-FR':'en-US';recognition.continuous=true;recognition.interimResults=true;
         recognition.onresult=event=>{let finalText='';for(let i=0;i<event.results.length;i++)if(event.results[i].isFinal)finalText+=event.results[i][0].transcript+' ';if(finalText.trim())onTranscript(finalText.trim())};
@@ -159,11 +164,14 @@ export default function RecordingCapture({ file, fileKind, saved, disabled = fal
         try{recognition.start()}catch{setTranscriptStatus('Transcription could not start. You can type the story while keeping the recording.')}
       }
 
-      const recorder = new window.MediaRecorder(stream);
+      const recorder = new window.MediaRecorder(stream, { audioBitsPerSecond: VOICE_BITS_PER_SECOND });
       recorderRef.current = recorder;
       chunksRef.current = [];
       recorder.ondataavailable = event => {
         if (event.data?.size) chunksRef.current.push(event.data);
+        if (recorder.state === 'recording' && chunksRef.current.reduce((sum, chunk) => sum + chunk.size, 0) >= STOP_AT_BYTES) {
+          setFull(true); setPhase('stopping'); clearTimer(); recorder.stop();
+        }
       };
       recorder.onerror = event => {
         failCapture(recordingError(event.error));
@@ -202,7 +210,7 @@ export default function RecordingCapture({ file, fileKind, saved, disabled = fal
         setPhase('captured');
       };
 
-      recorder.start();
+      recorder.start(1000); // one piece a second, to know the size while recording
       startTimeRef.current = Date.now();
       setElapsedMs(0);
       setPhase('recording');
@@ -222,7 +230,7 @@ export default function RecordingCapture({ file, fileKind, saved, disabled = fal
       if (stream) failCapture(recordingError(cause));
       else { setPhase(file ? 'captured' : 'ready'); setError(MICROPHONE_UNAVAILABLE); }
     }
-  }, [busy, clearTimer, disabled, failCapture, file, onChange, saved, stopTracks]);
+  }, [busy, clearTimer, disabled, failCapture, file, onChange, saved, stopTracks, transcribe]);
 
   const cancelPermissionRequest = () => {
     if (phase !== 'requesting') return;
@@ -290,10 +298,11 @@ export default function RecordingCapture({ file, fileKind, saved, disabled = fal
   const duration = fileKind === 'recording' ? elapsedMs : mediaDurationMs;
 
   return <div className="record">
-    <p className="muted">Recording can produce a browser speech transcript. Review and edit it before saving. Availability and speech handling depend on your browser settings; Story Bridge does not send transcript audio to its own server.</p>
+    {transcribe && <p className="muted">Recording can produce a browser speech transcript. Review and edit it before saving. Availability and speech handling depend on your browser settings; Story Bridge does not send transcript audio to its own server.</p>}
     {transcriptStatus&&<p role="status" className="transcript-status">{transcriptStatus}</p>}
     <div className="recording-status" role="status" aria-live="polite" aria-atomic="true">{status}</div>
     {phase === 'recording' && <span className="muted" role="timer" aria-label={`Recording elapsed ${formatDuration(elapsedMs)}`}>Elapsed: {formatDuration(elapsedMs)}</span>}
+    {full && <p className="notice" role="status">The recording reached the size limit and stopped by itself. Everything up to here is kept. Save it, then record the rest as a second story.</p>}
     {error && <p className="recording-error" role="alert">{error}</p>}
     {phase === 'requesting' && <button type="button" className="secondary" onClick={cancelPermissionRequest}>Cancel</button>}
     {phase === 'recording' && <button type="button" className="secondary" onClick={stopRecording}>Stop recording</button>}

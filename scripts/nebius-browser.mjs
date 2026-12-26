@@ -499,7 +499,66 @@ async function checkers(width, language, target) {
   await Promise.all([page, admin, visitor].map(item => item.context().close()));
 }
 
+// Choose questions, print them, share them, agree, then record while they stay on screen.
+async function elder(width, language) {
+  const fr = language === 'fr', tag = `ask an elder at ${width}px in ${language}`, user = `elder-${width}`;
+  await call('PUT', '/api/account/profile', { displayName: 'Test Family' }, user);
+  const visitor = await openPage({ width, language });
+  await visitor.goto(`${origin}/ask?q=food-1,words-2,nonsense`); await visitor.locator('.ask-consent button').waitFor();
+  check(await visitor.locator('.ask-page input[type=checkbox]:checked').count() === 2, `${tag}: a shared link brings its questions`);
+  check(!await visitor.locator('#ask-name').count(), `${tag}: a visitor is asked to sign in before naming anybody`);
+  await visitor.emulateMedia({ media: 'print' });
+  const printed = await visitor.locator('body').innerText();
+  check(await visitor.locator('.ask-theme:visible').count() === 2 && await visitor.locator('.ask-theme label:visible').count() === 2 && !await visitor.locator('.ask-consent:visible, header:visible, footer:visible, nav:visible').count() && printed.includes(fr ? 'Pensez à une expression' : 'Think of a saying'), `${tag}: only the chosen questions are printed`);
+  await visitor.context().close();
+
+  const page = await openPage({ user, width, language });
+  // Speech recognition would send the voice to the maker of the browser: it must not start here.
+  await page.addInitScript(() => { window.heard = 0; window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.heard += 1; } stop() {} }; });
+  await page.goto(`${origin}/ask`);
+  await page.locator('.ask-theme input').nth(0).focus(); await page.keyboard.press('Space'); await page.locator('.ask-theme input').nth(7).check();
+  check(new URL(page.url()).search === '?q=childhood-1,food-2', `${tag}: the address holds the choice`);
+  const form = page.locator('.ask-consent form');
+  check(await form.locator('input[type=radio]').first().isChecked() && !await form.locator('.ask-agree input').isChecked(), `${tag}: private, and nothing agreed, at first`);
+  await form.locator('button.primary').click(); check(await page.locator('#ask-name').evaluate(element => element === document.activeElement), `${tag}: the missing name is asked for`);
+  await page.locator('#ask-name').fill('Synthetic Elder'); await form.locator('button.primary').click();
+  check(await form.locator('[role=alert]').count() === 1, `${tag}: no recording without agreement`);
+  await form.locator('.ask-agree input').check(); await form.locator('input[type=radio]').nth(1).check();
+  check(!await form.locator('.ask-agree input').isChecked(), `${tag}: a new audience needs a new agreement`);
+  await form.locator('input[type=radio]').first().check(); await form.locator('.ask-agree input').check();
+  await page.fits(`${tag}: page`); await page.shot(`elder-ask-${language}`);
+  await form.locator('button.primary').click(); await page.waitForURL(`${origin}/share`);
+  await page.locator('#share-language').fill('isiZulu'); await page.locator('form.form button.primary').click();
+  const record = page.locator('.record'); await record.getByRole('button', { name: 'Record voice' }).click();
+  await record.getByRole('button', { name: 'Stop recording' }).waitFor();
+  check(await page.locator('.elder-questions li').count() === 2 && await page.locator('.elder-questions').isVisible(), `${tag}: the questions are there while recording`);
+  if (width === 360) { await record.getByRole('button', { name: 'Stop recording' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `elder-recording-${language}.png`) }); }
+  await page.waitForTimeout(1500); await record.getByRole('button', { name: 'Stop recording' }).click(); await record.locator('audio').waitFor();
+  check(await page.evaluate(() => window.heard) === 0 && !await record.locator('.transcript-status').count(), `${tag}: no speech recognition`);
+  check(await page.locator('#share-people').inputValue() === 'Synthetic Elder', `${tag}: the person is named`);
+  await page.fits(`${tag}: recorder`);
+  await page.locator('#share-title').fill('Synthetic recording'); await page.locator('form.form > button.primary').click(); await page.locator('form.form > button.primary').click();
+  const choices = page.locator('input[name=share-audience]');
+  check(await choices.nth(2).isChecked() && !await page.locator('form .notice', { hasText: 'Synthetic Elder' }).count(), `${tag}: private is kept`);
+  await choices.nth(0).check(); check(await page.locator('form .notice', { hasText: 'Synthetic Elder' }).count() === 1, `${tag}: a wider audience asks for a new agreement`); await choices.nth(2).check();
+  await page.locator('#share-consent').check(); await page.locator('form.form button[type=submit]').click(); await page.getByText('Draft saved').first().waitFor();
+  const [mine] = (await call('GET', '/api/mine', undefined, user)).body;
+  check(mine?.audio && mine.visibility === 'private' && mine.people === 'Synthetic Elder' && !mine.text, `${tag}: the recording alone is saved, private`);
+  await page.context().close();
+}
+
+// A story that is longer than the limit is kept up to there. The recorder here is a stand-in that is quick.
+async function longRecording() {
+  const page = await openPage({ user: 'long-recording' });
+  await page.addInitScript(() => { window.MediaRecorder = class { constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; } start() { this.state = 'recording'; this.timer = setInterval(() => this.ondataavailable({ data: new Blob([new Uint8Array(200 * 1024)], { type: 'audio/webm' }) }), 10); } stop() { clearInterval(this.timer); this.state = 'inactive'; setTimeout(() => this.onstop(), 0); } }; });
+  await page.goto(`${origin}/share`); await page.locator('#share-language').fill('English'); await page.locator('form.form button.primary').click();
+  await page.getByRole('button', { name: 'Record voice' }).click(); await page.getByText('stopped by itself').waitFor(); await page.locator('.record audio').waitFor();
+  check(await page.locator('.record audio').count() === 1 && !await page.locator('.recording-error').count(), 'recorder: a long recording stops before the limit and is kept');
+  await page.context().close();
+}
+
 const FLOWS = {
+  elder: [() => elder(1280, 'en'), () => elder(360, 'fr'), longRecording],
   checkers: [() => checkers(1280, 'en', 'fr'), () => checkers(360, 'fr', 'ar')],
   images: [images],
   answers: [() => answers(1280, 'en'), () => answers(360, 'fr')],
@@ -518,7 +577,7 @@ try {
     if (index > 100) throw new Error(`The test server did not start.\n${log.slice(-800)}`);
     await new Promise(resolve => setTimeout(resolve, 150));
   }
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   // A few at a time: all at once, a small computer stalls for longer than a page may take to answer.
   const together = async names => {
     const left = names.flatMap(name => FLOWS[name]);
