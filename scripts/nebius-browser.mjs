@@ -344,6 +344,7 @@ async function notifications(width, language) {
   await bell.focus(); await page.keyboard.press('Enter');
   const learned = page.getByRole('link', { name: fr ? /2 personnes ont appris/ : /2 people learned something/ }); await learned.waitFor();
   check(!/fan-/.test(await page.content()), `${tag}: nobody is named`);
+  check(new URL(page.url()).pathname === '/checkers', `${tag}: the address of the list stays`);
   await page.fits(`${tag}: list`); await page.shot(`notifications-list-${language}`);
   await learned.click(); await page.waitForURL(`${origin}/stories/${id}`);
   await page.waitForFunction(() => document.querySelector('.app-bell-count')?.textContent === '2');
