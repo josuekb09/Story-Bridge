@@ -28,7 +28,7 @@ Each step has its own branch, and each branch starts from the one before it. Mer
 | 3. Safe translation | `nebius/3-safe-translation` | done |
 | 4. Kept Words, author side | `nebius/4-kept-words-author` | done |
 | 5. Kept Words, reader side, `/try` | `nebius/5-kept-words-reader` | done, with placeholder passages |
-| 6. The Bridge | `nebius/6-bridge` | not started |
+| 6. The Bridge | `nebius/6-bridge` | done, threshold not calibrated |
 | 7. Bench tools | `nebius/7-bench` | not started |
 | 8. Nebius only | `nebius/8-nebius-only` | only after a real Nebius call has worked |
 
@@ -71,6 +71,16 @@ Notes, step 5:
 - `/try` works, but `server/try-passages.json` holds three marked placeholders. The owner must supply real passages, the author's name, written permission, and the author's own words to keep. The server refuses a passage without a permission and never spends tokens on a placeholder. While one remains, `/try` is not linked, not in the sitemap and marked noindex.
 - `/try` uses Nebius only, 10 live runs per visitor per hour. With Nebius off it shows a saved result, if the file has one.
 - The unexplained failure from step 4 is explained: on Windows the file store could not replace a file while another request read it. Fixed in `server/file-account-store.js`, with a test. The live site uses Supabase and was not affected.
+
+Notes, step 6:
+- `server/bridge.js` does matching and search. Both use only posts a signed-out visitor can read, and read that list again for every answer.
+- `SIMILARITY_THRESHOLD` (0.55) is a guess marked "not yet calibrated". Set it from the bench.
+- "Country" is read from a story's region when it names a country on the Cultures page. An unknown country does not count as different, so most bridges will come from a difference in language.
+- Bridges need the migration. Without the tables nothing is sent. At most 100 bridges are built a day, so opening many pages cannot use the tokens that translation needs.
+- A story with no match is looked at again after 7 days. Hiding a bridge survives a rebuild.
+- Quotes are checked letter for letter in code. The "reason" sentence cannot be checked in code; the page says no person checked the link.
+- The gist from spec 6.2 is not built: it depends on bench results. The `gist` column stays empty.
+- The CI job for pull request 4 failed once because Google Translate refused GitHub's server in the older "new visitor" check. It is not related to this work, and step 8 removes that call.
 
 ## The idea in one sentence
 
