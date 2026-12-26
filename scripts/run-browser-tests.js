@@ -22,8 +22,13 @@ const requiredEnv = {
 };
 // Windows paths are case-insensitive and shells disagree on the drive letter's case.
 const samePath = (a, b) => process.platform === 'win32' ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
-for (const [key, value] of Object.entries(requiredEnv)) {
-  if (!samePath(process.env[key] || '', value)) throw new Error(`${key} must point inside this project to ${value}`);
+// Temporary files, the npm cache and the browser stay inside the project. Playwright reads its folder
+// when it is imported, so the script starts itself again with the right folders.
+if (Object.entries(requiredEnv).some(([key, value]) => !samePath(process.env[key] || '', value))) {
+  if (process.env.STORY_BROWSER_TESTS_CHILD) throw new Error('The test folders could not be set inside the project.');
+  fs.mkdirSync(requiredEnv.TEMP, { recursive: true });
+  const child = spawn(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, ...requiredEnv, STORY_BROWSER_TESTS_CHILD: '1' } });
+  process.exit(await new Promise(resolve => child.once('exit', code => resolve(code ?? 1)).once('error', () => resolve(1))));
 }
 
 const runId = new Date().toISOString().replace(/[:.]/g, '-');
@@ -49,6 +54,7 @@ const apiOrigin = `http://127.0.0.1:${apiPort}`;
 const webOrigin = `http://127.0.0.1:${webPort}`;
 const buildDir = path.resolve(process.env.STORY_BRIDGE_BUILD_DIR || path.join(root, 'dist'));
 if (!inside(buildDir)) throw new Error('The browser suite build directory must stay inside this project.');
+const STORY_LIST = /\/api\/stories(\?.*)?$/; // the list is asked for page by page
 const results = [];
 const responseBodies = [];
 const urls = [];
@@ -85,7 +91,7 @@ const approvedActionTranslation = 'Approval-action translation is public.';
 const ensure = (condition, message) => { if (!condition) throw new Error(message); };
 const pass = name => { results.push({ name, status: 'PASS' }); process.stdout.write(`PASS ${name}\n`); };
 const record = async (name, fn, prerequisite = true) => {
-  if (focusedScenario === 'account' && !['Isolated test server and storage under .test-data', 'Production server security headers and enforced CSP', 'PWA and sitemap resources have their expected types and cache policy', 'Launch bundled Chromium with isolated A and B contexts', 'Culture directory, detail and grouped client search work', 'Account screens have 375px and 1280px visual evidence'].includes(name)) {
+  if (focusedScenario === 'account' && !['Synthetic audio fixture generation', 'Isolated test server and storage under .test-data', 'Production server security headers and enforced CSP', 'PWA and sitemap resources have their expected types and cache policy', 'Launch bundled Chromium with isolated A and B contexts', 'Culture directory, detail and grouped client search work', 'Account screens have 375px and 1280px visual evidence'].includes(name)) {
     results.push({ name, status: 'NOT EXECUTED', detail: 'Excluded by STORY_TEST_SCENARIOS=account.' }); process.stdout.write(`NOT EXECUTED ${name}\n`); return false;
   }
   if (!prerequisite) { results.push({ name, status: 'NOT TESTED', detail: 'Prerequisite did not pass.' }); process.stdout.write(`NOT TESTED ${name}\n`); return false; }
@@ -208,7 +214,14 @@ async function captureScreen(page, name, width, captureLower = true) {
   ensure(metrics.clippedControls.length === 0, `Clipped or undersized controls at ${width}px: ${metrics.clippedControls.join(', ')}.`);
   ensure(metrics.tinyText.length === 0, `Text below 12px found at ${width}px: ${metrics.tinyText.slice(0,8).map(item=>`${item.selector} (${item.size}px) “${item.text}”`).join('; ')}.`);
   ensure(metrics.mainX >= -1 && metrics.mainRight <= width + 1, `Main content clipped at ${width}px.`);
-  ensure(metrics.navWidth <= width + 1 && (!metrics.navVisible || metrics.appPaddingBottom >= metrics.navHeight - 1), `Bottom navigation has no scroll clearance at ${width}px.`);
+  // Measured at the end of the page, where the fixed bar could hide the last words for good.
+  const clearance = await page.evaluate(async () => {
+    const from = window.scrollY; window.scrollTo(0, document.documentElement.scrollHeight); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const nav = document.querySelector('.app-mobile-nav'), top = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : Infinity;
+    const last = [...document.querySelectorAll('main, .site-policy-footer a')].map(element => element.getBoundingClientRect()).filter(box => box.height).reduce((most, box) => Math.max(most, box.bottom), 0);
+    window.scrollTo(0, from); return { top, last };
+  });
+  ensure(metrics.navWidth <= width + 1 && clearance.last <= clearance.top + 1, `The bottom navigation covers the end of the page at ${width}px (${Math.round(clearance.last)} > ${Math.round(clearance.top)}).`);
   const file = path.join(evidenceDir, `${name}-${width}.png`);
   await page.screenshot({ path: file, animations: 'disabled' });
   if (!captureLower) return { file, metrics };
@@ -651,7 +664,7 @@ try {
     await pageCapture.getByLabel('Language told in').fill('Synthetic recording language');
     await pageCapture.getByRole('button',{name:'Continue to your story'}).click();
     await pageCapture.getByLabel('Post title').fill('Synthetic audio post');
-    await pageCapture.getByLabel('Your story').fill('Synthetic fake-microphone capture for save retry coverage.');
+    await pageCapture.getByRole('textbox',{name:'Your story',exact:true}).fill('Synthetic fake-microphone capture for save retry coverage.');
     await pageCapture.getByRole('button', { name: 'Record voice' }).click();
     await pageCapture.getByRole('status').getByText('Recording.').waitFor();
     await pageCapture.waitForTimeout(1100);
@@ -659,7 +672,7 @@ try {
     await pageCapture.getByRole('status').getByText('Recording captured. Not saved yet.').waitFor();
     await captureWidths(pageCapture, 'record-before-save');
 
-    await pageCapture.route('**/api/stories', async route => {
+    await pageCapture.route(STORY_LIST, async route => {
       if (route.request().method() === 'POST') await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic save failure' }) });
       else await route.continue();
     });
@@ -682,7 +695,7 @@ try {
     });
     ensure(unloadWarning.canceled, 'The beforeunload handler did not request a browser warning for unsaved audio.');
     await captureWidths(pageCapture, 'record-save-failed');
-    await pageCapture.unroute('**/api/stories');
+    await pageCapture.unroute(STORY_LIST);
 
     await pageCapture.getByRole('button', { name: 'Save draft and open review' }).click();
     await pageCapture.getByRole('heading', { name: 'Review your story' }).waitFor();
@@ -723,7 +736,7 @@ try {
     await pageA.getByText('Write your story or add an audio recording.').waitFor();
     await pageA.waitForFunction(() => document.activeElement?.id === 'share-text');
     ensure(await pageA.evaluate(() => document.activeElement?.id) === 'share-text', 'Missing story text did not receive focus.');
-    await pageA.getByLabel('Your story').fill('A synthetic story for checking field-level validation.');
+    await pageA.getByRole('textbox',{name:'Your story',exact:true}).fill('A synthetic story for checking field-level validation.');
     await pageA.getByRole('button',{name:'Continue to translation'}).click();
     ensure(await pageA.getByText(/AI drafts are temporarily unavailable/).isVisible(), 'The disabled AI draft action did not explain the manual translation option.');
     for (const width of [1280, 375]) {
@@ -749,7 +762,7 @@ try {
     await pageA.getByLabel('Language told in').fill('Synthetic original language');
     await pageA.getByRole('button', { name: 'Continue to your story' }).click();
     await pageA.getByLabel('Post title').fill('Synthetic AI translation post');
-    await pageA.getByLabel('Your story').fill('Synthetic original story for the translation draft.');
+    await pageA.getByRole('textbox',{name:'Your story',exact:true}).fill('Synthetic original story for the translation draft.');
     await pageA.getByRole('button', { name: 'Continue to translation' }).click();
     await pageA.getByLabel('Translation language').fill('Synthetic target language');
     const before = (await direct(ownerA, '/api/mine')).body.length;
@@ -805,7 +818,7 @@ try {
     ensure(await pageA.getByRole('button',{name:'Continue to your story'}).isEnabled(),'Custom language entry did not enable the share flow.');
     await pageA.getByRole('button',{name:'Continue to your story'}).click();
     await pageA.getByLabel('Post title').fill('Synthetic browser story');
-    await pageA.getByLabel('Your story').fill(text);
+    await pageA.getByRole('textbox',{name:'Your story',exact:true}).fill(text);
     await pageA.getByLabel(/Or choose an audio file/).setInputFiles(fixturePath);
     await pageA.getByRole('button',{name:'Continue to translation'}).click();
     await pageA.getByLabel('Translation language').fill('English');
@@ -836,14 +849,16 @@ try {
     const list = await direct(ownerB, '/api/stories'); ensure(list.status === 200 && !list.body.some(s => s.id === storyId), 'Draft appeared in public list.');
     ensure((await direct(ownerB, `/api/stories/${storyId}`)).status === 404, 'B read a draft.');
     ensure((await direct(ownerB, `/api/stories/${storyId}/audio`)).status === 404, 'B read draft audio.');
-    let audioAttempts=0;
-    await pageA.route(`**/api/stories/${storyId}/audio`,route=>{audioAttempts++;return audioAttempts===1?route.fulfill({status:503,contentType:'application/json',body:'{}'}):route.continue();});
+    // My stories loads the recording too, so it fails until this test says otherwise.
+    let audioAttempts=0,audioFails=true;
+    await pageA.route(`**/api/stories/${storyId}/audio`,route=>{audioAttempts++;return audioFails?route.fulfill({status:503,contentType:'application/json',body:'{}'}):route.continue();});
     await pageA.getByRole('button', { name: 'Save as draft' }).click(); await pageA.getByRole('heading', { name: 'My stories' }).waitFor();
     await pageA.getByRole('button', { name: 'Review', exact: true }).click(); await pageA.getByRole('heading', { name: 'Review your story' }).waitFor();
     await pageA.getByRole('alert').getByText('Recording could not be loaded.').waitFor();
+    const attemptsBefore=audioAttempts;audioFails=false;
     await pageA.getByRole('alert').getByRole('button',{name:'Retry recording'}).click();
     await pageA.waitForFunction(()=>{const audio=document.querySelector('.audio-player audio');return audio?.readyState>=3;});
-    ensure(audioAttempts===2,'Private audio retry did not issue a second authenticated request.');
+    ensure(audioAttempts===attemptsBefore+1,'Private audio retry did not issue a second authenticated request.');
     pass('Audio: private fetch failure is visible and retry succeeds through owner route');
     await pageA.unroute(`**/api/stories/${storyId}/audio`);
     await clickHeaderMenu(pageA,'My stories'); await pageA.getByRole('heading', { name: 'My stories' }).waitFor();
@@ -1111,7 +1126,7 @@ try {
     observePage(accountPage);
     await accountPage.route('**/api/account/profile', route => route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({display_name:''})}));
     await accountPage.route('**/api/account/claim', route => route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'No unclaimed stories matched this browser token.'})}));
-    await accountPage.route('**/api/stories', route => route.fulfill({status:200,contentType:'application/json',body:'[]'}));
+    await accountPage.route(STORY_LIST, route => route.fulfill({status:200,contentType:'application/json',body:'[]'}));
     await accountPage.route('**/api/mine', route => route.fulfill({status:200,contentType:'application/json',body:'[]'}));
     await accountPage.route('https://story-bridge-test.supabase.co/**', supabaseMock);
     const cspViolations = [];
@@ -1129,7 +1144,7 @@ try {
     }
     pass('Terms, Privacy and guidelines load directly for signed-out visitors');
     const accountResponse = await accountPage.goto(webOrigin, { waitUntil:'domcontentloaded' });
-    ensure((await accountResponse.headerValue('content-security-policy')).includes("connect-src 'self' https://story-bridge-test.supabase.co"), 'The server CSP did not allow the configured Supabase origin.');
+    ensure(/connect-src 'self'[^;]* https:\/\/story-bridge-test\.supabase\.co/.test(await accountResponse.headerValue('content-security-policy')), 'The server CSP did not allow the configured Supabase origin.');
     await accountPage.getByRole('heading',{name:'Share your culture. Learn from every other.'}).waitFor();
     await clickHeaderMenu(accountPage,'Sign in');
     await accountPage.getByRole('heading',{name:'Welcome to Story Bridge'}).waitFor();
@@ -1143,7 +1158,7 @@ try {
     ensure(cspViolations.length === 0, `CSP blocked a request: ${cspViolations.join('; ')}`);
     await captureEvidence('Email code captures at 375px, 768px, and 1280px', async()=>{ const shots=[]; for(const width of [375,768,1280]) { await accountPage.setViewportSize({width,height:900}); const file=path.join(evidenceDir,`account-email-code-${width}.png`); await accountPage.screenshot({path:file,fullPage:true}); shots.push({file,metrics:{width}}); } return shots; });
     await accountPage.close(); await accountContext.close();
-    const googleDisabledContext=await browser.newContext({viewport:{width:1280,height:900}});await googleDisabledContext.route('**/api/account/config',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({account:true,url:'https://story-bridge-test.supabase.co',publishableKey:'sb_publishable_fake_local_test_key_123456',email:true,google:false})}));await googleDisabledContext.route('**/api/stories',route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));await googleDisabledContext.route('https://fonts.googleapis.com/**',route=>route.fulfill({status:200,contentType:'text/css',body:''}));await googleDisabledContext.route('https://fonts.gstatic.com/**',route=>route.fulfill({status:204,body:''}));const googleDisabledPage=await googleDisabledContext.newPage();observePage(googleDisabledPage);await googleDisabledPage.goto(webOrigin,{waitUntil:'domcontentloaded'});await googleDisabledPage.getByRole('heading',{name:'Share your culture. Learn from every other.'}).waitFor();await clickHeaderMenu(googleDisabledPage,'Sign in');await googleDisabledPage.getByRole('heading',{name:'Welcome to Story Bridge'}).waitFor();ensure(await googleDisabledPage.getByRole('button',{name:'Continue with Google'}).count()===0,'Google sign-in was visible while disabled in the server config.');pass('Google button stays hidden when disabled by server config');await googleDisabledContext.close();
+    const googleDisabledContext=await browser.newContext({viewport:{width:1280,height:900}});await googleDisabledContext.route('**/api/account/config',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({account:true,url:'https://story-bridge-test.supabase.co',publishableKey:'sb_publishable_fake_local_test_key_123456',email:true,google:false})}));await googleDisabledContext.route(STORY_LIST,route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));await googleDisabledContext.route('https://fonts.googleapis.com/**',route=>route.fulfill({status:200,contentType:'text/css',body:''}));await googleDisabledContext.route('https://fonts.gstatic.com/**',route=>route.fulfill({status:204,body:''}));const googleDisabledPage=await googleDisabledContext.newPage();observePage(googleDisabledPage);await googleDisabledPage.goto(webOrigin,{waitUntil:'domcontentloaded'});await googleDisabledPage.getByRole('heading',{name:'Share your culture. Learn from every other.'}).waitFor();await clickHeaderMenu(googleDisabledPage,'Sign in');await googleDisabledPage.getByRole('heading',{name:'Welcome to Story Bridge'}).waitFor();ensure(await googleDisabledPage.getByRole('button',{name:'Continue with Google'}).count()===0,'Google sign-in was visible while disabled in the server config.');pass('Google button stays hidden when disabled by server config');await googleDisabledContext.close();
 
     const googleNameContext=await browser.newContext({viewport:{width:1280,height:900}});
     await googleNameContext.route('https://fonts.googleapis.com/**',route=>route.fulfill({status:200,contentType:'text/css',body:''}));await googleNameContext.route('https://fonts.gstatic.com/**',route=>route.fulfill({status:204,body:''}));
@@ -1151,7 +1166,7 @@ try {
     await googleNameContext.addInitScript(tokenValue=>localStorage.setItem('sb-story-bridge-test-auth-token',JSON.stringify({access_token:tokenValue,refresh_token:'synthetic-refresh',token_type:'bearer',expires_at:4102444800,user:{id:'google-name-user',aud:'authenticated',app_metadata:{provider:'google'},user_metadata:{full_name:'Google Profile Name',story_bridge_welcome_completed:true},created_at:'2026-01-01T00:00:00Z'}})),googleNameToken);
     await googleNameContext.route('**/api/account/config',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({account:true,url:'https://story-bridge-test.supabase.co',publishableKey:'sb_publishable_fake_local_test_key_123456',email:true,google:true})}));
     await googleNameContext.route('**/api/account/profile',route=>route.request().method()==='PUT'?route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({display_name:route.request().postDataJSON().displayName,country:'',languages:[]})}):route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({display_name:'',country:'',languages:[],avatar_url:''})}));
-    await googleNameContext.route('**/api/account/claim',route=>route.fulfill({status:409,contentType:'application/json',body:'{}'}));await googleNameContext.route('**/api/stories',route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));await googleNameContext.route('**/api/mine',route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));
+    await googleNameContext.route('**/api/account/claim',route=>route.fulfill({status:409,contentType:'application/json',body:'{}'}));await googleNameContext.route(STORY_LIST,route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));await googleNameContext.route('**/api/mine',route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));
     await googleNameContext.route('https://story-bridge-test.supabase.co/**',supabaseMock);await googleNameContext.route('https://story-bridge-test.supabase.co/auth/v1/user',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'google-name-user',aud:'authenticated',app_metadata:{provider:'google'},user_metadata:{full_name:'Google Profile Name',story_bridge_welcome_completed:true}})}));
     const googleNamePage=await googleNameContext.newPage();observePage(googleNamePage);const googleProfilePut=googleNamePage.waitForRequest(request=>request.url().endsWith('/api/account/profile')&&request.method()==='PUT');
     await googleNamePage.goto(`${webOrigin}/discover`,{waitUntil:'domcontentloaded'});await googleNamePage.getByRole('heading',{name:'Discover'}).waitFor();
@@ -1167,11 +1182,11 @@ try {
     let savedAuthorName='';const authorSaveEvents=[];
     await unnamedShareContext.route('**/api/account/profile',async route=>{if(route.request().method()==='PUT'){const body=route.request().postDataJSON();authorSaveEvents.push('profile');savedAuthorName=body.displayName;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({display_name:savedAuthorName,country:body.country,languages:body.languages})});}return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({display_name:'',country:'',languages:[],avatar_url:''})});});
     await unnamedShareContext.route('**/api/account/claim',route=>route.fulfill({status:409,contentType:'application/json',body:'{}'}));
-    await unnamedShareContext.route('**/api/stories',async route=>{if(route.request().method()==='POST'){authorSaveEvents.push('post');return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({id:'inline-author-story',title:'Inline author test',originalLanguage:'English',text:'Synthetic story text.',status:'draft',visibility:'private',showName:true,storytellerName:savedAuthorName,author:{name:savedAuthorName},versionLog:[],images:[]})});}return route.fulfill({status:200,contentType:'application/json',body:'[]'});});
+    await unnamedShareContext.route(STORY_LIST,async route=>{if(route.request().method()==='POST'){authorSaveEvents.push('post');return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({id:'inline-author-story',title:'Inline author test',originalLanguage:'English',text:'Synthetic story text.',status:'draft',visibility:'private',showName:true,storytellerName:savedAuthorName,author:{name:savedAuthorName},versionLog:[],images:[]})});}return route.fulfill({status:200,contentType:'application/json',body:'[]'});});
     await unnamedShareContext.route('**/api/mine',route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));await unnamedShareContext.route('https://story-bridge-test.supabase.co/**',supabaseMock);await unnamedShareContext.route('https://story-bridge-test.supabase.co/auth/v1/user',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'unnamed-user',aud:'authenticated',app_metadata:{provider:'email'},user_metadata:{story_bridge_welcome_completed:true}})}));
     const unnamedSharePage=await unnamedShareContext.newPage();observePage(unnamedSharePage);await unnamedSharePage.goto(`${webOrigin}/discover`,{waitUntil:'domcontentloaded'});await unnamedSharePage.getByRole('heading',{name:'Discover'}).waitFor();
     await clickAppNavigation(unnamedSharePage,'Share');await unnamedSharePage.getByRole('heading',{name:'Share a story'}).waitFor();
-    await unnamedSharePage.getByLabel('Language told in').fill('English');await unnamedSharePage.getByRole('button',{name:'Continue to your story'}).click();await unnamedSharePage.getByLabel('Post title').fill('Inline author test');await unnamedSharePage.getByLabel('Your story').fill('Synthetic story text.');await unnamedSharePage.getByRole('button',{name:'Continue to translation'}).click();await unnamedSharePage.getByRole('button',{name:'Continue to review'}).click();
+    await unnamedSharePage.getByLabel('Language told in').fill('English');await unnamedSharePage.getByRole('button',{name:'Continue to your story'}).click();await unnamedSharePage.getByLabel('Post title').fill('Inline author test');await unnamedSharePage.getByRole('textbox',{name:'Your story',exact:true}).fill('Synthetic story text.');await unnamedSharePage.getByRole('button',{name:'Continue to translation'}).click();await unnamedSharePage.getByRole('button',{name:'Continue to review'}).click();
     const authorNameInput=unnamedSharePage.getByLabel('Your name as it appears on posts');ensure(await authorNameInput.isVisible(),'The Review step did not ask for a missing profile name.');
     const privacyOptions=unnamedSharePage.locator('.share-privacy-options');ensure(await privacyOptions.locator('summary').innerText()==='Privacy options'&&!(await privacyOptions.evaluate(element=>element.open)),'Privacy options should start collapsed.');await privacyOptions.locator('summary').click();const anonymousChoice=unnamedSharePage.getByRole('checkbox',{name:'Post as Community member'});ensure(await anonymousChoice.isVisible()&&!(await anonymousChoice.isChecked()),'The Community member choice should be visible but unchecked by default.');await anonymousChoice.check();await anonymousChoice.uncheck();
     await unnamedSharePage.getByRole('button',{name:'Save draft and open review'}).click();await unnamedSharePage.getByText('Enter the name you want to appear on your posts.').waitFor();await unnamedSharePage.waitForFunction(()=>document.activeElement?.id==='share-author-name');
@@ -1186,7 +1201,7 @@ try {
     await welcomeContext.addInitScript(tokenValue=>localStorage.setItem('sb-story-bridge-test-auth-token',JSON.stringify({access_token:tokenValue,refresh_token:'synthetic-refresh',token_type:'bearer',expires_at:4102444800,user:{id:'welcome-user',aud:'authenticated',email:'welcome@example.test',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-01-01T00:00:00Z'}})),welcomeToken);
     const welcomePage=await welcomeContext.newPage();observePage(welcomePage);
     await welcomePage.route('**/api/account/claim',route=>route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'No unclaimed stories matched this browser token.'})}));
-    await welcomePage.route('**/api/stories',route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));await welcomePage.route('**/api/mine',route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));
+    await welcomePage.route(STORY_LIST,route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));await welcomePage.route('**/api/mine',route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));
     await welcomePage.route('https://story-bridge-test.supabase.co/**',supabaseMock);
     await welcomePage.route('https://story-bridge-test.supabase.co/auth/v1/user',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'welcome-user',aud:'authenticated',role:'authenticated',email:'welcome@example.test',app_metadata:{provider:'email'},user_metadata:{story_bridge_welcome_completed:true},created_at:'2026-01-01T00:00:00Z',updated_at:new Date().toISOString()})}));
     await welcomePage.goto(webOrigin,{waitUntil:'domcontentloaded'});await welcomePage.getByRole('heading',{name:'Welcome to Story Bridge'}).waitFor();
@@ -1227,7 +1242,7 @@ try {
       {id:'fixture-private',status:'shared',visibility:'private',originalLanguage:'Swahili',text:'Private fixture',audio:false,createdAt:'2026-11-03T00:00:00Z'},
       {id:'fixture-withdrawn',status:'withdrawn',visibility:'public',originalLanguage:'Zulu',text:'Withdrawn fixture',audio:true,createdAt:'2026-11-04T00:00:00Z'},
     ];
-    await profilePage.route('**/api/stories', route => { profileStoriesAttempts++; if(avatarStoryEnabled)return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'avatar-public-story',status:'shared',visibility:'public',showName:true,storytellerName:'Synthetic Public Author',title:'Synthetic public story',text:'A safe fixture for card rendering.',originalLanguage:'English',createdAt:'2026-11-10T00:00:00Z',authorAvatarUrl:'/api/stories/avatar-public-story/author-avatar'},{id:'no-avatar-story',status:'shared',visibility:'public',showName:true,storytellerName:'No Photo Author',title:'Story without a profile photo',text:'A second safe fixture.',originalLanguage:'English',createdAt:'2026-11-09T00:00:00Z'}])}); if(storyRetryStage===0)return route.fulfill({status:503,contentType:'application/json',body:'{}'}); if(storyRetryStage===1)return route.fulfill({status:200,contentType:'application/json',body:'{}'}); return route.fulfill({status:200,contentType:'application/json',body:'[]'}); });
+    await profilePage.route(STORY_LIST, route => { profileStoriesAttempts++; if(avatarStoryEnabled)return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'avatar-public-story',status:'shared',visibility:'public',showName:true,storytellerName:'Synthetic Public Author',title:'Synthetic public story',text:'A safe fixture for card rendering.',originalLanguage:'English',createdAt:'2026-11-10T00:00:00Z',authorAvatarUrl:'/api/stories/avatar-public-story/author-avatar'},{id:'no-avatar-story',status:'shared',visibility:'public',showName:true,storytellerName:'No Photo Author',title:'Story without a profile photo',text:'A second safe fixture.',originalLanguage:'English',createdAt:'2026-11-09T00:00:00Z'}])}); if(storyRetryStage===0)return route.fulfill({status:503,contentType:'application/json',body:'{}'}); if(storyRetryStage===1)return route.fulfill({status:200,contentType:'application/json',body:'{}'}); return route.fulfill({status:200,contentType:'application/json',body:'[]'}); });
     await profilePage.route('**/api/stories/avatar-public-story/author-avatar',route=>route.fulfill({status:200,contentType:'image/svg+xml',body:storyAvatarSvg}));
     await profilePage.route('**/api/mine', route => { profileMineAttempts++; return profileMineAttempts===1 ? route.fulfill({status:503,contentType:'application/json',body:'{}'}) : route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(collectionFixture)}); });
     await profilePage.route('https://story-bridge-test.supabase.co/**', supabaseMock);
@@ -1360,7 +1375,7 @@ try {
     ensure(await livePage.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Cultures'}).isVisible(), 'The mobile Cultures tab is missing.');
     ensure(await livePage.getByRole('link',{name:'Search'}).isVisible(), 'Mobile header is missing search.');
     ensure(await livePage.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'My stories'}).isVisible(), 'The mobile My stories bookmark tab is missing.');
-    ensure(await livePage.getByRole('link',{name:'Notifications'}).count() === 0, 'The retired Notifications link is still visible.');
+    ensure(await livePage.getByRole('link',{name:/^Notifications/}).getAttribute('href') === '/notifications', 'The bell does not lead to the notifications.');
     await livePage.setViewportSize({width:1280,height:900});
     pass('Signed-in home opens Discover');
     await livePage.goto(`${webOrigin}/profile`,{waitUntil:'domcontentloaded'});
@@ -1379,7 +1394,7 @@ try {
     });
     await livePage.getByLabel('Language told in').fill('Synthetic language');
     await livePage.getByRole('button',{name:'Continue to your story'}).click();
-    const typedStory = livePage.getByLabel('Your story');
+    const typedStory = livePage.getByRole('textbox',{name:'Your story',exact:true});
     await typedStory.fill('Keep this typed story after microphone access fails.');
     await livePage.getByRole('button',{name:'Record voice'}).click();
     await livePage.locator('.recording-error').getByText('Microphone not available. You can upload an audio file or write your story instead.').waitFor();
@@ -1490,7 +1505,7 @@ try {
     await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
     await livePage.getByLabel('Language told in').fill('Synthetic identity language');
     await livePage.getByRole('button',{name:'Continue to your story'}).click();
-    await livePage.getByLabel('Your story').fill('Synthetic unsaved text for navigation guard.');
+    await livePage.getByRole('textbox',{name:'Your story',exact:true}).fill('Synthetic unsaved text for navigation guard.');
     const renewedSameUserToken=signTestToken({ sub:'browser-test-user', iss:'https://story-bridge-test.supabase.co/auth/v1', aud:'authenticated', exp:Math.floor(Date.now()/1000)+7200, email:'reader@example.test', jti:'same-user-renewal' }, testSigningKey.privateKey, 'browser-local-key');
     const renewedStorage=await livePage.evaluate(token=>{
       const entry=Object.entries(localStorage).map(([key,value])=>{try{return [key,JSON.parse(value)]}catch{return [key,null]}}).find(([,value])=>value?.access_token&&value?.user?.id==='browser-test-user');
@@ -1500,10 +1515,10 @@ try {
     },renewedSameUserToken);
     ensure(renewedStorage,'Could not prepare the synthetic same-user token renewal.');
     await livePage.waitForTimeout(100);
-    ensure(await livePage.getByLabel('Your story').inputValue()==='Synthetic unsaved text for navigation guard.','Same-user token renewal cleared unsaved story text.');
+    ensure(await livePage.getByRole('textbox',{name:'Your story',exact:true}).inputValue()==='Synthetic unsaved text for navigation guard.','Same-user token renewal cleared unsaved story text.');
     pass('Identity race E: same-user token renewal preserves unsaved creation text');
     const canceledNavigation=await confirmHeaderMenuAction(livePage,'My workspace',false);
-    ensure(canceledNavigation.includes('unsaved changes')&&await livePage.getByLabel('Your story').inputValue()==='Synthetic unsaved text for navigation guard.','Canceling navigation did not preserve create-form text.');
+    ensure(canceledNavigation.includes('unsaved changes')&&await livePage.getByRole('textbox',{name:'Your story',exact:true}).inputValue()==='Synthetic unsaved text for navigation guard.','Canceling navigation did not preserve create-form text.');
     await confirmHeaderMenuAction(livePage,'My workspace',true);
     await livePage.getByRole('heading',{name:'Your storytelling space'}).waitFor();
     await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
@@ -1515,8 +1530,8 @@ try {
     await livePage.getByLabel('Language told in').fill('Synthetic language');
     await livePage.getByRole('button',{name:'Continue to your story'}).click();
     await livePage.getByLabel('Post title').fill('Synthetic signed-in post');
-    await livePage.getByLabel('Your story').fill('A synthetic signed-in draft before editing.');
-    await livePage.getByLabel(/Or choose an audio file/).setInputFiles({name:'synthetic-account-audio.webm',mimeType:'audio/webm',buffer:Buffer.from('synthetic account audio')});
+    await livePage.getByRole('textbox',{name:'Your story',exact:true}).fill('A synthetic signed-in draft before editing.');
+    await livePage.getByLabel(/Or choose an audio file/).setInputFiles(fixturePath);
     await livePage.getByRole('button',{name:'Continue to translation'}).click();
     await livePage.getByRole('button',{name:'Continue to review'}).click();
     await livePage.getByLabel('Your name as it appears on posts').fill('Synthetic signed-in author');
@@ -1552,14 +1567,14 @@ try {
     await livePage.getByLabel('Language told in').fill('Retry language');
     await livePage.getByRole('button',{name:'Continue to your story'}).click();
     await livePage.getByLabel('Post title').fill('Synthetic retry post');
-    await livePage.getByLabel('Your story').fill('Keep this synthetic text after a failed creation.');
+    await livePage.getByRole('textbox',{name:'Your story',exact:true}).fill('Keep this synthetic text after a failed creation.');
     await livePage.getByRole('button',{name:'Continue to translation'}).click();await livePage.getByRole('button',{name:'Continue to review'}).click();await livePage.getByLabel('This is mine, or I have permission from the person telling it.').check();
-    await livePage.route('**/api/stories',route=>route.request().method()==='POST' ? route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic create failure.'})}) : route.continue());
+    await livePage.route(STORY_LIST,route=>route.request().method()==='POST' ? route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic create failure.'})}) : route.continue());
     await livePage.getByRole('button',{name:'Save draft and open review'}).click();
     await livePage.getByRole('alert').getByText('Synthetic create failure.').waitFor();
     ensure(await livePage.getByText('Keep this synthetic text after a failed creation.',{exact:true}).isVisible(),'Failed creation cleared its text from the review step.');
     pass('Story A: failed creation retains entered text for retry');
-    await livePage.unroute('**/api/stories');
+    await livePage.unroute(STORY_LIST);
     await confirmHeaderMenuAction(livePage,'My stories',true);
     await livePage.getByRole('heading',{name:'My stories'}).waitFor();
     const savedPostCard=livePage.locator('.mine-card').filter({hasText:'Synthetic language'});
