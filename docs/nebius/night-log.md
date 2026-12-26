@@ -75,6 +75,7 @@ Défaut ancien corrigé : si un récit était publié ou retiré pendant le char
 | 5 | 13 | 275 / 1 | 252 | à vérifier |
 | 6 | 14 | 275 / 1 | 268, et 57 pour `test:browser` | à vérifier |
 | 7 | 15 | 280 / 1 | 268 | à vérifier |
+| 9 | 17 | 280 / 1 | 268 | à vérifier |
 
 Le test ignoré demande la vraie clé Nebius.
 
@@ -175,3 +176,16 @@ Décisions :
 - Je n'affiche pas de prix en dollars : `prices.json` n'a pas de prix vérifié. L'outil montre les jetons.
 
 Pas testé : **rien n'a été envoyé au vrai Nebius**. Les deux outils ont été essayés avec un faux serveur, y compris clé refusée, mot perdu, modèle absent et citation inexacte.
+
+## Phase 9 : documents pour la soumission — terminée
+
+Branche `night/9-submission`, qui part de la phase 7. Documents seulement.
+
+- `docs/nebius/nebius-submission.md` : un tableau dit, pour chaque affirmation, si elle est prouvée ou ce qu'elle attend (la clé, ou des personnes).
+- Vidéo : 2 min 35 s, environ 200 mots, deux choses seulement : les mots à garder et le Bridge. La recherche par le sens et le tableau du banc d'essai n'y sont plus.
+- Réponses aux questions de Nebius : un brouillon à partir de ce qui s'est vraiment passé, avec des crochets pour ce qui demande la clé.
+- La liste de tout ce qui demande un vrai récit, une permission ou un locuteur.
+
+À relire par vous :
+- La phrase sur les outils d'IA (Codex avant le concours, Claude Code depuis). Elle doit rester cohérente avec la soumission de novembre.
+- Le règlement demande que tout passe par Nebius : la pull request 16 devra donc être fusionnée avant de soumettre.
