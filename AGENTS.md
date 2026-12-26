@@ -43,9 +43,12 @@ After every change: `npm run build && npm test && npm run check:dist-secrets` (+
 `OPENAI_TRANSLATION_MODEL`, `OPENAI_TRANSLATION_FALLBACK_MODEL`. The file backend is refused in production.
 
 `AI_PROVIDER` (`nebius`|`legacy`), `NEBIUS_API_KEY` and `NEBIUS_BASE_URL` choose the AI provider.
+`NEBIUS_DAILY_TOKEN_BUDGET` is the most tokens a day (UTC, counted in memory).
 
 ## Rules
 
+- `/api/read-translate` takes a story id, never text. Any new route that costs credit must also refuse free text
+  from visitors, or need an account and a limit.
 - Every model call made by the server goes through `server/ai/index.js`. Nebius models are named only in
   `server/ai/providers.js`. Never import `server/` from `src/`.
 - Current plan (Nebius hackathon): `docs/nebius/nebius-plan.md`.

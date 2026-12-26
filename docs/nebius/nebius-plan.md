@@ -25,7 +25,7 @@ Each step has its own branch, and each branch starts from the one before it. Mer
 |---|---|---|
 | 1. AI layer, `/ai`, licence | `nebius/stage-1` | done, pull request 1 |
 | 2. Foundations: tag, `BEFORE.md`, smoke script | `nebius/2-foundations` | done |
-| 3. Safe translation | `nebius/3-safe-translation` | not started |
+| 3. Safe translation | `nebius/3-safe-translation` | done |
 | 4. Kept Words, author side | `nebius/4-kept-words-author` | not started |
 | 5. Kept Words, reader side, `/try` | `nebius/5-kept-words-reader` | not started |
 | 6. The Bridge | `nebius/6-bridge` | not started |
@@ -41,12 +41,20 @@ node --env-file=.env --test test/ai.test.js
 
 Notes, step 1:
 - MIT licence, `server/ai/` with Nebius behind `AI_PROVIDER` (default `legacy`), the `/ai` page, tests.
-- Do not set `AI_PROVIDER=nebius` on Render before step 3 is merged. Until then `/api/read-translate` accepts any text from anyone, so strangers could spend credit.
+- Do not set `AI_PROVIDER=nebius` on Render before step 3 is merged. Before that, `/api/read-translate` accepts any text from anyone, so strangers could spend credit.
 - Google, MyMemory and OpenAI are still in the code as fallbacks. The rules require hosted inference to go through Token Factory, so step 8 removes them before submitting.
 
 Notes, step 2:
 - The tag `before-nebius` is on `64aaabb` and is on GitHub. `BEFORE.md` was written from the code at that tag.
 - `npm test` does not load `.env`, so the one test that needs a key is skipped there. Use the command above.
+
+Notes, step 3:
+- `/api/read-translate` takes `{ storyId, field, target }`. Free text gets HTTP 400. The access rule is the one for opening a story, and it is tested for private, pending, withdrawn, members-only and restricted-object stories.
+- The owner must apply `supabase/migrations/202701100001_nebius.sql`. It holds all four tables, with `field` in the key of `story_translations`, `hidden` on `story_bridges`, and a null `to_id` meaning "nothing fitted". Before that, translations are remembered in memory only.
+- The token budget holds the most a call could use before sending it, so parallel calls cannot pass the limit together. It is in memory and resets at midnight UTC or on a restart.
+- In legacy mode the browser still calls Google first, as before. Step 8 removes that.
+- Authors see a notice before "Read in" sends a story that is not public.
+- New interface text uses keys starting with `nebius.`, in English and French only. Other languages fall back to English.
 
 ## The idea in one sentence
 
@@ -76,7 +84,7 @@ Checked in the repo at `64aaabb` (10 Dec 2026).
 | "Read in" calls unofficial Google endpoints, then MyMemory. "Draft with AI" calls OpenAI | Likely conflicts with the Token Factory rule. Remove both. |
 | No LICENSE file | Entry would fail the requirements. Fix first. |
 | 8 public stories on 11 Nov, in English and French only | Search and recommendations have nothing to work on. This is the biggest risk. |
-| `/api/read-translate` accepts any text from anyone | With a paid key behind it, strangers could spend your credits. Must accept story ids only. |
+| `/api/read-translate` accepted any text from anyone (fixed in step 3) | With a paid key behind it, strangers could spend your credits. Must accept story ids only. |
 | New accounts wait for review; sign-in needs an emailed code | A judge cannot try the author side. A no-login `/try` page is needed. |
 | 141 of 141 tests pass after `npm run build` | Good base. Run the build before the tests. |
 

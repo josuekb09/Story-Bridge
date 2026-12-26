@@ -160,6 +160,8 @@ The browser displays public stories and sends account requests to Express. The s
 
 The server's AI calls go through `server/ai/`. `AI_PROVIDER=nebius` sends them to Nebius Token Factory; the default, `legacy`, keeps the providers in the diagram. If Nebius fails or has no key, the legacy provider answers. The public page [/ai](https://story-bridge.onrender.com/ai) shows which provider is in use.
 
+A reader's request names a story (`POST /api/read-translate { storyId, field, target }`); the server refuses free text and checks that this reader may see the story. Nebius translations are saved in `story_translations` and made again when the story changes. A daily token budget limits what can be spent.
+
 ## Run locally
 
 Requires Node.js 24.x and npm.
@@ -185,6 +187,7 @@ SUPABASE_BUCKET
 AI_PROVIDER               (optional, nebius or legacy, default legacy)
 NEBIUS_API_KEY            (server only)
 NEBIUS_BASE_URL           (optional, default https://api.tokenfactory.nebius.com/v1/)
+NEBIUS_DAILY_TOKEN_BUDGET (optional, default 1500000 tokens a day)
 STORY_EMAIL_CODE_SIGN_IN
 STORY_GOOGLE_SIGN_IN
 OPENAI_API_KEY
