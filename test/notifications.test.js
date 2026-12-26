@@ -257,6 +257,6 @@ test('notifications are deleted after 90 days even when no push or email is set 
   assert.deepEqual([notifier.canPush, notifier.canEmail], [false, false]);
   notifier.start(300_000);
   t.mock.timers.tick(30_000);
-  await notifier.dispatch();
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(removed, [['notifications', { created_at: { lt: new Date(now - 90 * 86_400_000).toISOString() } }]]);
 });
