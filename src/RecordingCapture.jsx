@@ -6,6 +6,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 // asking for the sound in pieces, to count its size, gives a file without a duration.
 const VOICE_BITS_PER_SECOND = 64_000;
 const longestMs = recorder => MAX_BYTES * 0.9 * 8 * 1000 / Math.max(VOICE_BITS_PER_SECOND, recorder.audioBitsPerSecond || 128_000);
+const MICROPHONE_UNAVAILABLE = 'Microphone not available. You can upload an audio file or write your story instead.';
 
 function formatDuration(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));

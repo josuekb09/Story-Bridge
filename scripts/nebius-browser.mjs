@@ -559,8 +559,18 @@ async function longRecording() {
   await page.context().close();
 }
 
+async function refusedMicrophone() {
+  const page = await openPage({ user: 'refused-microphone' });
+  await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('refused', 'NotAllowedError'); }; });
+  await page.goto(`${origin}/share`); await page.locator('#share-language').fill('English'); await page.locator('form.form button.primary').click();
+  await page.getByRole('button', { name: 'Record voice' }).click();
+  await page.locator('.recording-error').getByText('Microphone not available').waitFor();
+  check(await page.getByRole('button', { name: 'Record voice' }).isEnabled(), 'recorder: a refused microphone is explained, and one can try again');
+  await page.context().close();
+}
+
 const FLOWS = {
-  elder: [() => elder(1280, 'en'), () => elder(360, 'fr'), longRecording],
+  elder: [() => elder(1280, 'en'), () => elder(360, 'fr'), longRecording, refusedMicrophone],
   checkers: [() => checkers(1280, 'en', 'fr'), () => checkers(360, 'fr', 'ar')],
   images: [images],
   answers: [() => answers(1280, 'en'), () => answers(360, 'fr')],
