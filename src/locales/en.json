@@ -138,5 +138,6 @@
  "signin.dismiss": "Dismiss",
  "signin.googleError": "Google sign-in could not be started. Try again later.",
  "footer.about": "About",
- "footer.ai": "How we use AI"
+ "footer.ai": "How we use AI",
+ "nebius.privateRead": "This story is not public. Pressing “Read in” sends its text to the translation service named on the “How we use AI” page."
 }

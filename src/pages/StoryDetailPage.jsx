@@ -115,7 +115,7 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
         </figure>)}
       </section>}
 
-      <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/><p className="story-text">{story.text || 'No written text provided.'}</p>{showMachineTranslation && <ReadInMyLanguage text={story.text} sourceLanguage={story.originalLanguage}/>}</section>
+      <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/><p className="story-text">{story.text || 'No written text provided.'}</p>{showMachineTranslation && <ReadInMyLanguage story={story} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
 
       <section className="panel story-detail-documentation">
         <h2>Documentation</h2>

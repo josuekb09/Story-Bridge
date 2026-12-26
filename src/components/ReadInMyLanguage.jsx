@@ -2,23 +2,16 @@
 // Owner: Claude (see docs/COLLAB.md).
 // With AI_PROVIDER=nebius the server translates first (/api/read-translate) and the browser asks
 // Google only if the server has no answer. With legacy, the browser goes first, then the server. Output is always labelled as
-// machine translation, never saved, and never replaces the original.
-import { useEffect, useState } from 'react';
+// machine translation and never replaces the original. The server keeps Nebius answers so the same
+// text is not paid for twice.
+import { useEffect, useRef, useState } from 'react';
 import { findLanguage, LANGUAGES } from '../lib/languages.js';
+import { languageCode } from '../lib/language-code.js';
+import { api } from '../lib/api.js';
 import { useUiLanguage } from '../lib/i18n.js';
 import { getAiStatus, usesNebius } from '../lib/ai-status.js';
 
 const MAX_CHARS = 5000;
-
-// Map a story language label ("English", "isiZulu", "Tshiluba", "fr") to a code when we know it.
-export function languageCode(label) {
-  if (!label) return '';
-  const value = String(label).trim().toLowerCase();
-  const hit = LANGUAGES.find(l => l.code === value || l.name.toLowerCase() === value || l.nativeName.toLowerCase() === value
-    || l.name.toLowerCase().replace(/^isi|^si|^chi|^se/, '') === value.replace(/^isi|^si|^chi|^se/, ''));
-  return hit ? hit.code : '';
-}
-
 
 // Translate in the reader's own browser first (Google's public endpoint; works from home and
 // mobile networks), then fall back to our server. Chunked so long posts work too.
@@ -48,10 +41,11 @@ async function translateInBrowser(text, source, target) {
   if (!value) throw new Error('empty');
   return value;
 }
-async function translateOnServer(text, source, target) {
-  const res = await fetch('/api/read-translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, source, target }) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.translation) throw new Error(data.error || `http-${res.status}`);
+// The server is told which story and which of its texts, never the text itself. It checks that
+// this reader may see the story, so the session goes with the request.
+async function translateOnServer(storyId, field, target) {
+  const data = await api('/api/read-translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storyId, field, target }) });
+  if (!data?.translation) throw new Error('empty');
   return data.translation;
 }
 
@@ -67,7 +61,11 @@ function defaultTarget(uiLang, source) {
   return source === 'en' ? 'fr' : 'en';
 }
 
-export default function ReadInMyLanguage({ text, sourceLanguage, className = '' }) {
+// field: "text" for the story, "translation" for the author's own translation of it.
+// isPrivate: the story is not public, so the reader is told before its text leaves the site.
+export default function ReadInMyLanguage({ story, field = 'text', className = '', isPrivate = false }) {
+  const text = story?.[field] || '';
+  const sourceLanguage = field === 'translation' ? story?.translationLanguage : story?.originalLanguage;
   const { lang: uiLang, t } = useUiLanguage();
   const tr = (key, fallback) => {
     // The reader controls use reviewed English/French labels; unreviewed machine drafts of these few words fall back to English.
@@ -79,9 +77,10 @@ export default function ReadInMyLanguage({ text, sourceLanguage, className = '' 
   const [target, setTarget] = useState(() => defaultTarget(uiLang, source));
   const [state, setState] = useState('idle'); // idle | translating | done | error
   const [output, setOutput] = useState('');
+  const request = useRef(0); // only the newest answer may be shown, whatever order they arrive in
   const lang = findLanguage(target) || findLanguage('en');
 
-  useEffect(() => { setState('idle'); setOutput(''); }, [text]);
+  useEffect(() => { request.current += 1; setState('idle'); setOutput(''); }, [text]);
   useEffect(() => { setTarget(defaultTarget(uiLang, source)); }, [uiLang, source]);
 
   if (!text || !String(text).trim()) return null;
@@ -89,15 +88,19 @@ export default function ReadInMyLanguage({ text, sourceLanguage, className = '' 
   const googleUrl = `https://translate.google.com/?sl=${encodeURIComponent(source || 'auto')}&tl=${encodeURIComponent(lang.code)}&op=translate&text=${encodeURIComponent(String(text).slice(0, MAX_CHARS))}`;
 
   async function translate(code = target) {
+    const id = ++request.current;
     setState('translating');
-    const body = String(text).slice(0, MAX_CHARS);
     try {
       let value;
-      const [first, second] = usesNebius(await getAiStatus()) ? [translateOnServer, translateInBrowser] : [translateInBrowser, translateOnServer];
-      try { value = await first(body, source, code); }
-      catch (error) { console.warn('read-in-my-language: first route failed, trying the other', error?.message); value = await second(body, source, code); }
+      const server = () => translateOnServer(story.id, field, code);
+      const browser = () => translateInBrowser(String(text).slice(0, MAX_CHARS), source, code);
+      const [first, second] = usesNebius(await getAiStatus()) ? [server, browser] : [browser, server];
+      try { value = await first(); }
+      catch (error) { console.warn('read-in-my-language: first route failed, trying the other', error?.message); value = await second(); }
+      if (id !== request.current) return;
       setOutput(value); setState('done');
     } catch (error) {
+      if (id !== request.current) return;
       console.warn('read-in-my-language', error?.message || error);
       setState('error');
     }
@@ -116,6 +119,7 @@ export default function ReadInMyLanguage({ text, sourceLanguage, className = '' 
       </button>
       {picker}
     </div>
+    {isPrivate && <p className="muted read-in-language-private">{t('nebius.privateRead')}</p>}
     {state === 'done' && <div className="read-in-language-output" lang={lang.code} dir={lang.dir}>
       <p className="post-translation-label">{lang.nativeName} · {tr('machineTranslationLabel', 'Machine translation, not checked by a speaker')}</p>
       <p>{output}</p>

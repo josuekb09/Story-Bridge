@@ -78,7 +78,7 @@ function PostCard({ priority = false, story, showStory, translationStoryId, setT
     {story.title && <h2 id={`post-title-${story.id}`} className="post-title">{story.title}</h2>}
 
     {text && <p className={`post-text ${expanded || !long ? '' : 'is-clamped'}`}>{text}</p>}
-    {showMachineTranslation && <ReadInMyLanguage text={story.text} sourceLanguage={story.originalLanguage}/>}
+    {showMachineTranslation && <ReadInMyLanguage story={story}/>}
     {long && <button type="button" className="post-more" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>{expanded ? t('feed.seeLess') : t('feed.seeMore')}</button>}
     {!text && !story.audio && !images.length && <p className="post-text muted">No written text.</p>}
 
@@ -91,7 +91,7 @@ function PostCard({ priority = false, story, showStory, translationStoryId, setT
     {showingTranslation && String(story.translation || '').trim() && <div className="post-translation">
       <p className="post-translation-label">{story.translationLanguage || t('feed.translation')} · {translationOriginLabel(story.translationOrigin)}{!story.translationChecked && ' · not checked by a speaker'}</p>
       <p>{story.translation}</p>
-      {showMachineTranslationOfAuthorText && <ReadInMyLanguage text={story.translation} sourceLanguage={story.translationLanguage}/>}
+      {showMachineTranslationOfAuthorText && <ReadInMyLanguage story={story} field="translation"/>}
     </div>}
 
     <footer className="post-actions">

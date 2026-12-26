@@ -138,5 +138,6 @@
  "signin.dismiss": "Fermer",
  "signin.googleError": "La connexion avec Google n’a pas pu démarrer. Réessayez plus tard.",
  "footer.about": "À propos",
- "footer.ai": "Notre usage de l'IA"
+ "footer.ai": "Notre usage de l'IA",
+ "nebius.privateRead": "Ce récit n'est pas public. « Lire en » envoie son texte au service de traduction indiqué sur la page « Notre usage de l'IA »."
 }

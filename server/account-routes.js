@@ -14,6 +14,8 @@ import { withDeadline } from './resilience.js';
 import { createPublicSnapshot } from './public-snapshot.js';
 import { createAccountRateLimits, createRateLimit, countLinks, DAILY_POST_LIMIT, MAX_LINKS_IN_TEXT } from './rate-limit.js';
 import { createAnalytics } from './analytics.js';
+import { mountReadTranslate } from './read-translate.js';
+import { createStoryTranslator } from './translate-story.js';
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 // Busboy uses defCharset for text field values and defParamCharset for part-header parameters.
@@ -98,7 +100,7 @@ const cleanSinglePost = async (row, owner, store, includeAvatar = false) => {
   return cleanPost(row, owner, store, profile, includeAvatar, metadata.get(row.owner_user_id) || null);
 };
 
-export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured, snapshot = createPublicSnapshot(), feedDeadlineMs = 2500, version = 'dev', limits = createAccountRateLimits(), adminIds = process.env.STORY_BRIDGE_ADMIN_IDS || '' } = {}) {
+export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured, snapshot = createPublicSnapshot(), feedDeadlineMs = 2500, version = 'dev', limits = createAccountRateLimits(), adminIds = process.env.STORY_BRIDGE_ADMIN_IDS || '', ai = null } = {}) {
   // Admins: STORY_BRIDGE_OBJECT_ADMIN_ID plus an optional comma-separated STORY_BRIDGE_ADMIN_IDS.
   const admins = new Set([objectAdminId, ...String(adminIds).split(',')].map(value => String(value || '').trim()).filter(Boolean));
   const isAdmin = id => !!id && admins.has(id);
@@ -184,6 +186,27 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     catch (error) { req.account = undefined; req.authUnavailable = error.message === 'key-discovery-failed'; }
     next();
   };
+  // The same rule as GET /api/stories/:id, for routes that name the story in the body. A post
+  // waiting for review is readable by its author only. During an outage, public posts come from
+  // the saved feed, which holds nothing else.
+  const readableStory = async (req, id) => {
+    const from = row => ({ id: row.id, title: row.title || '', originalLanguage: row.original_language, text: row.text || '', translationLanguage: row.translation_language || '', translation: row.translation || '' });
+    const authDown = { status: 503, error: 'Sign-in verification is temporarily unavailable.' };
+    let row;
+    try { row = await store.get(id); }
+    catch { const saved = snapshot.find(id); return saved ? { story: saved } : { status: 503, error: 'Story storage is unavailable.' }; }
+    if (row && req.account?.id && row.owner_user_id === req.account.id) return { story: from(row), row, owner: true };
+    if (!row || row.status !== 'shared' || row.visibility !== 'public' || row.moderation_status === 'pending_review') return req.authUnavailable ? authDown : { status: 404 };
+    if (!req.account) {
+      if (row.access === 'Community only') return req.authUnavailable ? authDown : { status: 404 };
+      if (row.object_id) {
+        try { if ((await objectAccessList()).some(item => item.id === row.object_id && item.access === 'Community only')) return { status: 404 }; }
+        catch { return { status: 503, error: 'Story access is unavailable.' }; }
+      }
+    }
+    return { story: from(row), row, owner: false };
+  };
+  if (ai) mountReadTranslate(app, { identify: optionalSession, loadStory: readableStory, translateStory: createStoryTranslator({ ai, store }) });
   let healthCache = null;
   app.get('/api/health', async (_req, res) => {
     if (!healthCache || healthCache.expiresAt < Date.now()) {

@@ -1,14 +1,13 @@
 // Reader-side translation: "Read in my language" on every post.
 // Owner: Claude (see docs/COLLAB.md).
-// POST /api/read-translate { text, source, target } -> { translation, provider, detected }
-// Works in every browser (no Chrome-only API, no API key, no OpenAI credit needed).
+// POST /api/read-translate { storyId, field, target } -> { translation, provider, detected, model? }
+// field is "text" (the story) or "translation" (the author's own translation of it).
 // readTranslate below is the legacy provider: Google Translate public endpoint, then MyMemory.
-// server/ai/index.js decides whether Nebius or legacy answers; server/index.js passes it in.
-// Nothing is stored except a small in-memory cache; the original is never replaced.
+// server/ai/index.js decides whether Nebius or legacy answers. The original is never replaced.
 import { LANGUAGES } from '../src/lib/languages.js';
 import { clientIp } from './rate-limit.js';
+import { TRANSLATABLE_FIELDS } from './translate-story.js';
 
-const MAX_CHARS = 5000;
 const CODES = new Set(LANGUAGES.map(l => l.code));
 const cache = new Map();          // key -> { translation, provider, detected }
 const CACHE_MAX = 800;
@@ -97,35 +96,34 @@ export async function readTranslate({ text, source, target }, fetchImpl = fetch)
   throw Object.assign(new Error('translation-unavailable'), { details: errors });
 }
 
-export function mountReadTranslate(app, { fetchImpl = fetch, translate = payload => readTranslate(payload, fetchImpl) } = {}) {
-  const paid = new Map();         // Nebius answers, so a repeated read does not spend credit again
-  app.post('/api/read-translate', async (req, res) => {
+// Reader translation of a saved story. The browser names a story; it never sends text, so nobody
+// can use the site's credit to translate something else.
+// identify: middleware that sets req.account when there is a session.
+// loadStory(req, id): { story } when this visitor may read it, otherwise { status, error }.
+// translateStory: see server/translate-story.js.
+export function mountReadTranslate(app, { identify = (_req, _res, next) => next(), loadStory, translateStory }) {
+  app.post('/api/read-translate', identify, async (req, res) => {
     const ip = clientIp(req);
     const now = Date.now();
     let w = windows.get(ip);
     if (!w || w.until <= now) { w = { count: 0, until: now + WINDOW_MS }; windows.set(ip, w); }
     if (++w.count > LIMIT) return res.status(429).json({ error: 'Too many translations. Please wait a few minutes.' });
     if (windows.size > 10_000) windows.clear();
+    res.set('Cache-Control', 'no-store');
 
-    const text = typeof req.body?.text === 'string' ? req.body.text.slice(0, MAX_CHARS) : '';
-    const target = String(req.body?.target || '').toLowerCase();
-    let source = String(req.body?.source || '').toLowerCase();
-    if (!text.trim()) return res.status(400).json({ error: 'Nothing to translate.' });
-    if (!CODES.has(target)) return res.status(400).json({ error: 'Unknown target language.' });
-    if (!CODES.has(source)) source = 'auto';
-    if (source === target) return res.json({ translation: text, provider: 'none', detected: source });
+    const { storyId, field = 'text', target, text } = req.body || {};
+    if (text !== undefined || typeof storyId !== 'string' || !/^[\w-]{1,128}$/.test(storyId)) return res.status(400).json({ error: 'Choose a story to translate.' });
+    if (!TRANSLATABLE_FIELDS.includes(field)) return res.status(400).json({ error: 'Choose which text to translate.' });
+    if (typeof target !== 'string' || !CODES.has(target)) return res.status(400).json({ error: 'Unknown target language.' });
     try {
-      const key = `${source}|${target}|${text}`;
-      const result = paid.get(key) || await translate({ text, source, target });
-      if (result.provider === 'nebius' && !paid.has(key)) {
-        paid.set(key, result);
-        if (paid.size > CACHE_MAX) paid.delete(paid.keys().next().value);
-      }
-      res.set('Cache-Control', 'no-store');
-      res.json(result);
+      const { story, status, error } = await loadStory(req, storyId);
+      if (!story) return res.status(status || 404).json({ error: error || 'This story could not be found.' });
+      if (!String(story[field] || '').trim()) return res.status(400).json({ error: 'Nothing to translate.' });
+      return res.json(await translateStory({ story, field, target }));
     } catch (error) {
-      console.warn('read-translate failed', error.details || error.code || error.message);
-      res.status(502).json({ error: 'Translation is not available right now.' });
+      // Codes only: details can quote an address, never the story.
+      console.warn('read-translate failed', error.details || error.code || 'unexpected');
+      return res.status(502).json({ error: 'Translation is not available right now.' });
     }
   });
 }

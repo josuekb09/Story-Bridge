@@ -17,7 +17,8 @@ import { validateTranslationEntry } from '../src/share-validation.js';
 import { IMAGE_MAX_BYTES, normalizePostMetadata, validateAndReencodeImage, validateImageMetadata, validatePostMetadata } from './post-content.js';
 import { sendSitemap } from './sitemap.js';
 import { mountReadTranslate } from './read-translate.js';
-import { complete, createDraftTranslation, status as aiStatus } from './ai/index.js';
+import ai, { createDraftTranslation } from './ai/index.js';
+import { createStoryTranslator } from './translate-story.js';
 import { createPublicSnapshot } from './public-snapshot.js';
 import { clientIp } from './rate-limit.js';
 import { metaForPath, renderShell } from './seo.js';
@@ -194,18 +195,20 @@ app.post('/api/client-error', express.json({ limit: '4kb' }), (req, res) => {
   console.error(`Story Bridge client error (${field(kind, 12)}, ref ${field(reference, 12)}, ${field(route, 80)}, build ${VERSION}): ${field(message, 300)}`);
   res.sendStatus(204);
 });
-mountReadTranslate(app, { translate: payload => complete('translate', payload) });
 // Which provider and model answer each AI task right now (used by /ai). No secrets.
-app.get('/api/ai/status', (_req, res) => res.set('Cache-Control', 'no-store').json(aiStatus()));
+app.get('/api/ai/status', (_req, res) => res.set('Cache-Control', 'no-store').json(ai.status()));
 
 if (MODE.authMode === 'account') {
   const accountStore = MODE.backend === 'supabase' ? undefined : createFileAccountStore(path.resolve(process.env.STORY_ACCOUNT_DATA_DIR || path.join(ROOT,'account-data')));
-  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: publicSnapshot, version: VERSION });
+  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: publicSnapshot, version: VERSION, ai });
   app.use('/api', (_req, res) => res.status(503).json({ error: 'This account operation is not available.' }));
 } else {
   app.get('/api/health', (_req, res) => { let db = 'ok'; try { readDb(); } catch { db = 'down'; } res.set('Cache-Control', 'no-store').status(db === 'ok' ? 200 : 503).json({ app: 'ok', db, storage: db, version: VERSION }); });
   app.get('/api/account/config', (_req, res) => res.json({ account: false, brand: 'Story Bridge' }));
   app.get('/api/objects', (_req,res)=>res.json({objects:OBJECT_RECORDS.map(({id,access})=>({id,access})),canManage:false}));
+  // The same rule as GET /api/stories/:id in this mode.
+  const loadStory = async (req, id) => { const story = find(id); return story && access(req, story) ? { story } : { status: 404 }; };
+  mountReadTranslate(app, { loadStory, translateStory: createStoryTranslator({ ai }) });
   app.post('/api/translation-draft', rateLimitWrites, (req, res, next) => {
     if (!ownerToken(req)) return res.status(401).json({ error: 'Start a local story session before requesting an AI translation.' });
     next();
