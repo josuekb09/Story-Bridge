@@ -129,6 +129,7 @@ STORY_WRITE_RATE_WINDOW_MS
 - `npm test`: unit and API tests (no network, synthetic data), including access, rate limits, migration RLS audit and link-preview meta. All migrations run in a real Postgres in memory (PGlite), in order and twice.
 - `node scripts/ci-browser.mjs`: production build with a synthetic saved feed, public routes on desktop and phone plus the new-visitor flow. Runs in GitHub Actions (`ci`) on every push and pull request.
 - `node scripts/live-smoke.mjs` and `node scripts/new-visitor.mjs`: read-only checks of the live site; run nightly by `nightly-live`, which opens an issue on failure.
+- `node scripts/nebius-go-live.mjs`: asks Nebius six questions with the real key, before the site is switched ([steps, in French](docs/nebius/go-live.md)). It spends a little credit, and asks first.
 - `node scripts/lighthouse-run.mjs <origin> <dir>`: mobile Lighthouse, median of 3 runs. Results and the launch log are in [docs/LAUNCH.md](docs/LAUNCH.md).
 
 ## Moderation & privacy

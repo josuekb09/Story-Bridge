@@ -74,6 +74,7 @@ Défaut ancien corrigé : si un récit était publié ou retiré pendant le char
 | 4 | 12 | 272 / 1 | 214 | à vérifier |
 | 5 | 13 | 275 / 1 | 252 | à vérifier |
 | 6 | 14 | 275 / 1 | 268, et 57 pour `test:browser` | à vérifier |
+| 7 | 15 | 280 / 1 | 268 | à vérifier |
 
 Le test ignoré demande la vraie clé Nebius.
 
@@ -160,3 +161,17 @@ Reste :
 - **Partager, Profil et Mes histoires sont en anglais seulement**, même quand le site est en français. C'était déjà le cas ; c'est le manque le plus visible pour un nouveau membre francophone.
 - La question sur les e-mails apparaît dès la connexion, comme demandé, donc aussi à une personne qui n'a encore aucun récit.
 - Les captures d'écran du README datent du 11 novembre.
+
+## Phase 7 : prêt pour la clé — terminée
+
+Branche `night/7-go-live`. Aucune migration, aucun changement pour les visiteurs.
+
+- `node scripts/nebius-go-live.mjs` : une commande, six contrôles, avec le code du site et trois récits inventés en anglais. Il demande avant de dépenser, ou accepte `--yes`, et s'arrête à 60 000 jetons.
+- `node scripts/nebius-scores.mjs` : les scores entre les récits publics, pour choisir la limite du Bridge.
+- `docs/nebius/go-live.md` : toutes les étapes, et le retour en arrière.
+
+Décisions :
+- Aucun service ancien ne peut répondre pendant ces contrôles : un `PASS` veut donc dire que Nebius a répondu.
+- Je n'affiche pas de prix en dollars : `prices.json` n'a pas de prix vérifié. L'outil montre les jetons.
+
+Pas testé : **rien n'a été envoyé au vrai Nebius**. Les deux outils ont été essayés avec un faux serveur, y compris clé refusée, mot perdu, modèle absent et citation inexacte.
