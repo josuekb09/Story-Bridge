@@ -30,7 +30,7 @@ Each step has its own branch, and each branch starts from the one before it. Mer
 | 5. Kept Words, reader side, `/try` | `nebius/5-kept-words-reader` | done, with placeholder passages |
 | 6. The Bridge | `nebius/6-bridge` | done, threshold not calibrated |
 | 7. Bench tools | `nebius/7-bench` | tools done, not run |
-| 8. Nebius only | `nebius/8-nebius-only` | only after a real Nebius call has worked |
+| 8. Nebius only | `nebius/8-nebius-only` | skipped on 26 December 2026: no `NEBIUS_API_KEY` in `.env`, so no real call has worked yet |
 
 **The real Nebius API has never been called.** On 26 December 2026 there was no `NEBIUS_API_KEY` in `.env`, so every test uses a fake server. With a key, run:
 
@@ -77,16 +77,23 @@ Notes, step 6:
 - `SIMILARITY_THRESHOLD` (0.55) is a guess marked "not yet calibrated". Set it from the bench.
 - "Country" is read from a story's region when it names a country on the Cultures page. An unknown country does not count as different, so most bridges will come from a difference in language.
 - Bridges need the migration. Without the tables nothing is sent. At most 100 bridges are built a day, so opening many pages cannot use the tokens that translation needs.
-- A story with no match is looked at again after 7 days. Hiding a bridge survives a rebuild.
+- When the model finds that nothing fits, that is remembered for 7 days, but only for the same candidates. A new story is considered at once. Hiding a bridge survives a rebuild.
 - Quotes are checked letter for letter in code. The "reason" sentence cannot be checked in code; the page says no person checked the link.
 - The gist from spec 6.2 is not built: it depends on bench results. The `gist` column stays empty.
 - The CI job for pull request 4 failed once because Google Translate refused GitHub's server in the older "new visitor" check. It is not related to this work, and step 8 removes that call.
 
 Notes, step 7:
-- `scripts/nebius-bench.mjs` and `docs/nebius/bench/README.md`. The bench has not been run: there are no real passages, and three text-model prices and the embedding price are missing from `prices.json`.
+- `scripts/nebius-bench.mjs` and `docs/nebius/bench/README.md`. The bench has not been run: there are no real passages, and no price in `prices.json` has been checked (the current model's price comes from this plan, without a date).
 - The script prints an estimated cost and stops without `--yes`. It also stops when a case is a placeholder or a price has no source and date.
 - Raw answers and rating sheets stay in `_tmp/nebius-bench/`, outside Git. Models have no name on the sheets.
 - Nebius's API reference lists a price field for models but not its unit, so prices are typed by hand from the price page.
+
+Notes, review of the whole change (26 December 2026), fixed on `nebius/7-bench`:
+- Translating a story that is not public now also counts against the account (30 an hour), so one author cannot use the whole daily budget on their own drafts.
+- Administrators see an author's kept words and explanations before they approve a first post.
+- Still open: explanations edited after approval are not reviewed again, as with story text. With Nebius on and failing, the feed falls back to Google without knowing the kept words, and cannot say which were changed; the story page can. Step 8 removes that fallback.
+
+To do step 8 later: add the key to `.env`, run `node scripts/nebius-smoke.mjs` and `node --env-file=.env --test test/ai.test.js`, record the result here, then start the branch from `nebius/7-bench` or from `main` once it is merged.
 
 ## The idea in one sentence
 
@@ -177,7 +184,7 @@ Feature freeze on 28 February. Film, write, test signed out on a phone, submit o
 | Risk | Plan |
 |---|---|
 | Open models are weak in African languages | The bench decides which languages are offered. Never claim all 36. Tshiluba may well fail. |
-| Nebius retires models without rerouting requests | Model ids live in environment variables. Check the deprecation notices each month. |
+| Nebius retires models without rerouting requests | Model ids live in one file, `server/ai/providers.js`. Check the deprecation notices each month. |
 | Credits run out or are abused | Story ids only, results saved in the database, per-visitor limits, a daily token budget. |
 | Render sleeps, Supabase pauses | Keep the `keep-alive` workflow on until 9 April. Put a note about a possible one-minute first load in the testing instructions. |
 | Private stories reach a third party | Private text goes to Nebius only when the author presses a button that says so. |

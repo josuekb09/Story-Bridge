@@ -2,6 +2,8 @@
 
 Text in [square brackets] must be replaced with real results. Delete any claim that did not ship.
 
+**Not true yet (26 December 2026). Do not submit these claims before they are:** the Google, MyMemory and OpenAI code is gone; the results of a bench on real passages; languages switched off because speakers rated them; `/try` with real passages. The bridge threshold is not calibrated either.
+
 ## The video: 2 minutes 45 seconds
 
 Record the live site, on a phone-sized screen where possible. English voice, your own. No music unless you own it. No other company's logo in shot. Use a real story and a real author, with permission.

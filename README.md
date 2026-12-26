@@ -21,7 +21,13 @@ African cultural knowledge lives in families and communities and is often passed
 
 ### Voices & Languages
 
-People can write, record audio or add photos to stories about their cultures in one of 36 suggested languages, including 31 African languages. The original stays intact. Authors may add their own translation or request an AI draft when OpenAI is configured. Reader translations and machine-drafted interface text are labelled.
+People can write, record audio or add photos to stories about their cultures in one of 36 suggested languages, including 31 African languages. The original stays intact. Authors may add their own translation or request an AI draft when a provider is configured. Reader translations and machine-drafted interface text are labelled.
+
+### Kept Words & the Bridge
+
+An author can choose words that must stay as they are in every translation, and explain them in their own words. A model may suggest words and ask about them; it is told never to explain them. The server checks in code that each word survived, and tells the reader when one did not. A public story may also show one story from another language or country, with a quote from each that the server checked against the text.
+
+Suggestions, the Bridge and search by meaning need Nebius (`AI_PROVIDER=nebius` and a key). The page `/try` compares a plain translation with one that keeps the words; it still shows placeholder passages.
 
 ### Truth, Authorship & Ownership
 
@@ -156,7 +162,7 @@ flowchart LR
   Browser -. "on-demand reader translation" .-> Google["Google Translate (browser first, server fallback)"]
 ```
 
-The browser displays public stories and sends account requests to Express. The server checks sessions and access before using Supabase. OpenAI is used only when an author asks for a translation draft and the server has a configured key. Reader translation is requested on demand, leaves the original unchanged and carries a machine-translation label.
+The browser displays public stories and sends account requests to Express. The server checks sessions and access before using Supabase. In legacy mode, OpenAI is used only when an author asks for a translation draft and the server has a configured key. Reader translation is requested on demand, leaves the original unchanged and carries a machine-translation label.
 
 The server's AI calls go through `server/ai/`. `AI_PROVIDER=nebius` sends them to Nebius Token Factory; the default, `legacy`, keeps the providers in the diagram. If Nebius fails or has no key, the legacy provider answers. The public page [/ai](https://story-bridge.onrender.com/ai) shows which provider is in use.
 
@@ -236,6 +242,8 @@ STORY_WRITE_RATE_WINDOW_MS
 - Visit counts are cookie-free daily totals by source and page; no address, account or device id is stored, and Do Not Track is respected.
 
 ## Known limits
+
+- The Nebius features were tested with a fake server only. No speaker has rated any translation, the similarity threshold for bridges is a guess, and the model bench has not been run.
 
 - Video posts and sharing with selected people or groups are not available yet.
 - AI translation drafts require OpenAI configuration and available API credit.
