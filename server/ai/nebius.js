@@ -66,12 +66,13 @@ const guessTokens = text => Math.ceil(String(text).length / 2);
 
 // complete: schema is { name, schema } with a JSON Schema whose top level is an object.
 // Returns the parsed object when a schema is given, otherwise the text.
-export function createNebius({ env = process.env, fetchImpl, budget = createTokenBudget({ env }), log = line => console.log(line), wait = pause } = {}) {
+export function createNebius({ env = process.env, fetchImpl, budget = createTokenBudget({ env }), log = line => console.log(line), wait = pause, model = '' } = {}) {
   // Every call to Nebius goes through here: key, budget, one bounded retry, and a usage line.
   // The line has counts only. It never holds story text, a story id or the key.
   async function call(task, input, run) {
     const config = getTask(task, env);
     if (!config) throw aiError('AI_UNKNOWN_TASK');
+    if (model) config.model = model; // the bench compares models; the app never sets this
     const apiKey = env.NEBIUS_API_KEY?.trim();
     if (!apiKey) throw aiError('AI_KEY_MISSING');
     const inputGuess = guessTokens(input);

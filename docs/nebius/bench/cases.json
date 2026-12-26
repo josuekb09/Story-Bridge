@@ -1,0 +1,9 @@
+{
+  "targets": ["en", "fr"],
+  "passages": [
+    { "id": "example-1", "placeholder": true, "language": "PLACEHOLDER", "author": "PLACEHOLDER", "permission": "PLACEHOLDER: how and when the author agreed", "text": "PLACEHOLDER. A real passage goes here.", "terms": ["PLACEHOLDER"] }
+  ],
+  "questions": [
+    { "placeholder": true, "q": "PLACEHOLDER: a question a reader might ask", "expect": "example-1" }
+  ]
+}
