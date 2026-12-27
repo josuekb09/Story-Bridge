@@ -68,7 +68,7 @@ export const LOCAL_TABLES = {
   messages_off: { defaults: () => ({}), stories: ['story_id'] },
   message_blocks: { defaults: () => ({ id: id() }), people: ['author_id', 'blocked_id'] },
   reports: { defaults: () => ({ id: id(), status: 'open', details: null }), people: ['reporter_id'] },
-  push_subscriptions: { defaults: () => ({ id: id(), lang: 'en' }), people: ['user_id'] },
+  push_subscriptions: { defaults: () => ({ id: id(), lang: 'en', user_agent: '' }), people: ['user_id'] },
 };
 
 export function matches(row, where) {

@@ -81,7 +81,7 @@ function Privacy() {
       <li><b>Reactions:</b> which stories you marked "Thank you", "I learned something" or "This is my culture too", with your account and the time.</li>
       <li><b>Translations you check:</b> your version, whether your name may be shown with it, and whether it may be used to measure machine translation. You are asked both each time.</li>
       <li><b>Messages:</b> the short messages you leave under stories, and, for authors, which people you blocked and which stories take no messages.</li>
-      <li><b>Notifications:</b> what happened to your stories, whether you read it, your choice about email, and, if you press "Notify me on this phone", the address your browser gives us to reach that phone. Notifications are deleted after 90 days.</li>
+      <li><b>Notifications:</b> what happened to your stories, whether you read it, your choice about email, and, if you press "Notify me on this phone", the address your browser gives us to reach that phone and the type of browser. Notifications are deleted after 90 days.</li>
       <li><b>Moderation:</b> reports you send, and moderation decisions about your posts.</li>
       <li><b>Technical:</b> basic server logs (time, page requested, errors) kept for security and debugging. Your network address is used in memory to apply request limits; Story Bridge does not store it.</li>
     </ul>
@@ -90,6 +90,7 @@ function Privacy() {
       <li>Drafts and private posts: only you (and the moderator, for a first post under review or a reported post).</li>
       <li>Public posts: anyone. By default a post shows your profile name and photo (or your initials if you have no photo). For a sensitive story you can choose "Community member" instead, and your name and photo stay hidden on that post.</li>
       <li>Reactions: people who can open a story see how many of each it has. We never show who reacted, not even to the author, in the app, on a phone or in an email. You can undo yours at any time.</li>
+      <li>Notifications to an author name you only when you leave them a message, answer with a story that shows your name, or check a translation and agree to show your name.</li>
       <li>Messages under a story: your name (or "Community member" if your profile has none) and your words. Only you and the author see a message until the author accepts it; then everyone who can open the story does. The moderator sees a message that was reported. You can delete yours at any time. Blocked people are not told.</li>
       <li>Your photo, audio and image files are stored privately and delivered only according to these rules.</li>
       <li>So the site keeps working during an outage, our server keeps a saved copy of the public feed and its public photos. When a post is deleted or made private, or an account is deleted, its saved copy is removed the next time the feed refreshes (usually within a minute).</li>
