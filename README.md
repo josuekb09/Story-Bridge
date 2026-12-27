@@ -145,7 +145,7 @@ STORY_WRITE_RATE_WINDOW_MS
 ## Known limits
 
 - The Nebius features were tested with a fake server only. No speaker has rated any translation, the similarity threshold for bridges is a guess, and the model bench has not been run.
-- Phone notifications and emails to members were tested with fakes only.
+- Phone notifications, emails to members and WhatsApp previews were tested with fakes only. [TESTING.md](TESTING.md) is the checklist for a real phone.
 - Video posts and sharing with selected people or groups are not available yet.
 - AI translation drafts require OpenAI configuration and available API credit.
 - Reader-side translations are machine output and can be wrong; the live French and Tshiluba examples have not been checked by a speaker.
