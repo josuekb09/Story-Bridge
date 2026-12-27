@@ -55,6 +55,9 @@ After every change: `npm run build && npm test && npm run check:dist-secrets` (+
 - Reactions (`server/reactions.js`) show a name only when the row has `named = true`. Rows from before
   `202701110006_named_reactions.sql` were promised anonymity: never set them to true, never name them, only count them.
 - Comments (`server/messages.js`): a row that is `waiting` or `refused` is never published by a change of setting.
+- Conversations (`server/conversations.js`): only the two people, and an administrator while a report is open. Never say why
+  somebody cannot be written to, never tell a declined or blocked person, never put the words in a notification, and never
+  claim end-to-end encryption.
 - The author of a story told as "Community member" is never named under it: not in comments, reactions, links or notifications.
 - Never print, log or commit secrets or `.env` values. Logs carry codes, never story text, emails or ids.
 - Never treat a browser-provided filename, MIME type or owner token as trusted data.

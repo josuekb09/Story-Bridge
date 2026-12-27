@@ -77,8 +77,8 @@ export function createFileAccountStore(directory) {
       if (kept.length !== rows.length) await write(tableFile(table), kept);
     }
     // What pointed to a message that is now gone.
-    const messages = new Set((await read(tableFile('comments'))).map(row => row.id));
-    for (const [table, isOrphan] of [['notifications', row => row.comment_id && !messages.has(row.comment_id)], ['reports', row => row.target_type === 'comment' && !messages.has(row.target_id)]]) {
+    const messages = new Set((await read(tableFile('comments'))).map(row => row.id)), talks = new Set((await read(tableFile('conversations'))).map(row => row.id));
+    for (const [table, isOrphan] of [['conversation_messages', row => !talks.has(row.conversation_id)], ['notifications', row => row.comment_id && !messages.has(row.comment_id) || row.type.startsWith('contact_') && !talks.has(row.detail)], ['reports', row => row.target_type === 'comment' && !messages.has(row.target_id) || row.target_type === 'conversation' && !talks.has(row.target_id)]]) {
       const rows = await read(tableFile(table)), kept = rows.filter(row => !isOrphan(row));
       if (kept.length !== rows.length) await write(tableFile(table), kept);
     }

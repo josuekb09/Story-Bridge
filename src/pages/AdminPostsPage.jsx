@@ -25,18 +25,20 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
   const [reportsError,setReportsError]=useState('');
   const [reportsBusy,setReportsBusy]=useState(false);
   const [messageReports,setMessageReports]=useState([]);
+  const [talkReports,setTalkReports]=useState([]);
   const [reportBusyId,setReportBusyId]=useState('');
   const [hideTarget,setHideTarget]=useState('');
   const [hideNote,setHideNote]=useState('');
   const [notifyBusy,setNotifyBusy]=useState(false);
   const [notifyStatus,setNotifyStatus]=useState('');
   async function loadStats(){try{setStatsError('');setStats(await api('/api/admin/stats'));}catch(cause){setStats(null);setStatsError(cause.message||'Admin statistics are unavailable.');}}
-  async function loadReports(){setReportsBusy(true);setReportsError('');try{const rows=await api('/api/admin/reports');if(!Array.isArray(rows))throw Error('Invalid reports response');setReports(rows);setMessageReports(await api('/api/admin/message-reports').catch(()=>[]));}catch(cause){setReportsError(cause.message||'The reports queue is unavailable.');}finally{setReportsBusy(false);}}
+  async function loadReports(){setReportsBusy(true);setReportsError('');try{const rows=await api('/api/admin/reports');if(!Array.isArray(rows))throw Error('Invalid reports response');setReports(rows);setMessageReports(await api('/api/admin/message-reports').catch(()=>[]));setTalkReports(await api('/api/admin/conversation-reports').catch(()=>[]));}catch(cause){setReportsError(cause.message||'The reports queue is unavailable.');}finally{setReportsBusy(false);}}
   useEffect(()=>{loadStats();},[]);
   useEffect(()=>{if(tab==='reports')loadReports();},[tab]);
-  async function dismissReport(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/reports/${encodeURIComponent(id)}/dismiss`,{method:'POST'});setReports(rows=>rows.filter(row=>row.id!==id));setMessageReports(rows=>rows.filter(row=>row.id!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The report could not be dismissed.');}finally{setReportBusyId('');}}
+  async function dismissReport(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/reports/${encodeURIComponent(id)}/dismiss`,{method:'POST'});setReports(rows=>rows.filter(row=>row.id!==id));setMessageReports(rows=>rows.filter(row=>row.id!==id));setTalkReports(rows=>rows.filter(row=>row.id!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The report could not be dismissed.');}finally{setReportBusyId('');}}
   async function hideMessage(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/messages/${encodeURIComponent(id)}/hide`,{method:'POST'});setMessageReports(rows=>rows.filter(row=>row.messageId!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The comment could not be hidden.');}finally{setReportBusyId('');}}
   async function keepMessage(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/messages/${encodeURIComponent(id)}/keep`,{method:'POST'});setMessageReports(rows=>rows.filter(row=>row.messageId!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The comment could not be kept.');}finally{setReportBusyId('');}}
+  async function closeTalk(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/conversations/${encodeURIComponent(id)}/close`,{method:'POST'});setTalkReports(rows=>rows.filter(row=>row.conversationId!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The conversation could not be closed.');}finally{setReportBusyId('');}}
   async function hidePost(postId){if(!hideNote.trim())return;setReportBusyId(postId);setReportsError('');try{await api(`/api/admin/posts/${encodeURIComponent(postId)}/hide`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({note:hideNote})});setReports(rows=>rows.filter(row=>row.postId!==postId));setHideTarget('');setHideNote('');await loadStats();}catch(cause){setReportsError(cause.message||'The post could not be hidden.');}finally{setReportBusyId('');}}
   async function sendTestAlert(){setNotifyBusy(true);setNotifyStatus('');try{const result=await api('/api/admin/notify-test',{method:'POST'});setNotifyStatus(result.configured?'Sent':'Email alerts are not configured');}catch{setNotifyStatus('Email alert test could not be sent.');}finally{setNotifyBusy(false);}}
   return <main className="admin-main">
@@ -64,7 +66,7 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
     {tab==='reports' && <section className="admin-report-queue" aria-label="Open reports">
       {reportsError && <section className="panel" role="alert"><p>{reportsError}</p><button type="button" className="secondary" onClick={loadReports}>Try again</button></section>}
       {reportsBusy && <p role="status">Loading reports…</p>}
-      {!reportsBusy&&!reportsError&&!reports.length&&!messageReports.length&&<p className="admin-empty">No open reports.</p>}
+      {!reportsBusy&&!reportsError&&!reports.length&&!messageReports.length&&!talkReports.length&&<p className="admin-empty">No open reports.</p>}
       {!reportsBusy&&!reportsError&&reports.length>0&&<ul className="admin-post-list">{reports.map(report=>{
         const busy=reportBusyId===report.id||reportBusyId===report.postId;
         return <li key={report.id}><article className="admin-post admin-report">
@@ -81,6 +83,13 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
         <p><b>Reason:</b> {report.reason}</p>
         {report.details&&<p className="admin-report-details"><b>Details:</b> {report.details}</p>}
         <div className="admin-actions"><button type="button" className="danger" disabled={!!reportBusyId} onClick={()=>hideMessage(report.messageId)}>Hide comment</button><button type="button" className="secondary" disabled={!!reportBusyId} onClick={()=>keepMessage(report.messageId)}>Keep comment</button></div>
+      </article></li>)}</ul></>}
+      {!reportsBusy&&talkReports.length>0&&<><h2>Reported conversations</h2><p className="muted">You can read a conversation only while a report about it is open.</p><ul className="admin-post-list">{talkReports.map(report=><li key={report.id}><article className="admin-post admin-report">
+        <div className="admin-post-heading"><div><h3>{report.asker||'Community member'} and {report.owner||'Community member'}</h3><p>Reported by {report.reporter||'Community member'}</p></div><time dateTime={report.at||undefined}>{dateLabel(report.at)}</time></div>
+        <p><b>Reason:</b> {report.reason}</p>
+        {report.details&&<p className="admin-report-details"><b>Details:</b> {report.details}</p>}
+        <details><summary>Read the conversation ({report.messages.length})</summary><ol className="admin-talk">{report.messages.map(message=><li key={message.id}><b>{(message.by==='asker'?report.asker:report.owner)||'Community member'}</b> <time dateTime={message.at}>{dateLabel(message.at)}</time><p dir="auto">{message.text}</p></li>)}</ol></details>
+        <div className="admin-actions"><button type="button" className="danger" disabled={!!reportBusyId} onClick={()=>closeTalk(report.conversationId)}>Close conversation</button><button type="button" className="secondary" disabled={!!reportBusyId} onClick={()=>dismissReport(report.id)}>Dismiss</button></div>
       </article></li>)}</ul></>}
     </section>}
     {tab==='posts'&&<>

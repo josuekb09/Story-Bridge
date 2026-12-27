@@ -12,3 +12,12 @@ export function messageProblem(text) {
   if (messageLength(text) > MAX_MESSAGE) return 'long';
   return LINK.test(text) ? 'link' : '';
 }
+
+// Messages between two people: line breaks stay. The first message has no link; later ones may.
+export const MAX_REQUEST = 500, MAX_WORDS = 1000;
+export const cleanWords = value => typeof value !== 'string' ? '' : value.slice(0, 5000).split(/\r\n|[\n\r]/).map(cleanMessage).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+export function wordsProblem(text, { max, links = true }) {
+  if (!/[\p{L}\p{N}\p{S}]/u.test(text)) return 'empty';
+  if (messageLength(text) > max) return 'long';
+  return !links && LINK.test(text) ? 'link' : '';
+}

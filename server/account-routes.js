@@ -22,6 +22,7 @@ import { mountReactions } from './reactions.js';
 import { mountCheckers } from './checkers.js';
 import { createAnswers } from './answers.js';
 import { createCommentModes, mountMessages } from './messages.js';
+import { mountConversations } from './conversations.js';
 import { mountProfileLinks } from './profile-links.js';
 import { createNames, createNotifier, mountNotifications } from './notifications.js';
 import { keepsInText, validateKeeps } from '../src/lib/keeps.js';
@@ -271,6 +272,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     return author.anonymous ? { anonymous: true } : { ownerId: row.owner_user_id, author };
   };
   mountProfileLinks(app, { store, authorOf, publicPosts: () => publicFeed(), guards: { read: [optionalSession, limits.messagesRead], act: [session, limits.messageAct] } });
+  mountConversations(app, { store, authorOf, publicPosts: () => publicFeed(), isEstablished, notifier, isAdmin, scheduleAdminNotify: (...args) => scheduleAdminNotify(...args), guards: { read: [session, limits.messagesRead], write: [session, limits.write], act: [session, limits.messageAct], report: [session, limits.report], admin: [session, limits.admin] } });
   // Not behind the general write limit: many reactions must never stop someone from saving a story.
   mountReactions(app, { store, onChange: ({ ownerId, storyId, accountId, kind, on }) => {
     const key = `reaction:${storyId}:${accountId}:${kind}`;

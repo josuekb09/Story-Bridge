@@ -47,9 +47,9 @@ const STATIC_PAGES = {
   '/privacy': { title: 'Privacy notice — Story Bridge', description: 'What Story Bridge collects, why, and what you can do about it.' },
 };
 // Routes the app knows; anything else gets HTTP 404 (the app still shows its own "Page not found").
-const APP_ROUTES = new Set([...Object.keys(STATIC_PAGES), '/listen', '/share', '/mine', '/notifications', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review']);
+const APP_ROUTES = new Set([...Object.keys(STATIC_PAGES), '/listen', '/share', '/mine', '/notifications', '/messages', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review']);
 // /try stays out of search engines while it still shows placeholder passages.
-const NOINDEX = new Set(['/share', '/mine', '/notifications', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(ELDER_QUESTIONS_REVIEWED ? [] : ['/ask']), ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
+const NOINDEX = new Set(['/share', '/mine', '/notifications', '/messages', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(ELDER_QUESTIONS_REVIEWED ? [] : ['/ask']), ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
 
 export function cultureMeta(id, images = {}) {
   const item = SHOWCASE.find(entry => entry.id === id);
@@ -99,6 +99,7 @@ export function metaForPath(pathname, { findPost = () => null, images = {} } = {
   }
   // A storyteller is found through their stories, not through a search engine.
   if (/^\/storyteller\/[^/]+$/.test(pathOnly)) return { status: 200, meta: { title: 'A storyteller — Story Bridge', description: 'A person who tells stories on Story Bridge.', noindex: true } };
+  if (/^\/messages\/[^/]+$/.test(pathOnly)) return { status: 200, meta: { title: 'Messages — Story Bridge', noindex: true } };
   const culture = /^\/cultures\/([^/]+)$/.exec(pathOnly);
   if (culture) {
     let id = '';

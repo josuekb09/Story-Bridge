@@ -91,6 +91,8 @@ from `202611090007_social_layer.sql`, and the buttons stay hidden if that table 
 10. `supabase/migrations/202701110007_comments.sql`: comments that appear at once, replies, "approve first" for one story, hiding after
     three reports. No existing message changes state. Before: every message waits for the author.
 11. `supabase/migrations/202701110008_profile_links.sql`: optional links on a profile. Before: the form is hidden.
+12. `supabase/migrations/202701110009_conversations.sql`: requests and conversations between two members, and the setting "People may
+    ask to contact me" (off for everyone). Needs file 9. Before: the button, the setting and the pages are hidden.
 
 The privacy page says that names are shown from **27 December 2026**. If you apply file 9 much later, change that date in
 `src/pages/LegalPage.jsx` and in `notify.private` (`src/locales/en.json`, `fr.json`).

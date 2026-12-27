@@ -78,6 +78,15 @@ Good to know:
 15. Go back to your profile and reload it.
     - **You should see:** the email box is no longer ticked. Phone notifications are not affected.
 
+## Part 6b: a message to the storyteller
+
+- With **your** account, open your profile, then **Account**, and tick **People may ask to contact me**.
+- With the **second account**, open your public story and tap **Message the storyteller**. Write a few words and send.
+  - **You should see:** "Your request is sent", and no way to write a second message.
+- With your account, open **Messages** in the menu of your photo and tap **Accept**. Write to each other.
+  - **You should see:** each message on the other device within 20 seconds, when the conversation is open there. A notification says who wrote, **never what they wrote**.
+- On a story you published as **Community member**, the button must **not** be there. If it is, send a screenshot at once.
+
 ## Part 7: WhatsApp preview
 
 WhatsApp remembers old previews. Use a story whose link you have never sent before, or add `?test=1` to the end of the link, then `?test=2` the next time.
