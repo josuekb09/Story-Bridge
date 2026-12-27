@@ -57,7 +57,8 @@ After every change: `npm run build && npm test && npm run check:dist-secrets` (+
 - Comments (`server/messages.js`): a row that is `waiting` or `refused` is never published by a change of setting.
 - Conversations (`server/conversations.js`): only the two people, and an administrator while a report is open. Never say why
   somebody cannot be written to, never tell a declined or blocked person, never put the words in a notification, and never
-  claim end-to-end encryption.
+  claim end-to-end encryption. Deleting a story keeps its conversations and their reports (`story_id` becomes null);
+  deleting an account deletes them.
 - The author of a story told as "Community member" is never named under it: not in comments, reactions, links or notifications.
 - Never print, log or commit secrets or `.env` values. Logs carry codes, never story text, emails or ids.
 - Never treat a browser-provided filename, MIME type or owner token as trusted data.

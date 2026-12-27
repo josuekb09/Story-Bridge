@@ -2,6 +2,8 @@
 // no link, and nothing more until the storyteller accepts. Only text.
 // Only the two people can read a conversation. An administrator can read it only while a report about
 // it is open. The text is not end-to-end encrypted, and no page may say that it is.
+// Deleting the story keeps the conversation and its reports, without the story (story_id is null). Deleting
+// one of the two accounts deletes it.
 // Never told: that a request was declined, or that somebody was blocked. No account id is sent.
 import { cleanWords, MAX_REQUEST, MAX_WORDS, wordsProblem } from '../src/lib/message-text.js';
 import { createAdminEmail } from './admin-notify.js';
@@ -109,8 +111,8 @@ export function mountConversations(app, { store, authorOf, publicPosts, isEstabl
     const me = req.account.id, row = await mine(req);
     if (!row) return res.sendStatus(404);
     const other = otherOf(row, me), [found, known, block, posts] = await Promise.all([tables.find('conversation_messages', { conversation_id: row.id }, { desc: true, limit: SHOWN }), names([other]), blocks(me, other), publicPosts().catch(() => [])]);
-    // The story is named only while it is public and shows its author: a story that became private or
-    // anonymous must not be found through a conversation.
+    // The story is named only while it is public and shows its author: a story that was deleted has no
+    // title here, and one that became private or anonymous must not be found through a conversation.
     const story = posts.find(post => post.id === row.story_id && !post.author?.anonymous);
     quietly(tables.update('conversations', { id: row.id }, { [row.asker_id === me ? 'asker_read_at' : 'owner_read_at']: new Date().toISOString() }));
     quietly(seen(me, row));

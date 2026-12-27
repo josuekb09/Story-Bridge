@@ -69,8 +69,14 @@ export function createFileAccountStore(directory) {
   }
   const tableFile = table => table === 'reports' ? reportsFile : table === 'reactions' ? reactionsFile : path.join(directory, `table-${table}.json`);
   const tables = fileTables({ read: table => read(tableFile(table)), write: (table, rows) => write(tableFile(table), rows), change: serialize });
-  // The same cascade for the extra tables: by story ("stories") or by person ("people").
+  // The same cascade for the extra tables: by story ("stories") or by person ("people"). A conversation
+  // outlives its story: only the link to the story is emptied.
   async function dropTableRows(kind, ids) {
+    for (const [table, { keepsWithoutStory = [] }] of Object.entries(LOCAL_TABLES)) {
+      if (kind !== 'stories' || !keepsWithoutStory.length) continue;
+      const rows = await read(tableFile(table)), emptied = rows.map(row => ({ ...row, ...Object.fromEntries(keepsWithoutStory.filter(column => ids.has(row[column])).map(column => [column, null])) }));
+      if (rows.some((row, at) => keepsWithoutStory.some(column => row[column] !== emptied[at][column]))) await write(tableFile(table), emptied);
+    }
     for (const [table, links] of Object.entries(LOCAL_TABLES)) {
       if (!links[kind]) continue;
       const rows = await read(tableFile(table)), kept = rows.filter(row => !links[kind].some(column => ids.has(row[column])));

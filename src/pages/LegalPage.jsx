@@ -119,7 +119,7 @@ function Privacy() {
     <h2>Your rights</h2>
     <ul>
       <li>See and correct what you posted, and edit your profile, at any time. Ask us for a copy of your data.</li>
-      <li>Delete a post, or delete your account from your profile, which removes your profile, posts, files, reactions, comments (with the replies under them), conversations (for the other person too), profile links, checked translations, notifications and connected phones. Deleting a post also removes the reactions and comments under it, the conversations that started from it and the notifications about it.</li>
+      <li>Delete a post, or delete your account from your profile, which removes your profile, posts, files, reactions, comments (with the replies under them), conversations (for the other person too), profile links, checked translations, notifications and connected phones. Deleting a post also removes the reactions and comments under it and the notifications about it. It does not remove the conversations that started from it: they stay for both people, without the title of the post, and a reported conversation stays with the moderator. A conversation is removed when one of the two people deletes their account.</li>
       <li>Object to how your information is used, or ask us a question, using the contact below.</li>
       <li>If you are in South Africa, the Protection of Personal Information Act (POPIA) applies, and you may complain to the Information Regulator. People elsewhere have the rights given by their own law.</li>
     </ul>

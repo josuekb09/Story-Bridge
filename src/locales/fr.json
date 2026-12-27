@@ -539,7 +539,7 @@
  "dm.report": "Signaler cette conversation",
  "dm.reported": "Signalée. Un modérateur peut maintenant lire cette conversation.",
  "dm.blockAsk": "Cette personne ne pourra plus vous écrire ni commenter vos récits. Elle n'est pas prévenue.",
- "dm.private": "Vous seuls, tous les deux, pouvez lire une conversation, ainsi qu'un modérateur si l'un de vous la signale. Elle n'est pas chiffrée de bout en bout.",
+ "dm.private": "Vous seuls, tous les deux, pouvez lire une conversation, ainsi qu'un modérateur si l'un de vous la signale. Elle n'est pas chiffrée de bout en bout. Elle reste si le récit est supprimé, et elle est effacée si l'un de vous supprime son compte.",
  "dm.empty": "Écrivez d'abord quelques mots.",
  "dm.long": "Ce message est trop long.",
  "dm.link": "Un premier message ne peut pas contenir de lien.",

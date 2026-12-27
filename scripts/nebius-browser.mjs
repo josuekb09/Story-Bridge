@@ -685,7 +685,10 @@ async function direct(width, language) {
   await page.reload(); await page.getByText('Ask me. (synthetic)').waitFor(); await page.locator('.dm-form').waitFor(); check(true, `${tag}: accepted, so both can write`);
   await page.fits(`${tag}: conversation`); await page.shot(`dm-conversation-${language}`);
   const boxes = await Promise.all((await page.locator('.conversation button').all()).map(button => button.boundingBox())); check(boxes.every(box => box.height >= 40 && box.x >= 0 && box.x + box.width <= width), `${tag}: every button fits`);
-  const talk = page.url(); await page.goto(`${origin}/notifications`); const list = page.locator('.notifications-list'); await list.waitFor(); check(!/Of course|Ask me/.test(await list.innerText()), `${tag}: a notification never says what was written`);
+  const talk = page.url(), about = page.locator('.conversation a[href^="/stories/"]'); check(await about.count() === 1, `${tag}: the story is named`);
+  await call('DELETE', `/api/stories/${id}`, undefined, author); await page.reload(); await page.getByText('Ask me. (synthetic)').waitFor(); await page.locator('.dm-form').waitFor();
+  check(await about.count() === 0, `${tag}: the story is deleted, the conversation stays without its title`); await page.fits(`${tag}: conversation without its story`); await page.shot(`dm-no-story-${language}`);
+  await page.goto(`${origin}/notifications`); const list = page.locator('.notifications-list'); await list.waitFor(); check(!/Of course|Ask me/.test(await list.innerText()), `${tag}: a notification never says what was written`);
   await own.getByRole('button', { name: say('Block this person', 'Bloquer cette personne') }).click(); await own.getByRole('button', { name: say('Yes, block', 'Oui, bloquer') }).click(); await own.locator('.dm-form').waitFor({ state: 'detached' });
   await page.goto(talk); await page.getByText('Ask me. (synthetic)').waitFor(); check(await page.locator('.dm-form').count() === 0, `${tag}: after blocking nobody can write`);
   const visitor = await openPage({ width, language }); await visitor.goto(`${origin}/messages`); await visitor.locator('main').waitFor(); await visitor.waitForTimeout(300); check(!/Test Reader|synthetic/.test(await visitor.locator('main').innerText()), `${tag}: a visitor is asked to sign in`);

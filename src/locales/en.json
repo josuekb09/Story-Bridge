@@ -539,7 +539,7 @@
  "dm.report": "Report this conversation",
  "dm.reported": "Reported. A moderator can now read this conversation.",
  "dm.blockAsk": "This person will not be able to write to you or comment on your stories. They are not told.",
- "dm.private": "Only the two of you can read a conversation, and a moderator if one of you reports it. It is not end-to-end encrypted.",
+ "dm.private": "Only the two of you can read a conversation, and a moderator if one of you reports it. It is not end-to-end encrypted. It stays if the story is deleted, and is erased if one of you deletes their account.",
  "dm.empty": "Write a few words first.",
  "dm.long": "This message is too long.",
  "dm.link": "A first message cannot contain a link.",

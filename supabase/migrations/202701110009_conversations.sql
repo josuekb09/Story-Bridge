@@ -9,9 +9,11 @@ alter table public.member_choices add column if not exists contact_asked_at time
 
 -- asker_id wrote first, about a story of owner_id. asked: only that first message exists, and nothing
 -- more can be sent. declined: the asker is not told. closed: by an administrator.
+-- story_id becomes null when the story is deleted: the conversation and its reports stay, so nobody can
+-- erase a reported conversation by deleting a story. Deleting an account does delete its conversations.
 create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
-  story_id uuid not null references public.stories(id) on delete cascade,
+  story_id uuid references public.stories(id) on delete set null,
   asker_id uuid not null references auth.users(id) on delete cascade,
   owner_id uuid not null references auth.users(id) on delete cascade,
   state text not null default 'asked' check (state in ('asked', 'accepted', 'declined', 'closed')),

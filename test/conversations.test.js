@@ -88,13 +88,32 @@ onBoth('few requests a day, fewer for a new account', async (t, kind) => {
   assert.deepEqual([statuses, fresh], [[201, 201, 201, 201, 201, 429], [201, 429]]);
 });
 
-onBoth('deleting an account or the story deletes its conversations, for both people', async (t, kind) => {
+onBoth('deleting the story keeps its conversations and their reports, without the story', async (t, kind) => {
+  const { store, people: { Author, Ana, Ben }, id, open, ask, act, list, read, bell, call } = await setup(t, kind); await open(Author);
+  const talk = (await ask(Ana, 'Bad words here')).body.conversationId, waiting = (await ask(Ben)).body.conversationId, reports = () => call('GET', '/api/admin/conversation-reports', ADMIN);
+  await act(Author, talk, 'accept'); await act(Author, talk, 'messages', { text: 'Rude answer' }); assert.equal(await act(Ana, talk, 'report', { reason: 'disrespectful', details: '' }), 201);
+  await until(async () => (await bell(Ana)).length === 2); assert.equal((await read(Ana, talk)).body.story.title, 'The well');
+  assert.equal((await call('DELETE', `/api/stories/${id}`, Author)).status, 204);
+  assert.equal((await store.tables.find('conversations', { id: talk }))[0].story_id, null);
+  for (const [user, name] of [[Ana, 'Author'], [Author, 'Ana']]) {
+    const seen = await read(user, talk); assert.deepEqual([seen.status, seen.body.name, seen.body.story, seen.body.canWrite, seen.body.messages.map(item => item.text)], [200, name, null, true, ['Bad words here', 'Rude answer']]); assert.ok(!seen.text.includes('The well'));
+    assert.ok((await list(user)).some(item => item.id === talk));
+  }
+  assert.deepEqual([await act(Ana, talk, 'messages', { text: 'Still here' }), await act(Author, talk, 'messages', { text: 'Me too' }), await act(Author, waiting, 'accept')], [201, 201, 204]);
+  assert.equal((await bell(Ana)).length > 0, true, 'the news about a conversation stays too');
+  const found = await reports(); assert.deepEqual([found.body.length, found.body[0].conversationId, found.body[0].reporter, found.body[0].messages.map(item => item.text)], [1, talk, 'Ana', ['Bad words here', 'Rude answer', 'Still here', 'Me too']]); assert.ok(!found.text.includes('The well'));
+  assert.equal((await call('POST', `/api/admin/conversations/${talk}/close`, ADMIN)).status, 204);
+  assert.deepEqual([(await reports()).body, (await read(Ana, talk)).body.state, (await read(Author, talk)).body.state], [[], 'closed', 'closed']);
+});
+
+onBoth('deleting an account deletes its conversations for both people, also after the story is gone', async (t, kind) => {
   const { store, people: { Author, Ana, Ben }, id, open, ask, act, list, bell } = await setup(t, kind); await open(Author);
   const one = (await ask(Ana)).body.conversationId, two = (await ask(Ben)).body.conversationId;
   for (const talk of [one, two]) { await act(Author, talk, 'accept'); await act(Author, talk, 'messages', { text: 'Hello' }); await act(Author, talk, 'report', { reason: 'spam' }); }
   await until(async () => (await bell(Ben)).length === 2 && (await bell(Ana)).length === 2);
   await store.deleteAccount(Ana); assert.deepEqual([(await list(Author)).length, await store.tables.count('conversation_messages'), await store.tables.count('reports')], [1, 2, 1]);
-  await store.deleteStory(id, Author); assert.deepEqual([await list(Ben), await bell(Ben), await store.tables.count('conversation_messages'), await store.tables.count('reports')], [[], [], 0, 0]);
+  await store.deleteStory(id, Author); assert.equal((await list(Ben)).length, 1);
+  await store.deleteAccount(Author); assert.deepEqual([await list(Ben), await bell(Ben), await store.tables.count('conversations'), await store.tables.count('conversation_messages'), await store.tables.count('reports')], [[], [], 0, 0, 0]);
 });
 
 test('before the migration there is no button, no setting and no conversation, and the story opens', async t => {
