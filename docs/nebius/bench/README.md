@@ -15,4 +15,4 @@ It compares models on real passages, and tells us which languages and which simi
 ## Ratings by speakers
 Give each fluent speaker the sheet of their language. Models have letters, in a different order on each row. Do not give them `key.json`. They write 1 (wrong), 2 (understandable) or 3 (good) and their name. Put the filled sheets back and run `node scripts/nebius-bench.mjs --ratings`.
 
-Publish bad results too. Then set `SIMILARITY_THRESHOLD` in `server/bridge.js` and the languages in `src/lib/nebius-languages.js`.
+Publish bad results too. Then set `SIMILARITY_THRESHOLD` in `server/bridge.js` (`node scripts/nebius-scores.mjs` shows the scores of the real public stories) and the languages in `src/lib/nebius-languages.js`.

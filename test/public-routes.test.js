@@ -10,7 +10,8 @@ test('unknown public routes keep their path and render a Discover link', () => {
   assert.ok(controller.includes("return 'not-found';"));
   assert.ok(controller.includes("nextPage === 'not-found'\n      ? currentPath"));
   assert.ok(controller.includes("'not-found': 'Page not found — Story Bridge'"));
-  assert.ok(controller.includes('<h1>Page not found</h1>'));
+  assert.ok(controller.includes("<h1>{t('visit.notFound')}</h1>"));
+  assert.equal(JSON.parse(readFileSync(new URL('../src/locales/en.json', import.meta.url), 'utf8'))['visit.notFound'], 'Page not found');
   assert.ok(controller.includes('href="/discover"'));
 });
 

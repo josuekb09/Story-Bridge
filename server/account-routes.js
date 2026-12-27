@@ -7,7 +7,7 @@ import { appendStoryVersion, makeStoryVersion, storyRecord } from './story-recor
 import { isTranslationApproved, translationDraftHandler } from './translation-draft.js';
 import { OBJECT_IDS } from '../src/object-records.js';
 import { validateTranslationEntry } from '../src/share-validation.js';
-import { createFeedThumbnail, createImageVariant, IMAGE_MAX_BYTES, normalizePostMetadata, sniffAudio, validateAndReencodeImage, validateImageMetadata, validatePostMetadata } from './post-content.js';
+import { createFeedThumbnail, createImageVariant, createPreviewImage, IMAGE_MAX_BYTES, normalizePostMetadata, sniffAudio, validateAndReencodeImage, validateImageMetadata, validatePostMetadata } from './post-content.js';
 import { sendSitemap } from './sitemap.js';
 import { createAdminEmail, isAdminNotifyConfigured, notifyAdmin, scheduleAdminNotification } from './admin-notify.js';
 import { withDeadline } from './resilience.js';
@@ -19,6 +19,10 @@ import { createStoryTranslator } from './translate-story.js';
 import { createBridges, mountBridges } from './bridge.js';
 import { mountKeepSuggestions } from './keeps.js';
 import { mountReactions } from './reactions.js';
+import { mountCheckers } from './checkers.js';
+import { createAnswers } from './answers.js';
+import { mountMessages } from './messages.js';
+import { createNotifier, mountNotifications } from './notifications.js';
 import { keepsInText, validateKeeps } from '../src/lib/keeps.js';
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -104,7 +108,7 @@ const cleanSinglePost = async (row, owner, store, includeAvatar = false) => {
   return cleanPost(row, owner, store, profile, includeAvatar, metadata.get(row.owner_user_id) || null);
 };
 
-export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured, snapshot = createPublicSnapshot(), feedDeadlineMs = 2500, version = 'dev', limits = createAccountRateLimits(), adminIds = process.env.STORY_BRIDGE_ADMIN_IDS || '', ai = null } = {}) {
+export function mountAccountRoutes(app, config, { store = createSupabaseStore(config), verify = createTokenVerifier(config), rateLimit = (_req, _res, next) => next(), draftTranslation = async () => { throw new Error('translation-service-unavailable'); }, objectAdminId = process.env.STORY_BRIDGE_OBJECT_ADMIN_ID || '', adminNotify: sendAdminEmail = notifyAdmin, scheduleAdminNotify = scheduleAdminNotification, adminNotifyConfigured = isAdminNotifyConfigured, snapshot = createPublicSnapshot(), feedDeadlineMs = 2500, version = 'dev', limits = createAccountRateLimits(), notifierOptions = {}, notifyEvery = 0, adminIds = process.env.STORY_BRIDGE_ADMIN_IDS || '', ai = null } = {}) {
   // Admins: STORY_BRIDGE_OBJECT_ADMIN_ID plus an optional comma-separated STORY_BRIDGE_ADMIN_IDS.
   const admins = new Set([objectAdminId, ...String(adminIds).split(',')].map(value => String(value || '').trim()).filter(Boolean));
   const isAdmin = id => !!id && admins.has(id);
@@ -113,28 +117,30 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   // Signed-out feed: every public post as signed-out visitors see it, newest first. It is
   // cached for 30 s, shared by concurrent requests, and each good copy is saved to the
   // snapshot that is served (labelled as saved) whenever the database cannot answer.
-  let publicFeedCache = null, publicFeedLoad = null;
-  const buildPublicFeed = async () => {
+  let publicFeedCache = null, publicFeedLoad = null, publicFeedTurn = 0;
+  const buildPublicFeed = async turn => {
     const [access, sourceRows] = await Promise.all([objectAccessList(), store.listPublic()]);
     const restricted = new Set(access.filter(item => item.access === 'Community only').map(item => item.id));
     const rows = sourceRows.filter(row => row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review' && row.access !== 'Community only' && (!row.object_id || !restricted.has(row.object_id))).sort(newestFirst);
     const posts = await cleanPosts(rows, false, store, () => true);
-    snapshot.save(posts, { objectAccess: access });
+    if (turn === publicFeedTurn) snapshot.save(posts, { objectAccess: access });
     return posts;
   };
   const publicFeed = () => {
     if (publicFeedCache && publicFeedCache.expiresAt > Date.now()) return Promise.resolve(publicFeedCache.posts);
     if (!publicFeedLoad) {
-      publicFeedLoad = buildPublicFeed()
-        .then(posts => { publicFeedCache = { posts, expiresAt: Date.now() + 30_000 }; return posts; })
-        .finally(() => { publicFeedLoad = null; });
-      publicFeedLoad.catch(() => {});
+      // A list that was already loading when something changed is out of date: it is not kept.
+      const turn = publicFeedTurn, load = buildPublicFeed(turn)
+        .then(posts => { if (turn === publicFeedTurn) publicFeedCache = { posts, expiresAt: Date.now() + 30_000 }; return posts; })
+        .finally(() => { if (publicFeedLoad === load) publicFeedLoad = null; });
+      publicFeedLoad = load;
+      load.catch(() => {});
     }
     return withDeadline(publicFeedLoad, feedDeadlineMs);
   };
   // A change that can hide a post rebuilds the feed (and so the saved copy) straight away,
   // so a withdrawn or deleted post does not linger in the snapshot.
-  const invalidatePublicList = () => { publicFeedCache = null; setTimeout(() => publicFeed().catch(() => {}), 0).unref?.(); };
+  const invalidatePublicList = () => { publicFeedCache = null; publicFeedLoad = null; publicFeedTurn += 1; setTimeout(() => publicFeed().catch(() => {}), 0).unref?.(); };
   const savedFeed = () => snapshot.get();
   const markSaved = (res, saved) => { if (saved?.savedAt) res.set('X-Story-Bridge-Saved', saved.savedAt); return res.set('Cache-Control', 'no-store'); };
   const pageOf = (items, cursor, limit, createdAt = item => item.createdAt) => {
@@ -199,7 +205,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     let row;
     try { row = await store.get(id); }
     catch { const saved = snapshot.find(id); return saved ? { story: saved } : { status: 503, error: 'Story storage is unavailable.' }; }
-    if (row && req.account?.id && row.owner_user_id === req.account.id) return { story: from(row), onlyAuthor: !(row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review') };
+    if (row && req.account?.id && row.owner_user_id === req.account.id) return { story: from(row), ownerId: row.owner_user_id, onlyAuthor: !(row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review') };
     if (!row || row.status !== 'shared' || row.visibility !== 'public' || row.moderation_status === 'pending_review') return req.authUnavailable ? authDown : { status: 404 };
     if (!req.account) {
       if (row.access === 'Community only') return req.authUnavailable ? authDown : { status: 404 };
@@ -208,18 +214,47 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
         catch { return { status: 503, error: 'Story access is unavailable.' }; }
       }
     }
-    return { story: from(row) };
+    return { story: from(row), ownerId: row.owner_user_id };
   };
   // The same rule for many stories at once, with one query. test/reactions.test.js compares the two.
-  const readableIds = async (req, ids) => {
+  const readableRows = async (req, ids) => {
     const rows = await store.listAccess(ids), userId = req.account?.id;
     const restricted = new Set(!userId && rows.some(row => row.object_id) ? (await objectAccessList()).filter(item => item.access === 'Community only').map(item => item.id) : []);
     return rows.filter(row => userId && row.owner_user_id === userId
       || row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review'
-        && (userId || row.access !== 'Community only' && !restricted.has(row.object_id))).map(row => row.id);
+        && (userId || row.access !== 'Community only' && !restricted.has(row.object_id)));
   };
+  const readableIds = async (req, ids) => (await readableRows(req, ids)).map(row => row.id);
+  // What a signed-out visitor could open. Only these stories are ever named in a notification.
+  const publicStories = async ids => new Map((ids.length ? await readableRows({}, ids) : []).map(row => [row.id, row]));
+  const notifier = createNotifier({ tables: store.tables, publicStories, emailOf: id => store.contactEmail(id), secret: config.secretKey, ...notifierOptions });
+  mountNotifications(app, { notifier, tables: store.tables, guards: { read: [session, limits.notifyRead], write: [session, limits.notify], link: limits.link } });
+  if (notifyEvery) notifier.start(notifyEvery);
+  const answers = createAnswers({ tables: store.tables, publicStories, publicPosts: () => publicFeed(), notifier });
+  app.get('/api/stories/:id/around', limits.messagesRead, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try { return res.json(await answers.around(req.params.id)); } catch { return res.json({ public: false, answersTo: null, answers: [] }); }
+  });
+  // The picture that chat apps show with a link. Photos are kept as WebP, which WhatsApp and others may
+  // not show, so this is a JPEG of the first photo. Any problem gives the site's own JPEG.
+  app.get('/api/stories/:id/preview.jpg', limits.preview, async (req, res) => {
+    const fallback = () => res.set('Cache-Control', 'public, max-age=300').redirect(302, '/assets/social/story-bridge-share.jpg');
+    try {
+      if (!(await publicStories([req.params.id])).has(req.params.id)) return fallback();
+      const photo = (await store.listPostMedia(req.params.id)).find(item => item.kind === 'image');
+      if (!photo) return fallback();
+      const image = await createPreviewImage((await store.getPostImage(photo.storage_key)).buffer);
+      // Kept for five minutes only: the author may make the story private.
+      return res.set({ 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' }).type('image/jpeg').send(image);
+    } catch { return fallback(); }
+  });
+  mountCheckers(app, { store, publicPosts: () => publicFeed(), notifier, isAdmin, guards: { read: [optionalSession, limits.messagesRead], write: [session, limits.check], act: [session, limits.messageAct], admin: [session, limits.admin] } });
+  mountMessages(app, { store, publicStories, notifier, isAdmin, scheduleAdminNotify: (...args) => scheduleAdminNotify(...args), guards: { read: [optionalSession, limits.messagesRead], write: [session, limits.message], act: [session, limits.messageAct], report: [session, limits.report], admin: [session, limits.admin] } });
   // Not behind the general write limit: many reactions must never stop someone from saving a story.
-  mountReactions(app, { store, readableIds, loadStory: readableStory, guards: { identify: optionalSession, read: limits.reactionsRead, write: [session, limits.react] } });
+  mountReactions(app, { store, onChange: ({ ownerId, storyId, accountId, kind, on }) => {
+    const key = `reaction:${storyId}:${accountId}:${kind}`;
+    return on ? notifier.event({ userId: ownerId, type: 'reaction', actorId: accountId, storyId, detail: kind, key }) : notifier.undo({ userId: ownerId, key });
+  }, readableIds, loadStory: readableStory, guards: { identify: optionalSession, read: limits.reactionsRead, write: [session, limits.react] } });
   // The author's kept words for one post. Reading them must never stop a story from opening, but an
   // author is told when they could not be read, so the editor does not overwrite them.
   const withKeeps = async (payload, row) => {
@@ -233,7 +268,11 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   const saveKeeps = async (storyId, keeps) => { try { return !!await store.replaceKeeps?.(storyId, keeps); } catch { return false; } };
   if (ai) mountKeepSuggestions(app, { ai, guards: [session, rateLimit, limits.suggest] });
   if (ai) mountReadTranslate(app, { identify: optionalSession, privateLimit: createRateLimit('private_read', { account: [30, 60 * 60_000] }, { message: 'Too many translations of your own drafts.' }), loadStory: readableStory, translateStory: createStoryTranslator({ ai, store }) });
-  const bridges = ai ? createBridges({ ai, store, publicPosts: publicFeed }) : null;
+  const bridges = ai ? createBridges({ ai, store, publicPosts: publicFeed, onCreated: async (fromId, toId) => {
+    const stories = await publicStories([fromId, toId]), from = stories.get(fromId), to = stories.get(toId);
+    if (!from || !to || from.owner_user_id === to.owner_user_id) return;
+    for (const row of [from, to]) await notifier.event({ userId: row.owner_user_id, type: 'bridge', storyId: row.id, key: `bridge:${[fromId, toId].sort().join(':')}` });
+  } }) : null;
   if (bridges) mountBridges(app, { bridges, isAdmin: req => isAdmin(req.account?.id), guards: {
     identify: optionalSession, read: limits.publicRead, admin: [session, rateLimit, limits.admin],
     search: createRateLimit('meaning', { ip: [20, 60 * 60_000] }, { message: 'You have used your 20 searches by meaning for this hour.' }),
@@ -406,7 +445,10 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const saved=typeof store.approvePending==='function'
         ? await store.approvePending(row.id,{status:next.status,visibility:next.visibility,moderation_status:next.moderation_status,first_post:false,version_log:next.version_log})
         : await store.update(row.id,row.owner_user_id,{status:next.status,visibility:next.visibility,moderation_status:next.moderation_status,first_post:false,version_log:next.version_log});
-      if(saved){invalidatePublicList();bridges?.warm(saved.id);return res.json(await cleanSinglePost(saved,false,store,saved.visibility==='public'));}
+      if(saved){invalidatePublicList();bridges?.warm(saved.id);void answers.published(saved.id);
+        // A story for members only is not named, so the message is sent without it.
+        void (async()=>{const news={userId:saved.owner_user_id,type:'approved',key:'first-post-approved'};if(!await notifier.event({...news,storyId:saved.id}))await notifier.event(news);})();
+        return res.json(await cleanSinglePost(saved,false,store,saved.visibility==='public'));}
       const current=await store.get(row.id);
       return current?.moderation_status==='approved'&&current.status==='shared'?res.json(await cleanSinglePost(current,false,store,current.visibility==='public')):res.sendStatus(409);
     } catch(error) {
@@ -523,6 +565,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       if(media.length)await store.createPostMedia(media);
       if(converted.length)row.images=converted.map(item=>({...item,url:`/api/posts/${row.id}/media/${item.storage_key}`}));
       const keepsSaved = !keeps.length || await saveKeeps(row.id, keeps);
+      if (typeof b.answersTo === 'string' && b.answersTo.length <= 64) await answers.save(row.id, b.answersTo);
       res.status(201).json({ ...await cleanSinglePost(row,true,store), ...(keeps.length && keepsSaved ? { keeps } : {}), ...(keepsSaved ? {} : { keepsSaved: false }) });
     } catch { res.status(503).json({ error: 'Story storage is unavailable.' }); }
   });
@@ -616,6 +659,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   // Permanent delete: the owner removes the story, its audio and its images. Nothing is kept.
   app.delete('/api/stories/:id', session, rateLimit, limits.postEdit, ownerOnly, async (req, res) => {
     if (!req.isStoryOwner) return res.sendStatus(403);
+    await answers.forget(req.story.id);
     try { const removed = await store.deleteStory(req.story.id, req.account.id); if (!removed) return res.sendStatus(404); invalidatePublicList();res.sendStatus(204); }
     catch (error) { console.error(JSON.stringify({ event: 'story-delete-failed', code: error?.cause?.code || error?.message || 'unknown' })); res.status(503).json({ error: 'Story storage is unavailable.' }); }
   });
@@ -686,7 +730,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
       const row = await store.update(req.params.id, req.account.id, changes);
       if(!row)return res.sendStatus(409);
       invalidatePublicList();
-      if(row.status==='shared'&&row.visibility==='public')bridges?.warm(row.id);
+      if(row.status==='shared'&&row.visibility==='public'){bridges?.warm(row.id);void answers.published(row.id);}
       if(enteredPendingReview)scheduleAdminNotify(`pending-review:${row.id}`,async()=>{
         const profile=await store.profile(row.owner_user_id).catch(()=>null);
         const createdAt=Date.parse(row.created_at||'');

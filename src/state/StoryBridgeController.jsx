@@ -2,7 +2,10 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import FeedPage from '../pages/FeedPage.jsx';
 import { AppHeader, AppMobileNav } from '../components/AppHeader.jsx';
 import { api, apiResponse, apiUpload, ownerToken, setAccountSessionToken, authorizedObjectUrl } from '../lib/api.js';
-import { forgetReturnStory, rememberReturnStory, returnStory, takeReturnStory } from '../lib/return-story.js';
+import { forgetReturnStory, rememberReturnStory, returnStory, RETURN_TO_ASK, takeReturnStory } from '../lib/return-story.js';
+import { useNotifications } from '../lib/use-notifications.js';
+import { turnOffPhone } from '../lib/phone-notifications.js';
+import { EmailQuestion } from '../components/NotificationSettings.jsx';
 import { keepsInText } from '../lib/keeps.js';
 import { editAiTranslationDraft, translationApprovalCanContinue } from '../translation-draft.js';
 import { OBJECT_RECORDS, CULTURAL_GROUP_RECORD, OBJECT_IDS, objectRecordView } from '../object-records.js';
@@ -27,6 +30,9 @@ const SharePage = lazy(() => import('../pages/SharePage.jsx'));
 const ReviewPage = lazy(() => import('../pages/ReviewPage.jsx'));
 const WorkspacePage = lazy(() => import('../pages/WorkspacePage.jsx'));
 const MyStoriesPage = lazy(() => import('../pages/MyStoriesPage.jsx'));
+const AskPage = lazy(() => import('../pages/AskPage.jsx'));
+const CheckersPage = lazy(() => import('../pages/CheckersPage.jsx'));
+const NotificationsPage = lazy(() => import('../pages/NotificationsPage.jsx'));
 const CulturesPage = lazy(() => import('../pages/CulturesPage.jsx'));
 const SearchPage = lazy(() => import('../pages/SearchPage.jsx'));
 const AdminPostsPage = lazy(() => import('../pages/AdminPostsPage.jsx'));
@@ -57,6 +63,9 @@ export default function App() {
     if (path === '/listen') return 'listen';
     if (path === '/mine') return 'mine';
     if (path === '/workspace') return 'workspace';
+    if (path === '/notifications') return 'notifications';
+    if (path === '/checkers') return 'checkers';
+    if (path === '/ask') return 'ask';
     if (path === '/profile') return 'profile';
     if (path === '/share') return 'share';
     if (path === '/objects') return 'objects';
@@ -135,10 +144,12 @@ export default function App() {
   const [audioOnly, setAudioOnly] = useState(false);
   const [shareStep,setShareStep]=useState(1);
   const [shareSubmitError,setShareSubmitError]=useState('');
+  const [elder,setElder]=useState(null); // an elder is recorded: { name, audience, questions }, see AskPage
   const [postMeta,setPostMeta]=useState(EMPTY_POST_META);
   const [postImages,setPostImages]=useState([]);
   const [imageDetails,setImageDetails]=useState([]);
   const [objectContext,setObjectContext]=useState(null);
+  const [answerContext,setAnswerContext]=useState(null); // the story that the new one answers: { id, title }
   const [objectSettings,setObjectSettings]=useState(null);
   const [objectAccessSaving,setObjectAccessSaving]=useState('');
   const [objectAccessError,setObjectAccessError]=useState('');
@@ -196,7 +207,7 @@ export default function App() {
   function transitionTo(nextPage, targetStoryId = '') {
     if (pageRef.current !== nextPage) { pageRef.current = nextPage; viewEpoch.current += 1; }
     const currentPath = window.location.pathname;
-    const routes = { landing:'/', discover:'/discover', listen:'/listen', mine:'/mine', workspace:'/workspace', profile:'/profile', share:'/share', objects:'/objects', cultures:'/cultures', search:'/search', admin:'/admin', terms:'/terms', privacy:'/privacy', guidelines:'/guidelines', about:'/about', ai:'/ai', try:'/try', start:'/start' };
+    const routes = { landing:'/', discover:'/discover', listen:'/listen', mine:'/mine', notifications:'/notifications', checkers:'/checkers', ask:'/ask', workspace:'/workspace', profile:'/profile', share:'/share', objects:'/objects', cultures:'/cultures', search:'/search', admin:'/admin', terms:'/terms', privacy:'/privacy', guidelines:'/guidelines', about:'/about', ai:'/ai', try:'/try', start:'/start' };
     const storyId = targetStoryId || current?.id || storyIdFromPath();
     const route = nextPage === 'not-found'
       ? currentPath
@@ -239,7 +250,7 @@ export default function App() {
 
   function clearPrivateState(nextPage, storyId = '') {
     mutationRequest.current += 1; profileRequest.current += 1; detailRequest.current += 1;
-    setObjectContext(null);
+    setObjectContext(null); setAnswerContext(null); setElder(null);
     mutationBusyRef.current = false; captureBusyRef.current = false;
     translationRequest.current += 1; translationBusyRef.current = false; setTranslationBusy(false); setTranslationError('');
     setCurrent(null); setTranslationStoryId(''); setReview(null); setReviewBaseline(null);
@@ -313,12 +324,13 @@ export default function App() {
     if (identityChanged) {
       currentSession.current = sessionKey;
       identityEpoch.current += 1;
-      const initialPublicPage = ['landing','discover','listen','detail','objects','group-record','cultures','search','terms','privacy','guidelines','about','ai','try','start','not-found'].includes(pageRef.current) || pageRef.current.startsWith('object:') ? pageRef.current : ['profile','mine','workspace','share','admin'].includes(pageRef.current) ? pageRef.current : 'discover';
+      const initialPublicPage = ['landing','ask','checkers','discover','listen','detail','objects','group-record','cultures','search','terms','privacy','guidelines','about','ai','try','start','not-found'].includes(pageRef.current) || pageRef.current.startsWith('object:') ? pageRef.current : ['profile','mine','workspace','notifications','share','admin'].includes(pageRef.current) ? pageRef.current : 'discover';
       const keepPublicObjectRoute = initialPublicPage === 'objects' || initialPublicPage === 'group-record' || initialPublicPage.startsWith('object:');
       const needsWelcome=!!session&&!session.user?.user_metadata?.story_bridge_welcome_completed;
       // Someone who pressed a reaction while signed out goes back to that story. New members answer the welcome page first.
       const backTo = accountConfig?.account && session && !needsWelcome ? takeReturnStory() : '';
-      if (backTo) clearPrivateState('detail', backTo);
+      if (backTo === RETURN_TO_ASK) clearPrivateState('ask');
+      else if (backTo) clearPrivateState('detail', backTo);
       else clearPrivateState(accountConfig?.account && session && !keepPublicObjectRoute ? (needsWelcome?'welcome':initialPublicPage==='landing'?'discover':initialPublicPage) : initialPublicPage);
       setStories([]); setMine([]); setListOwner('');
       setListState({ stories: 'loading', mine: 'loading' });
@@ -468,10 +480,12 @@ export default function App() {
     setSavedProfileName(savedName); setProfileName(savedName); setProfileCountry(profile.country||''); setProfileLanguages((profile.languages||[]).join(', '));
     return savedName;
   }
-  async function completeWelcome(values){setWelcomeBusy(true);setWelcomeError('');try{const profile=await api('/api/account/profile',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({displayName:values.displayName,country:values.country,languages:values.languages})});if(values.photo){const body=new FormData();body.append('avatar',values.photo);await api('/api/account/profile/avatar',{method:'POST',body});}trackSignup();const {error:cause}=await supabase.auth.updateUser({data:{story_bridge_welcome_completed:true,terms_accepted_at:new Date().toISOString(),privacy_accepted_at:new Date().toISOString()}});if(cause)throw cause;await api('/api/account/welcome-complete',{method:'POST'}).catch(()=>{});setSavedProfileName(profile.display_name||'');setProfileName(profile.display_name||'');setProfileCountry(profile.country||'');setProfileLanguages((profile.languages||[]).join(', '));(values.photo&&showAvatar('/api/account/profile/avatar'));setShowSignIn(false);const backTo=takeReturnStory();if(backTo)transitionTo('detail',backTo);else transitionTo('discover')}catch{setWelcomeError('Your welcome details could not be saved. Try again.');}finally{setWelcomeBusy(false)}}
+  async function completeWelcome(values){setWelcomeBusy(true);setWelcomeError('');try{const profile=await api('/api/account/profile',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({displayName:values.displayName,country:values.country,languages:values.languages})});if(values.photo){const body=new FormData();body.append('avatar',values.photo);await api('/api/account/profile/avatar',{method:'POST',body});}trackSignup();const {error:cause}=await supabase.auth.updateUser({data:{story_bridge_welcome_completed:true,terms_accepted_at:new Date().toISOString(),privacy_accepted_at:new Date().toISOString()}});if(cause)throw cause;await api('/api/account/welcome-complete',{method:'POST'}).catch(()=>{});setSavedProfileName(profile.display_name||'');setProfileName(profile.display_name||'');setProfileCountry(profile.country||'');setProfileLanguages((profile.languages||[]).join(', '));(values.photo&&showAvatar('/api/account/profile/avatar'));setShowSignIn(false);const backTo=takeReturnStory();if(backTo===RETURN_TO_ASK)transitionTo('ask');else if(backTo)transitionTo('detail',backTo);else transitionTo('discover')}catch{setWelcomeError('Your welcome details could not be saved. Try again.');}finally{setWelcomeBusy(false)}}
   async function signOut(global=false) {
     if (hasUnsavedChanges() && !window.confirm('You have unsaved changes. Sign out and discard them?')) return;
     if (!supabase) return;
+    // This phone stops receiving messages for the account that leaves. Signing out never waits long for it.
+    await Promise.race([turnOffPhone({ everywhere: global === true }), new Promise(resolve => setTimeout(resolve, 3000))]);
     const oldIdentity = currentSession.current;
     currentSession.current = ''; identityEpoch.current += 1; setAccountSessionToken('');
     setAuthStep('email'); setAuthEmail(''); setAuthCode('');
@@ -494,7 +508,7 @@ export default function App() {
     }
   }
   async function deleteAccount() {
-    try { await api('/api/account',{method:'DELETE'}); writeShareDraft(session?.user?.id || '', null); }
+    try { await api('/api/account',{method:'DELETE'}); void turnOffPhone(); writeShareDraft(session?.user?.id || '', null); }
     catch(cause) { setProfileError(cause.message||'Your account could not be deleted. Try again.');return false; }
     try { await supabase?.auth.signOut({scope:'local'}); } catch { /* The server already deleted this account. */ }
     currentSession.current='';identityEpoch.current+=1;setAccountSessionToken('');setSession(null);setShowSignIn(true);
@@ -537,9 +551,9 @@ export default function App() {
   useEffect(() => {
     if (page !== 'share' || !shareUserId) return undefined;
     const hasText = Object.values(form).some(value => typeof value === 'string' && value.trim()) || ['title','region','people','tags','sources'].some(key => String(postMeta[key] || '').trim());
-    const timer = setTimeout(() => writeShareDraft(shareUserId, hasText ? { form: { ...form, translationApproved: false }, postMeta, savedAt: Date.now() } : null), 500);
+    const timer = setTimeout(() => writeShareDraft(shareUserId, hasText ? { form: { ...form, translationApproved: false }, postMeta, answersTo: answerContext, elder, savedAt: Date.now() } : null), 500);
     return () => clearTimeout(timer);
-  }, [page, shareUserId, form, postMeta]);
+  }, [page, shareUserId, form, postMeta, answerContext, elder]);
   useEffect(() => {
     if (page !== 'share' || !shareUserId) return;
     if (JSON.stringify(form) !== JSON.stringify(emptyForm) || JSON.stringify(postMeta) !== JSON.stringify(EMPTY_POST_META)) return;
@@ -547,12 +561,21 @@ export default function App() {
     if (!saved) return;
     setForm({ ...emptyForm, ...saved.form, translationApproved: false });
     setPostMeta({ ...EMPTY_POST_META, ...saved.postMeta });
+    setAnswerContext(current => current || (typeof saved.answersTo?.id === 'string' ? { id: saved.answersTo.id, title: String(saved.answersTo.title || '') } : null));
+    setElder(current => current || (typeof saved.elder?.name === 'string' && Array.isArray(saved.elder.questions) ? { ...saved.elder, applied: true, restored: true } : null));
     setDraftRestored(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, shareUserId]);
-  const policyFooter = <footer className="site-policy-footer"><span>{t('footer.tagline')}</span><nav aria-label={t('policy.navLabel')}><a href="/about">{t('footer.about')}</a><span aria-hidden="true"> · </span><a href="/ai">{t('footer.ai')}</a><span aria-hidden="true"> · </span><a href="/guidelines">{t('policy.guidelines')}</a><span aria-hidden="true"> · </span><a href="/terms">{t('policy.terms')}</a><span aria-hidden="true"> · </span><a href="/privacy">{t('policy.privacy')}</a></nav></footer>;
+  // What was agreed with the person fills the form once, after any saved draft is back.
+  useEffect(() => {
+    if (page !== 'share' || !elder || elder.applied) return;
+    setPostMeta(meta => ({ ...meta, people: elder.name, audience: elder.audience }));
+    setElder({ ...elder, applied: true });
+  }, [page, elder]);
+  const notifications = useNotifications(session?.user?.id || '');
+  const policyFooter = <footer className="site-policy-footer"><span>{t('footer.tagline')}</span><nav aria-label={t('policy.navLabel')}><a href="/about">{t('footer.about')}</a><span aria-hidden="true"> · </span><a href="/ai">{t('footer.ai')}</a><span aria-hidden="true"> · </span><a href="/ask">{t('ask.footer')}</a><span aria-hidden="true"> · </span><a href="/checkers">{t('check.footer')}</a><span aria-hidden="true"> · </span><a href="/guidelines">{t('policy.guidelines')}</a><span aria-hidden="true"> · </span><a href="/terms">{t('policy.terms')}</a><span aria-hidden="true"> · </span><a href="/privacy">{t('policy.privacy')}</a></nav></footer>;
   const signInToReact = storyId => { rememberReturnStory(storyId); setShowSignIn(true); window.scrollTo(0, 0); };
-  const appHeader = <AppHeader page={page} signedIn={!!session} accountEnabled={!!accountConfig?.account} adminEnabled={adminAccess==='available'} profileName={profileName || savedProfileName} profileAvatar={profileAvatar} onNavigate={navigate} onSignIn={() => setShowSignIn(true)} onSignOut={signOut} onSettings={openSettings}/>;
+  const appHeader = <AppHeader page={page} signedIn={!!session} accountEnabled={!!accountConfig?.account} adminEnabled={adminAccess==='available'} profileName={profileName || savedProfileName} profileAvatar={profileAvatar} onNavigate={navigate} onSignIn={() => setShowSignIn(true)} onSignOut={signOut} onSettings={openSettings} notifications={notifications}/>;
   const mobileNav = <AppMobileNav page={page} onNavigate={navigate}/>;
   if (!accountConfig) return <div className="app">{appHeader}{!isOnline && <p className="offline-banner" role="status">You’re offline. Some app files may still be available on this device.</p>}<main>{configError ? <section className="panel" role="alert"><h1>Story Bridge is unavailable</h1><p>{configError}</p><button className="secondary" onClick={() => setConfigAttempt(value => value + 1)}>Try again</button></section> : <p>Loading Story Bridge…</p>}</main>{policyFooter}{mobileNav}</div>;
   if(page==='about'||page==='start')return <div className="app">{appHeader}<Suspense fallback={pageLoading}><InfoPage type={page} navigate={navigate}/></Suspense>{policyFooter}{mobileNav}</div>;
@@ -560,11 +583,11 @@ export default function App() {
   if(page==='try')return <div className="app">{appHeader}<Suspense fallback={pageLoading}><TryPage/></Suspense>{policyFooter}{mobileNav}</div>;
   if(page==='terms'||page==='privacy'||page==='guidelines')return <div className="app">{appHeader}<Suspense fallback={pageLoading}><LegalPage type={page} onBack={()=>transitionTo('landing')}/></Suspense>{policyFooter}{mobileNav}</div>;
   // Private pages need a session: show the sign-in screen instead of an empty "could not be loaded" list.
-  const privatePage = ['workspace', 'mine', 'review', 'profile', 'share','admin'].includes(page);
-  if (accountConfig.account && !session && (showSignIn || privatePage)) return <div className="app">{appHeader}<Suspense fallback={pageLoading}><SignInPage accountConfig={accountConfig} authStep={authStep} authBusy={authBusy} authEmail={authEmail} setAuthEmail={setAuthEmail} setAuthCode={setAuthCode} authCode={authCode} sendEmailCode={sendEmailCode} resendEmailCode={resendEmailCode} verifyEmailCode={verifyEmailCode} supabase={supabase} setError={setError} setAuthBusy={setAuthBusy} setAuthStep={setAuthStep} toReact={!!returnStory()} setShowSignIn={value => { setShowSignIn(value); if (!value) forgetReturnStory(); if (!value && privatePage) transitionTo('landing'); }} error={error} dismissError={() => setError('')}/></Suspense>{policyFooter}{mobileNav}</div>;
-  if (page === 'not-found') return <div className="app">{appHeader}<main><section className="panel"><h1>Page not found</h1><p>That address does not lead to a Story Bridge page.</p><a href="/discover" onClick={event => { event.preventDefault(); transitionTo('discover'); }}>Go to Discover</a></section></main>{policyFooter}{mobileNav}</div>;
+  const privatePage = ['workspace', 'notifications', 'mine', 'review', 'profile', 'share','admin'].includes(page);
+  if (accountConfig.account && !session && (showSignIn || privatePage)) return <div className="app">{appHeader}<Suspense fallback={pageLoading}><SignInPage accountConfig={accountConfig} authStep={authStep} authBusy={authBusy} authEmail={authEmail} setAuthEmail={setAuthEmail} setAuthCode={setAuthCode} authCode={authCode} sendEmailCode={sendEmailCode} resendEmailCode={resendEmailCode} verifyEmailCode={verifyEmailCode} supabase={supabase} setError={setError} setAuthBusy={setAuthBusy} setAuthStep={setAuthStep} toReact={!!returnStory() && returnStory() !== RETURN_TO_ASK} setShowSignIn={value => { setShowSignIn(value); if (!value) forgetReturnStory(); if (!value && privatePage) transitionTo('landing'); }} error={error} dismissError={() => setError('')}/></Suspense>{policyFooter}{mobileNav}</div>;
+  if (page === 'not-found') return <div className="app">{appHeader}<main><section className="panel"><h1>{t('visit.notFound')}</h1><p>{t('visit.notFoundHelp')}</p><a href="/discover" onClick={event => { event.preventDefault(); transitionTo('discover'); }}><span>{t('visit.toStories')}</span></a></section></main>{policyFooter}{mobileNav}</div>;
   if (accountConfig.account&&session&&page==='welcome')return <div className="app">{appHeader}<Suspense fallback={pageLoading}><WelcomePage saving={welcomeBusy} error={welcomeError} initialDisplayName={profileName||googleDisplayName(session)} onComplete={completeWelcome}/></Suspense>{policyFooter}{mobileNav}</div>;
-   if (accountConfig.account && !session && page==='landing') return <div className="app">{appHeader}<Suspense fallback={pageLoading}><Landing showSignIn repoUrl="https://github.com/josuekb09/Story-Bridge" onListen={()=>transitionTo('listen')} onObjects={()=>transitionTo('objects')} onShare={()=>setShowSignIn(true)} onCulture={openCulture} onSignIn={()=>setShowSignIn(true)}/></Suspense>{policyFooter}{mobileNav}</div>;
+   if (accountConfig.account && !session && page==='landing') return <div className="app">{appHeader}<Suspense fallback={pageLoading}><Landing showSignIn repoUrl="https://github.com/josuekb09/Story-Bridge" onListen={()=>transitionTo('listen')} onStory={showStory} onObjects={()=>transitionTo('objects')} onShare={()=>setShowSignIn(true)} onCulture={openCulture} onSignIn={()=>setShowSignIn(true)}/></Suspense>{policyFooter}{mobileNav}</div>;
   if (currentSession.current !== activeIdentity) return <div className="app">{appHeader}<main><p role="status">Loading your account…</p></main>{policyFooter}{mobileNav}</div>;
 
   function navigate(nextPage) {
@@ -577,7 +600,7 @@ export default function App() {
           ? 'You have unsaved audio and story changes. Leaving this screen will discard it and those changes. Continue?'
           : 'You have unsaved changes. Leaving this screen will discard them. Continue?';
       if (!window.confirm(message)) return;
-      if (page === 'share') { setForm(emptyForm); setFile(null); setFileKind(''); setAudioSaved(false); setShareStep(1);setPostMeta(EMPTY_POST_META);setPostImages([]);setImageDetails([]);setShareSubmitError(''); }
+      if (page === 'share') { setAnswerContext(null); setElder(null); setForm(emptyForm); setFile(null); setFileKind(''); setAudioSaved(false); setShareStep(1);setPostMeta(EMPTY_POST_META);setPostImages([]);setImageDetails([]);setShareSubmitError(''); }
       if (page === 'review') setReviewBaseline({ text: review?.text || '', translation: review?.translation || '', audience: reviewAudience });
       if (page === 'profile') setProfileName(savedProfileName);
     }
@@ -608,7 +631,8 @@ export default function App() {
 
   function discardRestoredDraft() {
     writeShareDraft(shareUserId, null);
-    setForm(emptyForm); setPostMeta(EMPTY_POST_META); setShareStep(1); setDraftRestored(false);
+    setForm(emptyForm); setPostMeta(EMPTY_POST_META); setShareStep(1); setDraftRestored(false); setAnswerContext(null);
+    setElder(current => current && !current.restored ? { ...current, applied: false } : null);
   }
 
   function change(key, value) {
@@ -689,6 +713,7 @@ export default function App() {
     formData.append('imageMetadata',JSON.stringify(prepareImageMetadata(imageDetails, postMeta.title)));
     postImages.forEach(image=>formData.append('images',image));
     if (objectContext && OBJECT_IDS.includes(objectContext.id)) formData.append('objectId', objectContext.id);
+    if (answerContext) formData.append('answersTo', answerContext.id);
     if (file) formData.append('audio', file);
     const userAtSubmit = session?.user?.id || '';
     try {
@@ -696,7 +721,7 @@ export default function App() {
       if (withFiles) setUploadProgress(0);
       const story = withFiles ? await apiUpload('/api/stories', formData, value => setUploadProgress(value)) : await api('/api/stories', { method: 'POST', body: formData });
       if (userAtSubmit) writeShareDraft(userAtSubmit, null);
-      setDraftRestored(false);
+      setDraftRestored(false); setAnswerContext(null); setElder(null);
       if (!scopeIsCurrent(scope) || mutationRequest.current !== requestId) return;
       const savedAudio = !!file && !!story.audio;
       setForm(emptyForm); setFile(null); setFileKind(''); setPostImages([]); setImageDetails([]);setPostMeta(EMPTY_POST_META);setShareStep(1);setShareSubmitError('');
@@ -847,8 +872,20 @@ export default function App() {
     transitionTo('share');
   }
 
+  // The link is saved with the new story, and shown once that story is public.
+  function recordElder(value) {
+    setObjectContext(null); setAnswerContext(null); setElder(value); setShareStep(1); setError('');
+    transitionTo('share'); window.scrollTo?.(0, 0);
+  }
+
+  function answerStory(story) {
+    if (accountConfig?.account && !session) { signInToReact(story.id); return; }
+    setObjectContext(null); setElder(null); setAnswerContext(story); setShareStep(1); setError('');
+    transitionTo('share');
+  }
+
   return page === 'landing'
-    ? <div className="app">{appHeader}{!isOnline && <p className="offline-banner" role="status">You’re offline. Some app files may still be available on this device.</p>}{feedSavedAt && isOnline && <p className="offline-banner saved-feed-banner" role="status">{t('savedFeed.banner')}</p>}<Suspense fallback={pageLoading}><Landing showSignIn={!!accountConfig.account} repoUrl="https://github.com/josuekb09/Story-Bridge" onListen={()=>navigate('listen')} onObjects={()=>navigate('objects')} onShare={()=>navigate('share')} onCulture={openCulture} onSignIn={()=>setShowSignIn(true)}/></Suspense>{policyFooter}{mobileNav}</div>
+    ? <div className="app">{appHeader}{!isOnline && <p className="offline-banner" role="status">You’re offline. Some app files may still be available on this device.</p>}{feedSavedAt && isOnline && <p className="offline-banner saved-feed-banner" role="status">{t('savedFeed.banner')}</p>}<Suspense fallback={pageLoading}><Landing showSignIn={!!accountConfig.account} repoUrl="https://github.com/josuekb09/Story-Bridge" onListen={()=>navigate('listen')} onStory={showStory} onObjects={()=>navigate('objects')} onShare={()=>navigate('share')} onCulture={openCulture} onSignIn={()=>setShowSignIn(true)}/></Suspense>{policyFooter}{mobileNav}</div>
     : <div className="app">
       {appHeader}
       {!isOnline && <p className="offline-banner" role="status">You’re offline. Some app files may still be available on this device.</p>}
@@ -856,17 +893,21 @@ export default function App() {
       {error && page !== 'share' && <div className="error" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss">Dismiss</button></div>}
 
       <Suspense fallback={pageLoading}>
+      {session && ['discover','listen','mine','notifications'].includes(page) && <EmailQuestion notifications={notifications}/>}
+      {page === 'ask' && <AskPage signedIn={!!session} onSignIn={() => signInToReact(RETURN_TO_ASK)} onStart={recordElder}/>}
+      {page === 'checkers' && <CheckersPage signedIn={!!session} onSignIn={() => setShowSignIn(true)} onOpenStory={showStory} onEditProfile={() => navigate('profile')}/>}
+      {page === 'notifications' && accountConfig.account && <NotificationsPage notifications={notifications} onOpenStory={id => showStory({ id })}/>}
       {page === 'workspace' && accountConfig.account && <WorkspacePage savedProfileName={savedProfileName} profileState={profileState} navigate={navigate} listState={listState} listErrors={listErrors} retryList={retryList} counts={counts} setCollectionFilter={setCollectionFilter} draftStories={draftStories} startReview={startReview}/>}
       {(page === 'listen' || page === 'discover') && <FeedPage accountConfig={accountConfig} onReactSignIn={signInToReact} visibleStories={visibleStories} ownedStoryIds={ownedStoryIds} languageFilter={languageFilter} setLanguageFilter={setLanguageFilter} regionFilter={regionFilter} setRegionFilter={setRegionFilter} audioOnly={audioOnly} setAudioOnly={setAudioOnly} listState={listState} listErrors={listErrors} retryList={retryList} filteredStories={filteredStories} hasMoreStories={!!storiesCursor} storiesMoreLoading={storiesMoreLoading} storiesMoreError={storiesMoreError} loadMoreStories={loadMoreStories} navigate={navigate} translationStoryId={translationStoryId} setTranslationStoryId={setTranslationStoryId} showStory={showStory} transitionTo={transitionTo} signedIn={!!session} onReportSignIn={()=>setShowSignIn(true)} onReported={()=>setToast('Thanks. A moderator will review this.')} onCulture={openCulture}/>}
-      {page === 'profile' && accountConfig.account && <ProfilePage navigate={navigate} profileState={profileState} profileError={profileError} loadProfile={loadProfile} identity={currentSession.current} epoch={identityEpoch.current} profileName={profileName} setProfileName={setProfileName} profileCountry={profileCountry} setProfileCountry={setProfileCountry} profileLanguages={profileLanguages} setProfileLanguages={setProfileLanguages} profileAvatar={profileAvatar} profileNotice={profileNotice} saveProfile={saveProfile} signOut={signOut} deleteAccount={deleteAccount} changeAvatar={changeAvatar} avatarBusy={avatarBusy} storyCount={visibleMine.length} publicCount={counts.public} email={session?.user?.email || ''} accountOpen={profileAccountOpen} onAccountToggle={setProfileAccountOpen}/>}
-      {page === 'detail' && current && <StoryDetailPage story={current} canReact={!!accountConfig.account} onReactSignIn={signInToReact} onOpenStory={showStory} navigate={navigate} backPage={detailReturnPage} signedIn={!!session} isAuthor={!!current._own||!!session&&listState.mine==='loading'} profileAvatar={profileAvatar} onChangeAuthorVisibility={showName=>changeAuthorVisibility(current,showName)} saving={saving} onReportSignIn={()=>setShowSignIn(true)} onReported={()=>setToast('Thanks. A moderator will review this.')}/>}
-      {page === 'detail' && !current && <main>{error ? <section className="panel" role="alert"><p>{error}</p><button className="secondary" onClick={() => navigate(accountConfig.account ? 'discover' : 'listen')}>Back to stories</button></section> : <p role="status">Loading story…</p>}</main>}
+      {page === 'profile' && accountConfig.account && <ProfilePage navigate={navigate} profileState={profileState} profileError={profileError} loadProfile={loadProfile} identity={currentSession.current} epoch={identityEpoch.current} profileName={profileName} setProfileName={setProfileName} profileCountry={profileCountry} setProfileCountry={setProfileCountry} profileLanguages={profileLanguages} setProfileLanguages={setProfileLanguages} profileAvatar={profileAvatar} profileNotice={profileNotice} saveProfile={saveProfile} signOut={signOut} deleteAccount={deleteAccount} changeAvatar={changeAvatar} avatarBusy={avatarBusy} storyCount={visibleMine.length} publicCount={counts.public} email={session?.user?.email || ''} notifications={notifications} accountOpen={profileAccountOpen} onAccountToggle={setProfileAccountOpen}/>}
+      {page === 'detail' && current && <StoryDetailPage onAnswer={answerStory} story={current} canReact={!!accountConfig.account} onReactSignIn={signInToReact} onOpenStory={showStory} navigate={navigate} backPage={detailReturnPage} signedIn={!!session} isAuthor={!!current._own||!!session&&listState.mine==='loading'} profileAvatar={profileAvatar} onChangeAuthorVisibility={showName=>changeAuthorVisibility(current,showName)} saving={saving} onReportSignIn={()=>setShowSignIn(true)} onReported={()=>setToast('Thanks. A moderator will review this.')}/>}
+      {page === 'detail' && !current && <main>{error ? <section className="panel"><h1>{t('visit.gone')}</h1><p role="alert">{t('visit.goneHelp')}</p><button className="primary" onClick={() => navigate(accountConfig.account ? 'discover' : 'listen')}>{t('visit.toStories')}</button></section> : <p role="status">{t('visit.loading')}</p>}</main>}
       {page === 'objects' && <ObjectsPage objectSettings={objectSettings} visibleObjects={visibleObjects} museumFilter={museumFilter} setMuseumFilter={setMuseumFilter} museumChoices={museumChoices} objectTypeFilter={objectTypeFilter} setObjectTypeFilter={setObjectTypeFilter} typeChoices={typeChoices} transitionTo={transitionTo} retry={() => setObjectSettings(null)}/>}
       {page === 'group-record' && <CulturalGroupPage record={CULTURAL_GROUP_RECORD} navigate={navigate} onAddVoice={addVoiceToObject}/>}
       {page.startsWith('object:') && <ObjectRecordPage source={OBJECT_RECORDS.find(item => item.id === page.slice(7))} objectSettings={objectSettings} session={session} objectAccessSaving={objectAccessSaving} objectAccessError={objectAccessError} saveObjectAccess={saveObjectAccess} linkedStories={objectStories(page.slice(7))} showStory={showStory} addVoiceToObject={addVoiceToObject} navigate={navigate}/>}
-      {page === 'share' && <SharePage objectContext={objectContext} form={form} setForm={setForm} change={change} postMeta={postMeta} setPostMeta={setPostMeta} file={file} fileKind={fileKind} audioSaved={audioSaved} saving={saving} captureBusy={captureBusy} onAudioChange={onAudioChange} onCaptureBusyChange={onCaptureBusyChange} shareStep={shareStep} setShareStep={setShareStep} postImages={postImages} setPostImages={setPostImages} imageDetails={imageDetails} setImageDetails={setImageDetails} translationBusy={translationBusy} translationError={translationError} requestTranslationDraft={requestTranslationDraft} translationApprovalCanContinue={translationApprovalCanContinue} createDraft={createDraft} profileName={profileName || savedProfileName} profileAvatar={profileAvatar} requireAuthorName={!!accountConfig.account} onSaveAuthorName={saveShareAuthorName} submissionError={shareSubmitError} clearSubmissionError={()=>setShareSubmitError('')} onEditProfile={()=>navigate('profile')} uploadProgress={uploadProgress} draftRestored={draftRestored} onDiscardDraft={discardRestoredDraft}/>}
+      {page === 'share' && <SharePage elder={elder} answerContext={answerContext} onForgetAnswer={() => setAnswerContext(null)} objectContext={objectContext} form={form} setForm={setForm} change={change} postMeta={postMeta} setPostMeta={setPostMeta} file={file} fileKind={fileKind} audioSaved={audioSaved} saving={saving} captureBusy={captureBusy} onAudioChange={onAudioChange} onCaptureBusyChange={onCaptureBusyChange} shareStep={shareStep} setShareStep={setShareStep} postImages={postImages} setPostImages={setPostImages} imageDetails={imageDetails} setImageDetails={setImageDetails} translationBusy={translationBusy} translationError={translationError} requestTranslationDraft={requestTranslationDraft} translationApprovalCanContinue={translationApprovalCanContinue} createDraft={createDraft} profileName={profileName || savedProfileName} profileAvatar={profileAvatar} requireAuthorName={!!accountConfig.account} onSaveAuthorName={saveShareAuthorName} submissionError={shareSubmitError} clearSubmissionError={()=>setShareSubmitError('')} onEditProfile={()=>navigate('profile')} uploadProgress={uploadProgress} draftRestored={draftRestored} onDiscardDraft={discardRestoredDraft}/>}
       {page === 'review' && review && <ReviewPage review={review} setReview={setReview} saving={saving} saveReviewEdits={saveReviewEdits} checkedBy={checkedBy} setCheckedBy={setCheckedBy} reviewAudience={reviewAudience} setReviewAudience={setReviewAudience} saveReview={saveReview} keepsEnabled={!!accountConfig.account} objectContext={objectContext} transitionTo={transitionTo} navigate={navigate}/>}
-      {page === 'mine' && <MyStoriesPage accountConfig={accountConfig} listState={listState} listErrors={listErrors} retryList={retryList} collectionFilter={collectionFilter} setCollectionFilter={setCollectionFilter} visibleMine={visibleMine} sortedMine={sortedMine} counts={counts} category={category} showStory={showStory} startReview={startReview} withdrawConfirmationId={withdrawConfirmationId} setWithdrawConfirmationId={setWithdrawConfirmationId} saving={saving} withdrawStory={withdrawStory} onChangeAuthorVisibility={changeAuthorVisibility} deleteConfirmationId={deleteConfirmationId} setDeleteConfirmationId={setDeleteConfirmationId} deleteStory={deleteStory} deletingId={deletingId} profileAvatar={profileAvatar}/>}
+      {page === 'mine' && <MyStoriesPage onShare={() => navigate('share')} accountConfig={accountConfig} listState={listState} listErrors={listErrors} retryList={retryList} collectionFilter={collectionFilter} setCollectionFilter={setCollectionFilter} visibleMine={visibleMine} sortedMine={sortedMine} counts={counts} category={category} showStory={showStory} startReview={startReview} withdrawConfirmationId={withdrawConfirmationId} setWithdrawConfirmationId={setWithdrawConfirmationId} saving={saving} withdrawStory={withdrawStory} onChangeAuthorVisibility={changeAuthorVisibility} deleteConfirmationId={deleteConfirmationId} setDeleteConfirmationId={setDeleteConfirmationId} deleteStory={deleteStory} deletingId={deletingId} profileAvatar={profileAvatar}/>}
       {page === 'cultures' && <CulturesPage stories={publicStories} showStory={showStory} navigate={navigate}/>}
       {page === 'search' && <SearchPage stories={publicStories} showStory={showStory}/>}
       {page === 'admin' && adminAccess==='available' && <AdminPostsPage posts={pendingPosts} error={pendingPostsError} busyId={adminBusyId} onAction={moderatePendingPost} onRetry={()=>setAdminRetry(value=>value+1)}/>}

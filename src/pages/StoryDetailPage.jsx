@@ -4,9 +4,12 @@ import AuthorAvatar, { authorName } from '../components/AuthorAvatar.jsx';
 import ReadInMyLanguage from '../components/ReadInMyLanguage.jsx';
 import KeptText from '../components/KeptText.jsx';
 import StoryBridge from '../components/StoryBridge.jsx';
+import StoryAnswers from '../components/StoryAnswers.jsx';
+import Messages from '../components/Messages.jsx';
 import Reactions from '../components/Reactions.jsx';
 import ReportPostAction from '../components/ReportPostAction.jsx';
 import PostImage from '../components/PostImage.jsx';
+import { useChecker } from '../lib/use-checker.js';
 import { useReactions } from '../lib/use-reactions.js';
 import { translationOriginLabel, useUiLanguage } from '../lib/i18n.js';
 import { shouldShowMachineTranslation } from '../share-validation.js';
@@ -43,13 +46,14 @@ function setMeta(selector, attribute, key, content) {
   element.setAttribute('content', content);
 }
 
-export default function StoryDetailPage({ story, navigate, backPage = 'discover', signedIn = false, isAuthor = !!story._own, profileAvatar = '', onChangeAuthorVisibility = () => {}, saving = false, onReportSignIn = () => {}, onReported = () => {}, canReact = false, onReactSignIn = () => {}, onOpenStory = () => {} }) {
+export default function StoryDetailPage({ story, navigate, backPage = 'discover', signedIn = false, isAuthor = !!story._own, profileAvatar = '', onChangeAuthorVisibility = () => {}, saving = false, onReportSignIn = () => {}, onReported = () => {}, canReact = false, onReactSignIn = () => {}, onOpenStory = () => {}, onAnswer = null }) {
   const { lang: uiLanguage, t } = useUiLanguage();
   const [shareFeedback, setShareFeedback] = useState('');
   const privateAudio = !!story._own && !(story.status === 'shared' && story.visibility === 'public');
   const title = storyTitle(story);
   const publicStory = story.status === 'shared' && story.visibility === 'public';
   const reactions = useReactions([story.id], { enabled: canReact && publicStory, signedIn });
+  const checker = useChecker(signedIn && canReact && publicStory);
   const whoCanSee = audienceLine(story, t);
   const date = story.createdAt && !Number.isNaN(new Date(story.createdAt).getTime()) ? new Date(story.createdAt) : null;
   const showMachineTranslation = shouldShowMachineTranslation(story, uiLanguage);
@@ -66,7 +70,7 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
     setMeta('meta','name','description',description);
     setMeta('meta','name','twitter:title',pageTitle);
     setMeta('meta','name','twitter:description',description);
-    const imageUrl = publicStory && story.images?.[0]?.url ? new URL(story.images[0].url, window.location.origin).href : 'https://story-bridge.onrender.com/assets/social/story-bridge-share.svg';
+    const imageUrl = publicStory && story.images?.[0]?.url ? new URL(story.images[0].url, window.location.origin).href : 'https://story-bridge.onrender.com/assets/social/story-bridge-share.jpg';
     setMeta('meta','property','og:image',imageUrl);
     setMeta('meta','name','twitter:card',story.images?.length ? 'summary_large_image' : 'summary');
     let canonical = document.head.querySelector('link[rel="canonical"]');
@@ -96,7 +100,7 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
   }
 
   return <main className="story-detail-main">
-    <button type="button" className="back" onClick={() => navigate(backPage)}>{backPage === 'discover' ? '← Back to Discover' : '← Back'}</button>
+    <button type="button" className="back" onClick={() => navigate(backPage)}>{t(backPage === 'discover' ? 'visit.backToDiscover' : 'visit.back')}</button>
     <article className="story-detail" aria-labelledby="story-detail-title">
       <header className="story-detail-head">
         <p className="eyebrow">{story.trustLabel || 'Told by a community member'}</p>
@@ -120,17 +124,19 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
         </figure>)}
       </section>}
 
-      <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/>{story.text ? <KeptText className="story-text" text={story.text} keeps={story.keeps} author={authorName(story)}/> : <p className="story-text">No written text provided.</p>}{showMachineTranslation && <ReadInMyLanguage story={story} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
+      <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/>{story.text ? <KeptText className="story-text" text={story.text} keeps={story.keeps} author={authorName(story)}/> : <p className="story-text">{t('visit.noText')}</p>}{showMachineTranslation && <ReadInMyLanguage story={story} checker={checker} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
 
       {canReact && publicStory && <Reactions storyId={story.id} reactions={reactions} signedIn={signedIn} onSignIn={onReactSignIn}/>}
+      {publicStory && story.access !== 'Community only' && onAnswer && <StoryAnswers story={story} title={title} isAuthor={isAuthor} onOpen={onOpenStory} onAnswer={onAnswer}/>}
+      {canReact && publicStory && <Messages key={story.id} storyId={story.id} signedIn={signedIn} onSignIn={onReactSignIn} onReported={onReported}/>}
 
       <section className="panel story-detail-documentation">
-        <h2>Documentation</h2>
-        {story.people && <p><b>People:</b> {story.people}</p>}
-        {story.region && <p><b>Region:</b> {story.region}</p>}
-        {story.tags?.length > 0 && <p><b>Tags:</b> {story.tags.join(', ')}</p>}
-        {story.sources?.length > 0 && <div><h3>Sources</h3><ul>{story.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label || source.url}</a></li>)}</ul></div>}
-        {story.licence && <p><b>Licence:</b> {story.licence}</p>}
+        <h2>{t('visit.about')}</h2>
+        {story.people && <p><b>{t('visit.people')}</b> {story.people}</p>}
+        {story.region && <p><b>{t('visit.region')}</b> {story.region}</p>}
+        {story.tags?.length > 0 && <p><b>{t('visit.tags')}</b> {story.tags.join(', ')}</p>}
+        {story.sources?.length > 0 && <div><h3>{t('visit.sources')}</h3><ul>{story.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label || source.url}</a></li>)}</ul></div>}
+        {story.licence && <p><b>{t('visit.licence')}</b> {story.licence}</p>}
         <p>{whoCanSee}</p>
       </section>
 
@@ -141,7 +147,7 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
         <KeptText className="story-text" text={story.translation} keeps={story.keeps} author={authorName(story)}/>
       </section>}
 
-      {publicStory && story.access !== 'Community only' && <StoryBridge story={story} onOpen={onOpenStory}/>}
+      {publicStory && story.access !== 'Community only' && <StoryBridge story={story} title={title} isAuthor={isAuthor} onOpen={onOpenStory}/>}
 
       {story.versionLog?.length > 0 && <section className="panel story-record"><h2>Story record</h2><p>SHA-256 fingerprints let readers compare versions available in this proof of concept.</p>{story.versionLog.map((version, index) => <article key={`${version.timestamp}-${index}`}><div><b>{version.change}</b><span>{version.language}</span><time dateTime={version.timestamp}>{new Date(version.timestamp).toLocaleString()}</time></div><code>{version.fingerprint}</code></article>)}</section>}
     </article>

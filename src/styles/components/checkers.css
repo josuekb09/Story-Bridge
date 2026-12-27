@@ -1,0 +1,20 @@
+/* Speakers who check translations. */
+.check-translation{display:grid;gap:8px;justify-items:start;margin-top:14px}
+.check-translation>label:not(.notify-check){font-weight:600}
+.check-translation p{margin:0}
+.check-translation textarea{width:100%;min-height:180px;line-height:1.55}
+.app .notify-check{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.notify-check input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:var(--forest)}
+.check-offer{margin:14px 0}
+.checkers-page{width:min(100%,760px);margin:0 auto;padding:28px 16px 48px}
+.checkers-language{display:grid;gap:6px;margin:18px 0;font-weight:600}
+.checkers-language select{width:min(100%,360px);min-height:44px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:400 1rem Inter,Arial,sans-serif}
+.checkers-list{list-style:none;margin:0 0 18px;padding:0}
+.checkers-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.checkers-list a{display:inline-flex;align-items:center;min-height:44px}
+.checkers-list small{color:var(--ink-soft)}
+.admin-checked-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.checkers-list a,.admin-checked h2 a{color:var(--forest)}
+.check-settings{margin:24px 0;padding:18px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.check-settings h2{margin:0 0 6px;font-size:1.25rem}
+.check-settings p{margin:0 0 6px}

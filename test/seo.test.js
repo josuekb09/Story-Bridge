@@ -14,8 +14,8 @@ test('story pages get their own escaped title, description, image, locale, canon
   const html = renderShell(shell, meta);
   assert.match(html, /<title>A synthetic &lt;story&gt; title — Story Bridge<\/title>/);
   assert.match(html, /<meta property="og:description" content="Synthetic body text &quot;quoted&quot; &amp; long/);
-  assert.match(html, /<meta property="og:image" content="https:\/\/story-bridge\.onrender\.com\/api\/posts\/p1\/media\/abc" \/>/);
-  assert.match(html, /<meta property="og:image:width" content="1280" \/>/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/story-bridge\.onrender\.com\/api\/stories\/p1\/preview\.jpg\?v=[\w%-]+" \/>/, 'a JPEG, because WhatsApp may not show WebP');
+  assert.match(html, /<meta property="og:image:width" content="1200" \/>/);
   assert.match(html, /<meta property="og:locale" content="fr_FR" \/>/);
   assert.match(html, /<meta property="og:type" content="article" \/>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/story-bridge\.onrender\.com\/stories\/p1" \/>/);

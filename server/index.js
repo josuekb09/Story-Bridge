@@ -202,7 +202,7 @@ app.get('/api/ai/status', (_req, res) => res.set('Cache-Control', 'no-store').js
 mountTry(app, { ai });
 if (MODE.authMode === 'account') {
   const accountStore = MODE.backend === 'supabase' ? undefined : createFileAccountStore(path.resolve(process.env.STORY_ACCOUNT_DATA_DIR || path.join(ROOT,'account-data')));
-  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: publicSnapshot, version: VERSION, ai });
+  mountAccountRoutes(app, MODE, { store:accountStore, rateLimit: rateLimitWrites, draftTranslation, snapshot: publicSnapshot, version: VERSION, ai, notifyEvery: 5 * 60_000 });
   app.use('/api', (_req, res) => res.status(503).json({ error: 'This account operation is not available.' }));
 } else {
   app.get('/api/health', (_req, res) => { let db = 'ok'; try { readDb(); } catch { db = 'down'; } res.set('Cache-Control', 'no-store').status(db === 'ok' ? 200 : 503).json({ app: 'ok', db, storage: db, version: VERSION }); });

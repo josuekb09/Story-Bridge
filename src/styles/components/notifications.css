@@ -1,0 +1,22 @@
+/* The list behind the bell, the two switches in the profile, and the question about email. */
+.app-header-bell{position:relative}
+.app-bell-count{position:absolute;top:2px;inset-inline-end:0;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#9c2f1c;color:#fff;font:700 .7rem/18px Inter,Arial,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
+.notifications-page{width:min(100%,720px);margin:0 auto;padding:28px 16px 48px}
+.notifications-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.notifications-head h1{margin:0}
+.notifications-list{list-style:none;margin:0 0 18px;padding:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff}
+.notifications-list li+li{border-top:1px solid var(--line)}
+.notifications-list li>*{display:grid;gap:4px;min-height:44px;padding:14px 16px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere;line-height:1.45}
+.notifications-list a:hover,.notifications-list a:focus-visible{background:var(--sand)}
+.notifications-list a:focus-visible{outline-offset:-3px}
+.notifications-list small{color:var(--ink-soft)}
+.notifications-list .is-unread{background:#eef4ee;border-inline-start:4px solid var(--forest)}
+.notifications-list .is-unread span{font-weight:600}
+.notify-settings{margin:18px 0;padding-top:14px;border-top:1px solid var(--line)}
+.notify-settings h2{margin:0 0 12px;font-size:1.05rem}
+.notify-setting{margin-bottom:16px}
+.notify-setting p{margin:6px 0 0;font-size:.9rem}
+.notify-check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.notify-check input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:var(--forest)}
+.notify-ask{width:min(calc(100% - 32px),720px);margin:16px auto 0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--sand)}
+.notify-ask p{margin:0 0 10px}

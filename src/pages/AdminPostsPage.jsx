@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
+import AdminChecked from '../components/AdminChecked.jsx';
 import PostImage from '../components/PostImage.jsx';
 import '../styles/components/admin.css';
+import '../styles/components/checkers.css';
 
 function dateLabel(value) {
   const date = value ? new Date(value) : null;
@@ -22,16 +24,18 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
   const [reports,setReports]=useState([]);
   const [reportsError,setReportsError]=useState('');
   const [reportsBusy,setReportsBusy]=useState(false);
+  const [messageReports,setMessageReports]=useState([]);
   const [reportBusyId,setReportBusyId]=useState('');
   const [hideTarget,setHideTarget]=useState('');
   const [hideNote,setHideNote]=useState('');
   const [notifyBusy,setNotifyBusy]=useState(false);
   const [notifyStatus,setNotifyStatus]=useState('');
   async function loadStats(){try{setStatsError('');setStats(await api('/api/admin/stats'));}catch(cause){setStats(null);setStatsError(cause.message||'Admin statistics are unavailable.');}}
-  async function loadReports(){setReportsBusy(true);setReportsError('');try{const rows=await api('/api/admin/reports');if(!Array.isArray(rows))throw Error('Invalid reports response');setReports(rows);}catch(cause){setReportsError(cause.message||'The reports queue is unavailable.');}finally{setReportsBusy(false);}}
+  async function loadReports(){setReportsBusy(true);setReportsError('');try{const rows=await api('/api/admin/reports');if(!Array.isArray(rows))throw Error('Invalid reports response');setReports(rows);setMessageReports(await api('/api/admin/message-reports').catch(()=>[]));}catch(cause){setReportsError(cause.message||'The reports queue is unavailable.');}finally{setReportsBusy(false);}}
   useEffect(()=>{loadStats();},[]);
   useEffect(()=>{if(tab==='reports')loadReports();},[tab]);
-  async function dismissReport(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/reports/${encodeURIComponent(id)}/dismiss`,{method:'POST'});setReports(rows=>rows.filter(row=>row.id!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The report could not be dismissed.');}finally{setReportBusyId('');}}
+  async function dismissReport(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/reports/${encodeURIComponent(id)}/dismiss`,{method:'POST'});setReports(rows=>rows.filter(row=>row.id!==id));setMessageReports(rows=>rows.filter(row=>row.id!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The report could not be dismissed.');}finally{setReportBusyId('');}}
+  async function hideMessage(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/messages/${encodeURIComponent(id)}/hide`,{method:'POST'});setMessageReports(rows=>rows.filter(row=>row.messageId!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The message could not be hidden.');}finally{setReportBusyId('');}}
   async function hidePost(postId){if(!hideNote.trim())return;setReportBusyId(postId);setReportsError('');try{await api(`/api/admin/posts/${encodeURIComponent(postId)}/hide`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({note:hideNote})});setReports(rows=>rows.filter(row=>row.postId!==postId));setHideTarget('');setHideNote('');await loadStats();}catch(cause){setReportsError(cause.message||'The post could not be hidden.');}finally{setReportBusyId('');}}
   async function sendTestAlert(){setNotifyBusy(true);setNotifyStatus('');try{const result=await api('/api/admin/notify-test',{method:'POST'});setNotifyStatus(result.configured?'Sent':'Email alerts are not configured');}catch{setNotifyStatus('Email alert test could not be sent.');}finally{setNotifyBusy(false);}}
   return <main className="admin-main">
@@ -53,11 +57,13 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
     <div className="admin-tabs" role="tablist" aria-label="Moderation queues">
       <button type="button" role="tab" aria-selected={tab==='posts'} onClick={()=>setTab('posts')}>First posts</button>
       <button type="button" role="tab" aria-selected={tab==='reports'} onClick={()=>setTab('reports')}>Reports</button>
+      <button type="button" role="tab" aria-selected={tab==='checked'} onClick={()=>setTab('checked')}>Translations</button>
     </div>
+    {tab==='checked' && <AdminChecked/>}
     {tab==='reports' && <section className="admin-report-queue" aria-label="Open reports">
       {reportsError && <section className="panel" role="alert"><p>{reportsError}</p><button type="button" className="secondary" onClick={loadReports}>Try again</button></section>}
       {reportsBusy && <p role="status">Loading reports…</p>}
-      {!reportsBusy&&!reportsError&&!reports.length&&<p className="admin-empty">No open reports.</p>}
+      {!reportsBusy&&!reportsError&&!reports.length&&!messageReports.length&&<p className="admin-empty">No open reports.</p>}
       {!reportsBusy&&!reportsError&&reports.length>0&&<ul className="admin-post-list">{reports.map(report=>{
         const busy=reportBusyId===report.id||reportBusyId===report.postId;
         return <li key={report.id}><article className="admin-post admin-report">
@@ -68,6 +74,13 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
           {hideTarget===report.postId&&<div className="admin-confirm" role="alertdialog" aria-label="Hide reported post"><label>Short moderator note<input value={hideNote} maxLength={240} onChange={event=>setHideNote(event.target.value)}/></label><div className="admin-actions"><button type="button" className="secondary" disabled={!!reportBusyId} onClick={()=>setHideTarget('')}>Cancel</button><button type="button" className="danger" disabled={!hideNote.trim()||!!reportBusyId} onClick={()=>hidePost(report.postId)}>{busy?'Hiding…':'Confirm hide'}</button></div></div>}
         </article></li>;
       })}</ul>}
+      {!reportsBusy&&messageReports.length>0&&<><h2>Reported messages</h2><ul className="admin-post-list">{messageReports.map(report=><li key={report.id}><article className="admin-post admin-report">
+        <div className="admin-post-heading"><div><h3><a href={`/stories/${encodeURIComponent(report.storyId)}`}>Open the story</a></h3><p>Written by {report.name||'Community member'}</p></div><time dateTime={report.at||undefined}>{dateLabel(report.at)}</time></div>
+        <p dir="auto">{report.text}</p>
+        <p><b>Reason:</b> {report.reason}</p>
+        {report.details&&<p className="admin-report-details"><b>Details:</b> {report.details}</p>}
+        <div className="admin-actions"><button type="button" className="danger" disabled={!!reportBusyId} onClick={()=>hideMessage(report.messageId)}>Hide message</button><button type="button" className="secondary" disabled={!!reportBusyId} onClick={()=>dismissReport(report.id)}>Dismiss</button></div>
+      </article></li>)}</ul></>}
     </section>}
     {tab==='posts'&&<>
     {error && <section className="panel" role="alert"><p>{error}</p><button type="button" className="secondary" onClick={onRetry}>Try again</button></section>}

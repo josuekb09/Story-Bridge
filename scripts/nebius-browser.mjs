@@ -8,6 +8,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { generateVAPIDKeys } from 'web-push';
 import { signTestToken } from '../server/auth.js';
 
 const shots = path.resolve(process.argv[2] || '_tmp/nebius-browser');
@@ -17,7 +18,7 @@ fs.writeFileSync(path.join(work, 'passages.json'), JSON.stringify([
   { id: 'synthetic', title: 'Synthetic passage', author: 'Test Author', permission: 'Synthetic test data', language: 'English', text: 'My aunt brought zorali to Mirefu.', keeps: [{ term: 'zorali', kind: 'food', note: 'My words.' }, { term: 'Mirefu', kind: 'place', note: '' }] },
   { id: 'later', placeholder: true, title: 'PLACEHOLDER', text: 'PLACEHOLDER' },
 ]));
-const failures = [];
+const failures = [], vapid = generateVAPIDKeys();
 const check = (ok, name) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) failures.push(name); };
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 
@@ -53,6 +54,7 @@ const server = spawn(process.execPath, ['server/static-test-server.js'], { stdio
   PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, HOST: '127.0.0.1', PORT: String(port),
   STORY_BACKEND: 'file', STORY_AUTH_MODE: 'account', STORY_NO_LISTEN: '0', STORY_SKIP_DOTENV: '1', STORY_ACCOUNT_DATA_DIR: path.join(work, 'account'), STORY_DATA_DIR: path.join(work, 'data'), STORY_UPLOAD_DIR: path.join(work, 'uploads'),
   STORY_JWKS_URL: `http://127.0.0.1:${jwksPort}/jwks.json`, SUPABASE_URL: supabase, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake_local_test_key_123456', SUPABASE_SECRET_KEY: 'sb_secret_fake_local_test_key_123456', SUPABASE_BUCKET: 'story-bridge-audio', STORY_EMAIL_CODE_SIGN_IN: 'true', STORY_GOOGLE_SIGN_IN: 'true',
+  VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, RESEND_API_KEY: 'fake-local-key', NOTIFY_FROM: 'Test <test@example.test>', // the first round of messages comes after this script has ended
   STORY_WRITE_RATE_LIMIT: '300', // every synthetic author shares one address
   STORY_BRIDGE_ADMIN_IDS: 'admin-user', STORY_TRY_PASSAGES_FILE: path.join(work, 'passages.json'), AI_PROVIDER: 'nebius', NEBIUS_API_KEY: 'fake-local-key', NEBIUS_BASE_URL: `http://127.0.0.1:${nebiusPort}/v1/`,
 } });
@@ -208,6 +210,9 @@ async function bridge() {
     await page.goto(`${origin}/stories/${id}`); await box.waitFor();
     check(/LINK one\. We shared/.test(await box.innerText()) && /LINK two\. Nous avons/.test(await box.innerText()), `bridge at ${width}px: both quotes are shown`);
     check(!await box.getByRole('button', { name: 'Hide this bridge' }).count(), `bridge at ${width}px: a visitor cannot hide it`);
+    check(await box.getByRole('heading').innerText() === 'This story has a twin', `bridge at ${width}px: it is called a twin`);
+    await box.getByRole('button', { name: 'Image of both stories' }).click(); await box.locator('.share-image img').waitFor();
+    check(/LINK one[^]*LINK two/.test(await box.locator('.share-image img').getAttribute('alt')), `bridge at ${width}px: a picture of both quotes`);
     await page.fits('bridge'); await page.shot('bridge');
     await box.getByRole('link', { name: 'Read the other story' }).click();
     await page.getByText('LINK two. Nous avons du pain.').first().waitFor(); check(true, `bridge at ${width}px: the link opens the other story`);
@@ -248,6 +253,8 @@ async function react(width, language) {
   await page.keyboard.press('Tab'); await page.keyboard.press('Space');
   check(await learned.getAttribute('aria-pressed') === 'true', `${tag}: Tab and Space reach the next one`);
   await page.fits(`${tag}: feed`); await card.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `reactions-feed-${language}-${width}.png`) });
+  // Undone only once it has been saved, or the check below could pass and fail by chance.
+  for (let tries = 0; tries < 100 && !(await reactionsOf(id, user)).mine.includes('learned'); tries++) await page.waitForTimeout(50);
   await learned.click();
   for (let tries = 0; tries < 40 && JSON.stringify((await reactionsOf(id, user)).mine) !== '["thanks"]'; tries++) await page.waitForTimeout(50);
   check(JSON.stringify(await reactionsOf(id, user)) === JSON.stringify({ counts: { thanks: 2, learned: 0, my_culture: 0 }, mine: ['thanks'] }), `${tag}: saved, and the second one undone`);
@@ -309,7 +316,303 @@ async function reactSignIn(how) {
   await page.context().close();
 }
 
+// The bell, the list, the question about email, and the two switches. The push service is a stand-in:
+// headless Chromium has none, and no test may send a real message.
+async function notifications(width, language) {
+  const tag = `notifications at ${width}px in ${language}`, user = `bell-${width}-${language}`, fr = language === 'fr';
+  const id = await publicStory(`BELL ${width}. A synthetic story.`, user, 'English', []);
+  // The approval of this first post is the third one.
+  for (const [kind, who] of [['learned', 'a'], ['learned', 'b'], ['thanks', 'a']]) await call('PUT', `/api/stories/${id}/reactions/${kind}`, undefined, `fan-${who}`);
+  for (let tries = 0; tries < 60 && (await call('GET', '/api/notifications', undefined, user)).body.unread < 3; tries++) await new Promise(resolve => setTimeout(resolve, 50));
+  const page = await openPage({ user, width, language });
+  await page.addInitScript(() => {
+    window.__push = { asked: 0, value: null };
+    let permission = 'default';
+    Object.defineProperty(Notification, 'permission', { get: () => permission });
+    Notification.requestPermission = async () => { window.__push.asked += 1; permission = 'granted'; return permission; };
+    PushManager.prototype.getSubscription = async () => window.__push.value;
+    PushManager.prototype.subscribe = async options => { window.__push.key = options.applicationServerKey; window.__push.value = { endpoint: 'https://fcm.googleapis.com/fcm/send/browser-test', toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/browser-test', keys: { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) } }), unsubscribe: async () => { window.__push.value = null; return true; } }; return window.__push.value; };
+  });
+  let asks = 0; page.on('request', request => { if (request.url().endsWith('/api/notifications')) asks += 1; });
+  await page.goto(`${origin}/discover`);
+  const bell = page.locator('.app-header-bell'); await bell.waitFor();
+  check(await bell.getAttribute('aria-label') === (fr ? 'Notifications: 3 non lues' : 'Notifications: 3 unread') && await bell.locator('.app-bell-count').innerText() === '3', `${tag}: the bell says how many are unread`);
+  const box = await bell.boundingBox(); check(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width, `${tag}: the bell is visible and big enough for a thumb`);
+  await page.fits(`${tag}: header`);
+  const ask = page.getByRole('button', { name: fr ? 'Non merci' : 'No thanks' }); await ask.waitFor(); await page.shot(`notifications-ask-${language}`); await ask.click(); await ask.waitFor({ state: 'detached' });
+  await page.reload(); await bell.waitFor(); await page.waitForTimeout(300);
+  check(await ask.count() === 0, `${tag}: the question about email is asked once`);
+  const before = asks; await page.waitForTimeout(1500); check(asks === before, `${tag}: no polling`);
+  await bell.focus(); await page.keyboard.press('Enter');
+  const learned = page.getByRole('link', { name: fr ? /2 personnes ont appris/ : /2 people learned something/ }); await learned.waitFor();
+  check(!/fan-/.test(await page.content()), `${tag}: nobody is named`);
+  await page.fits(`${tag}: list`); await page.shot(`notifications-list-${language}`);
+  await learned.click(); await page.waitForURL(`${origin}/stories/${id}`);
+  await page.waitForFunction(() => document.querySelector('.app-bell-count')?.textContent === '2');
+  check(true, `${tag}: opening the story marks it as read`);
+  await bell.click(); await page.getByRole('button', { name: fr ? 'Tout marquer comme lu' : 'Mark all as read' }).click();
+  await page.locator('.app-bell-count').waitFor({ state: 'detached' });
+  check((await call('GET', '/api/notifications', undefined, user)).body.unread === 0, `${tag}: mark all as read is saved`);
+  await page.goto(`${origin}/notifications`); await learned.waitFor(); check(new URL(page.url()).pathname === '/notifications', `${tag}: the address of a push message opens the list, and stays`);
+  await page.goto(`${origin}/profile`); await page.locator('#account-settings summary').click();
+  const phone = page.getByRole('button', { name: fr ? 'Me prévenir sur ce téléphone' : 'Notify me on this phone' }); await phone.waitFor();
+  check(await page.evaluate(() => window.__push.asked) === 0, `${tag}: permission is not asked before the button`);
+  await phone.click(); const off = page.getByRole('button', { name: fr ? 'Ne plus me prévenir sur ce téléphone' : 'Stop notifications on this phone' }); await off.waitFor();
+  check(await page.evaluate(() => window.__push.key) === vapid.publicKey, `${tag}: the phone is connected with the public key`);
+  const email = page.getByRole('checkbox', { name: fr ? "M'écrire quand on réagit" : 'Email me when people respond' }); await email.check();
+  await page.waitForFunction(() => !document.querySelector('.notify-check input').disabled);
+  check((await call('GET', '/api/notifications', undefined, user)).body.email === true, `${tag}: the email switch is saved`);
+  await page.fits(`${tag}: settings`); await page.shot(`notifications-settings-${language}`);
+  const removed = page.waitForRequest(request => request.method() === 'DELETE' && request.url().endsWith('/api/notifications/devices'));
+  await page.locator('.app-avatar-button').click(); await page.locator('.app-avatar-dropdown').getByRole('button', { name: fr ? 'Se déconnecter' : 'Sign out' }).click();
+  check((await (await removed).response()).status() === 204, `${tag}: signing out disconnects this phone`);
+  await bell.waitFor({ state: 'detached' });
+  await page.context().close();
+}
+
+// A reader leaves a few words, the author decides, and a visitor sees only what was accepted.
+async function messages(width, language) {
+  const tag = `messages at ${width}px in ${language}`, fr = language === 'fr', [author, reader] = [`msg-author-${width}`, `msg-reader-${width}`];
+  const id = await publicStory(`WORDS ${width}. A synthetic story.`, author, 'English', []);
+  await call('PUT', '/api/account/profile', { displayName: 'Test Reader' }, reader);
+  const url = `${origin}/stories/${id}`, open = async options => { const page = await openPage({ width, language, ...options }); await page.goto(url); await page.locator('.messages').waitFor(); return page; };
+  const page = await open({ user: reader }), field = page.getByLabel(fr ? "Laissez quelques mots à l'auteur" : 'Leave a few words for the author'), send = page.getByRole('button', { name: fr ? "Envoyer à l'auteur" : 'Send to the author' });
+  check(await page.getByText(fr ? /Votre nom, Test Reader, est affiché/ : /Your name, Test Reader, is shown with it/).isVisible(), `${tag}: says which name is shown before sending`);
+  await field.fill('Look at example.com'); await send.click();
+  check(await page.locator('.messages [role=alert]').innerText() === (fr ? 'Un message ne peut pas contenir de lien.' : 'A message cannot contain a link.'), `${tag}: a link is refused with a reason`);
+  await field.fill('This touched me. (synthetic)'); await field.press('Tab'); await page.keyboard.press('Enter');
+  await page.locator('.messages .is-waiting').waitFor(); check(await field.inputValue() === '', `${tag}: sent with the keyboard`);
+  await page.fits(`${tag}: writer`); await page.locator('.messages').screenshot({ path: path.join(shots, `messages-writer-${language}-${width}.png`) });
+  const visitor = await open(); check(await visitor.getByText('This touched me. (synthetic)').count() === 0, `${tag}: a visitor does not see it yet`);
+  const own = await open({ user: author });
+  await own.fits(`${tag}: author`); await own.locator('.messages').screenshot({ path: path.join(shots, `messages-author-${language}-${width}.png`) });
+  const buttons = await own.locator('.messages-actions > button').all(); check((await Promise.all(buttons.map(button => button.boundingBox()))).every(box => box.height >= 44 && box.x >= 0 && box.x + box.width <= width), `${tag}: every choice is visible and big enough for a thumb`);
+  await own.getByRole('button', { name: fr ? 'Accepter: Test Reader' : 'Accept: Test Reader' }).click(); await own.locator('.messages .is-waiting').waitFor({ state: 'detached' });
+  await visitor.reload(); await visitor.getByText('This touched me. (synthetic)').waitFor(); check(true, `${tag}: accepted, so a visitor sees it`);
+  await own.getByRole('button', { name: fr ? 'Bloquer cette personne: Test Reader' : 'Block this person: Test Reader' }).click();
+  await own.getByRole('button', { name: fr ? 'Oui, bloquer' : 'Yes, block' }).click(); await own.locator('.messages-list').waitFor({ state: 'detached' });
+  await field.fill('Again'); await send.click(); check(/messages/.test(await page.locator('.messages [role=alert]').innerText()), `${tag}: a blocked person cannot write`);
+  await own.goto(`${origin}/profile`); await own.locator('#account-settings summary').click(); await own.getByRole('button', { name: fr ? 'Débloquer: Test Reader' : 'Unblock: Test Reader' }).click(); await own.locator('.blocked-people').waitFor({ state: 'detached' });
+  check(true, `${tag}: and can be unblocked in the profile`);
+  await own.goto(url); await own.locator('.messages-switch input').uncheck(); await own.waitForFunction(() => !document.querySelector('.messages-switch input').disabled);
+  await visitor.reload(); await visitor.locator('.story-detail').waitFor(); await visitor.waitForTimeout(400); check(await visitor.locator('.messages').count() === 0, `${tag}: turned off by the author`);
+  await Promise.all([page, visitor, own].map(item => item.context().close()));
+}
+
+// The pictures are drawn with the page's own fonts, then every line is measured again: nothing may
+// leave its box, in any script. The words are invented or repeated on purpose; they are not stories.
+async function images() {
+  const page = await openPage({ width: 1280 });
+  await page.route('**/__test/story-image.js', route => route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync('src/lib/story-image.js', 'utf8') }));
+  await page.goto(`${origin}/discover`);
+  const samples = { latin: 'Ẹ káàárọ̀ ŋɔŋlɔ ɖevi. Lobola, ǃXóõ and ŵ. ', ethiopic: 'ሰላም ለዓለም። ', arabic: 'السلام عليكم ورحمة الله. ', nko: 'ߒߞߏ ߛߓߍ. ', tifinagh: 'ⵜⴰⵎⴰⵣⵉⵖⵜ ⵜⵉⴼⵉⵏⴰⵖ. ', adlam: '𞤀𞤣𞤤𞤢𞤥 𞤆𞤵𞤤𞤢𞤪. ', vai: 'ꕙꔤ ꕙꔤ. ', chinese: '你好世界你好世界。', noSpaces: 'supercalifragilistic'.repeat(12) };
+  for (const [name, sample] of Object.entries(samples)) for (const format of ['portrait', 'square']) for (const repeat of [1, 30]) {
+    const long = sample.repeat(repeat), result = await page.evaluate(async ([format, title, long, word]) => {
+      const { drawStory } = await import('/__test/story-image.js'), canvas = document.createElement('canvas');
+      const plan = await drawStory(canvas, format, [{ kind: 'title', text: title }, { kind: 'quote', text: long }, { kind: 'word', text: word }, { kind: 'note', text: long }, { kind: 'byline', text: `${title} · Language` }, { kind: 'address', text: 'story-bridge.example/stories/00000000-0000-0000-0000-000000000000' }]);
+      const pen = canvas.getContext('2d'); let bad = 0, last = plan.start - 1;
+      for (const line of plan.lines) { pen.font = line.font; const size = pen.measureText(line.text); if (size.width > line.maxWidth + 1 || line.top < last - 1 || line.size < 20) bad += 1; const middle = (line.top + line.bottom) / 2; if (middle - size.actualBoundingBoxAscent < line.top - line.size * .3 || middle + size.actualBoundingBoxDescent > line.bottom + line.size * .3) bad += 1; last = line.bottom; }
+      return { bad, inside: plan.bottom <= plan.end + 1, kinds: new Set(plan.lines.map(line => line.kind)).size, png: canvas.toDataURL('image/png') };
+    }, [format, sample.trim().slice(0, 60), long, sample.trim().slice(0, 20)]);
+    if (result.bad || !result.inside || result.kinds !== 6) check(false, `image ${name} ${format} x${repeat}: bad ${result.bad}, inside ${result.inside}, parts ${result.kinds}`);
+    if (['ethiopic', 'arabic', 'latin'].includes(name)) fs.writeFileSync(path.join(shots, `image-${name}-${format}-${repeat}.png`), Buffer.from(result.png.split(',')[1], 'base64'));
+  }
+  check(true, 'images: 9 scripts, short and long, in both shapes were measured');
+  await page.context().close();
+}
+
+async function answers(width, language) {
+  const tag = `share and answer at ${width}px in ${language}`, fr = language === 'fr', [first, second] = [`ans-first-${width}`, `ans-second-${width}`];
+  const id = await publicStory(`FIRST ${width}. She brought zorali to Mirefu. We sang all night.`, first);
+  await call('PUT', '/api/account/profile', { displayName: 'Second Author' }, second);
+  const page = await openPage({ user: second, width, language });
+  await page.addInitScript(() => { window.__shared = []; Object.defineProperty(navigator, 'canShare', { value: data => !!data.files?.length }); Object.defineProperty(navigator, 'share', { value: async data => { window.__shared.push([data.files[0].type, data.files[0].size, data.text]); } }); });
+  await page.goto(`${origin}/stories/${id}`);
+  const whatsapp = page.getByRole('link', { name: fr ? 'Partager sur WhatsApp' : 'Share on WhatsApp' }); await whatsapp.waitFor();
+  check(decodeURIComponent(await whatsapp.getAttribute('href')).endsWith(`${origin}/stories/${id}`), `${tag}: WhatsApp gets the address`);
+  await page.getByRole('button', { name: fr ? 'Partager en image' : 'Share as image' }).click();
+  const picture = page.locator('.share-image img'); await picture.waitFor();
+  check(/zorali/.test(await picture.getAttribute('alt')) && /FIRST/.test(await picture.getAttribute('alt')), `${tag}: the picture has the line, the word and a text for screen readers`);
+  const before = await picture.getAttribute('src');
+  await page.getByLabel(fr ? 'Phrase du récit' : 'Line from the story').selectOption('2'); await page.getByLabel(fr ? 'Carrée, pour les publications' : 'Square, for posts').check();
+  await page.waitForFunction(old => { const image = document.querySelector('.share-image img'); return image && image.src !== old && image.naturalWidth === image.naturalHeight && /We sang/.test(image.alt); }, before);
+  check(true, `${tag}: another line and shape make a new picture`);
+  await page.fits(`${tag}: image`); await page.locator('.share-image').screenshot({ path: path.join(shots, `share-image-${language}-${width}.png`) });
+  await page.locator('.share-image').getByRole('button', { name: fr ? 'Partager' : 'Share', exact: true }).click(); await page.waitForFunction(() => window.__shared.length === 1);
+  const [[type, size, words]] = await page.evaluate(() => window.__shared); check(type === 'image/png' && size > 10_000 && words.includes(`/stories/${id}`), `${tag}: the share sheet gets a PNG and the address`);
+  await page.locator('.share-image').getByRole('button', { name: fr ? 'Fermer' : 'Close' }).click();
+  await page.getByRole('button', { name: fr ? 'Répondre par votre récit' : 'Answer with your own story' }).click();
+  await page.getByText(fr ? 'Vous répondez à ce récit' : 'You are answering this story').waitFor(); check(true, `${tag}: Share says which story is answered`);
+  await page.fits(`${tag}: share form`);
+  // The form itself is checked elsewhere; here the answer is sent the way the form sends it.
+  const form = new FormData(); for (const [key, value] of Object.entries({ originalLanguage: 'French', text: `SECOND ${width}. Un récit inventé.`, title: 'Synthetic answer', kind: 'story', section: 'stories', region: '', people: '', tags: '', sources: '[]', requestedVisibility: 'public', trustLabel: 'Told by a community member', licence: 'All rights reserved', access: 'Public', consentConfirmed: 'true', openToAnyone: 'yes', answersTo: id })) form.append(key, value);
+  const answer = (await call('POST', '/api/stories', form, second)).body;
+  check((await call('GET', `/api/stories/${id}/around`)).body.answers.length === 0, `${tag}: a draft is not shown as an answer`);
+  await call('PUT', `/api/stories/${answer.id}`, { approve: true, visibility: 'public', openToAnyone: 'yes' }, second); await call('POST', `/api/admin/posts/${answer.id}/approve`, undefined, 'admin-user');
+  await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith('story-bridge-share-draft')) localStorage.removeItem(key); });
+  const visitor = await openPage({ width, language });
+  await visitor.goto(`${origin}/stories/${id}`); await visitor.locator('.story-answers').getByRole('link', { name: 'Synthetic answer' }).click(); await visitor.waitForURL(`${origin}/stories/${answer.id}`);
+  await visitor.locator('.story-answers').getByText(fr ? 'Ce récit répond à :' : 'This story answers:').waitFor(); check(true, `${tag}: both stories show the link`);
+  await visitor.fits(`${tag}: answers`); await visitor.locator('.story-answers').screenshot({ path: path.join(shots, `answers-${language}-${width}.png`) });
+  await Promise.all([page.context().close(), visitor.context().close()]);
+}
+
+// A speaker offers to check, corrects what is on screen, an administrator accepts it, a visitor reads it.
+async function checkers(width, language, target) {
+  const fr = language === 'fr', tag = `checkers at ${width}px in ${language}`, speaker = `check-speaker-${width}`, title = `Needs a speaker ${width}`;
+  const id = await publicStory(`CHECK ${width}. My aunt brought zorali to Mirefu.`, `check-author-${width}`);
+  await call('PUT', `/api/stories/${id}`, { title }, `check-author-${width}`);
+  await call('PUT', '/api/account/profile', { displayName: 'Synthetic Speaker', languages: [target === 'ar' ? 'Arabic' : 'French', 'isiZulu'] }, speaker);
+  const page = await openPage({ user: speaker, width, language });
+  await page.goto(`${origin}/checkers`);
+  await page.locator('.checkers-language select').selectOption(target);
+  const link = page.getByRole('link', { name: title }); await link.waitFor();
+  await page.locator('.check-offer input').check();
+  await page.waitForFunction(() => { const box = document.querySelector('.check-offer input'); return box?.checked && !box.disabled; });
+  check((await call('GET', '/api/account/checker', undefined, speaker)).body.offers === true, `${tag}: the offer is saved`);
+  check(new URL(page.url()).pathname === '/checkers', `${tag}: the address of the list stays`);
+  await page.fits(`${tag}: list`); await page.shot(`checkers-list-${language}`);
+  await link.focus(); await page.keyboard.press('Enter'); await page.waitForURL(`${origin}/stories/${id}`);
+  check(await page.locator('.read-in-language-select').inputValue() === target, `${tag}: the story opens with the chosen language`);
+  await page.locator('.read-in-language-button').click(); await page.locator('.read-in-language-output').waitFor();
+  await page.locator('.check-translation button').click();
+  const box = page.locator('.check-translation textarea');
+  check(/^\(Test translation\)/.test(await box.inputValue()) && await box.getAttribute('dir') === (target === 'ar' ? 'rtl' : 'ltr'), `${tag}: the machine text is the start, in the right direction`);
+  const boxes = page.locator('.check-translation input[type=checkbox]');
+  check(!await boxes.nth(0).isChecked() && !await boxes.nth(1).isChecked(), `${tag}: nothing is agreed in advance`);
+  await box.fill(`Synthetic version ${width} with zorali`);
+  check(await page.locator('.check-translation .kept-lost').count() === 1 && /Mirefu/.test(await page.locator('.check-translation .kept-lost').innerText()), `${tag}: a changed word is named while writing`);
+  await page.fits(`${tag}: form`); await page.shot(`checkers-form-${language}`);
+  if (!fr) await boxes.nth(0).check();
+  await page.locator('.check-translation button.primary').click(); await page.locator('.check-translation [role=status]').waitFor();
+  check((await call('GET', `/api/stories/${id}/checked/${target}`)).body.checked === null, `${tag}: a version that is waiting is not public`);
+  const admin = await openPage({ user: 'admin-user', width });
+  await admin.goto(`${origin}/admin`); await admin.getByRole('tab', { name: 'Translations' }).click();
+  const row = admin.locator('.admin-checked article').filter({ hasText: title }); await row.waitFor();
+  await admin.fits(`${tag}: queue`); await admin.shot(`checkers-admin-${language}`);
+  await row.getByRole('button', { name: 'Accept', exact: true }).click(); await row.waitFor({ state: 'detached' });
+  const visitor = await openPage({ width, language }); await visitor.goto(`${origin}/stories/${id}`);
+  await visitor.locator('.read-in-language-select').selectOption(target); await visitor.locator('.read-in-language-button').click();
+  const shown = visitor.locator('.read-in-language-output'); await shown.getByText(`Synthetic version ${width} with`).waitFor();
+  const words = await shown.innerText();
+  check(words.includes(fr ? 'Vérifié par une personne qui parle la langue' : 'Checked by a speaker') && words.includes('Synthetic Speaker') === !fr, `${tag}: the label is shown, with the name only after a yes`);
+  check(await visitor.locator('.story-detail-original > .story-text').isVisible() && !await visitor.locator('.check-translation').count(), `${tag}: the original stays above, and a visitor has no form`);
+  await visitor.fits(`${tag}: story`); await visitor.shot(`checkers-story-${language}`);
+  await Promise.all([page, admin, visitor].map(item => item.context().close()));
+}
+
+// Choose questions, print them, share them, agree, then record while they stay on screen.
+async function elder(width, language) {
+  const fr = language === 'fr', tag = `ask an elder at ${width}px in ${language}`, user = `elder-${width}`;
+  await call('PUT', '/api/account/profile', { displayName: 'Test Family' }, user);
+  const visitor = await openPage({ width, language });
+  await visitor.goto(`${origin}/ask?q=food-1,words-2,nonsense`); await visitor.locator('.ask-consent button').waitFor();
+  check(await visitor.locator('.ask-page input[type=checkbox]:checked').count() === 2, `${tag}: a shared link brings its questions`);
+  check(!await visitor.locator('#ask-name').count(), `${tag}: a visitor is asked to sign in before naming anybody`);
+  await visitor.emulateMedia({ media: 'print' });
+  const printed = await visitor.locator('body').innerText();
+  check(await visitor.locator('.ask-theme:visible').count() === 2 && await visitor.locator('.ask-theme label:visible').count() === 2 && !await visitor.locator('.ask-consent:visible, header:visible, footer:visible, nav:visible').count() && printed.includes(fr ? 'Pensez à une expression' : 'Think of a saying'), `${tag}: only the chosen questions are printed`);
+  await visitor.context().close();
+
+  const page = await openPage({ user, width, language });
+  // Speech recognition would send the voice to the maker of the browser: it must not start here.
+  await page.addInitScript(() => { window.heard = 0; window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.heard += 1; } stop() {} }; });
+  await page.goto(`${origin}/ask`);
+  await page.locator('.ask-theme input').nth(0).focus(); await page.keyboard.press('Space'); await page.locator('.ask-theme input').nth(7).check();
+  check(new URL(page.url()).search === '?q=childhood-1,food-2', `${tag}: the address holds the choice`);
+  const form = page.locator('.ask-consent form');
+  check(await form.locator('input[type=radio]').first().isChecked() && !await form.locator('.ask-agree input').isChecked(), `${tag}: private, and nothing agreed, at first`);
+  await form.locator('button.primary').click(); check(await page.locator('#ask-name').evaluate(element => element === document.activeElement), `${tag}: the missing name is asked for`);
+  await page.locator('#ask-name').fill('Synthetic Elder'); await form.locator('button.primary').click();
+  check(await form.locator('[role=alert]').count() === 1, `${tag}: no recording without agreement`);
+  await form.locator('.ask-agree input').check(); await form.locator('input[type=radio]').nth(1).check();
+  check(!await form.locator('.ask-agree input').isChecked(), `${tag}: a new audience needs a new agreement`);
+  await form.locator('input[type=radio]').first().check(); await form.locator('.ask-agree input').check();
+  await page.fits(`${tag}: page`); await page.shot(`elder-ask-${language}`);
+  await form.locator('button.primary').click(); await page.waitForURL(`${origin}/share`);
+  await page.locator('#share-language').fill('isiZulu'); await page.locator('form.form button.primary').click();
+  const record = page.locator('.record'); await record.getByRole('button', { name: 'Record voice' }).click();
+  await record.getByRole('button', { name: 'Stop recording' }).waitFor();
+  check(await page.locator('.elder-questions li').count() === 2 && await page.locator('.elder-questions').isVisible(), `${tag}: the questions are there while recording`);
+  if (width === 360) { await record.getByRole('button', { name: 'Stop recording' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `elder-recording-${language}.png`) }); }
+  await page.waitForTimeout(1500); await record.getByRole('button', { name: 'Stop recording' }).click(); await record.locator('audio').waitFor();
+  await page.waitForFunction(() => document.querySelector('.record audio')?.readyState >= 1);
+  check(await record.locator('audio').evaluate(audio => Number.isFinite(audio.duration) && audio.duration > 0.5), `${tag}: the recording has a length, so one can move in it`);
+  check(await page.evaluate(() => window.heard) === 0 && !await record.locator('.transcript-status').count(), `${tag}: no speech recognition`);
+  check(await page.locator('#share-people').inputValue() === 'Synthetic Elder', `${tag}: the person is named`);
+  await page.fits(`${tag}: recorder`);
+  await page.locator('#share-title').fill('Synthetic recording'); await page.locator('form.form > button.primary').click(); await page.locator('form.form > button.primary').click();
+  const choices = page.locator('input[name=share-audience]');
+  check(await choices.nth(2).isChecked() && !await page.locator('form .notice', { hasText: 'Synthetic Elder' }).count(), `${tag}: private is kept`);
+  await choices.nth(0).check(); check(await page.locator('form .notice', { hasText: 'Synthetic Elder' }).count() === 1, `${tag}: a wider audience asks for a new agreement`); await choices.nth(2).check();
+  await page.locator('#share-consent').check(); await page.locator('form.form button[type=submit]').click(); await page.getByText('Draft saved').first().waitFor();
+  const [mine] = (await call('GET', '/api/mine', undefined, user)).body;
+  check(mine?.audio && mine.visibility === 'private' && mine.people === 'Synthetic Elder' && !mine.text, `${tag}: the recording alone is saved, private`);
+  await page.context().close();
+}
+
+// A story that is longer than the limit is kept up to there. The recorder here is a stand-in that is quick.
+async function longRecording() {
+  const page = await openPage({ user: 'long-recording' });
+  await page.addInitScript(() => { window.MediaRecorder = class { constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; this.audioBitsPerSecond = 80_000_000; } start() { this.state = 'recording'; } stop() { this.state = 'inactive'; setTimeout(() => { this.ondataavailable({ data: new Blob([new Uint8Array(9 * 1024 * 1024)], { type: 'audio/webm' }) }); this.onstop(); }, 0); } }; });
+  await page.goto(`${origin}/share`); await page.locator('#share-language').fill('English'); await page.locator('form.form button.primary').click();
+  await page.getByRole('button', { name: 'Record voice' }).click(); await page.getByText('stopped by itself').waitFor(); await page.locator('.record audio').waitFor();
+  check(await page.locator('.record audio').count() === 1 && !await page.locator('.recording-error').count(), 'recorder: a long recording stops before the limit and is kept');
+  await page.context().close();
+}
+
+async function refusedMicrophone() {
+  const page = await openPage({ user: 'refused-microphone' });
+  await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('refused', 'NotAllowedError'); }; });
+  await page.goto(`${origin}/share`); await page.locator('#share-language').fill('English'); await page.locator('form.form button.primary').click();
+  await page.getByRole('button', { name: 'Record voice' }).click();
+  await page.locator('.recording-error').getByText('Microphone not available').waitFor();
+  check(await page.getByRole('button', { name: 'Record voice' }).isEnabled(), 'recorder: a refused microphone is explained, and one can try again');
+  await page.context().close();
+}
+
+// Someone who arrives for the first time: one story near the top, every story in the search, and a
+// way out of a story that is gone.
+async function visitor(width, language) {
+  const tag = `visitor at ${width}px in ${language}`, needle = `needle${width}`;
+  const id = await publicStory(`${'A synthetic passage for a first visit. '.repeat(9)}${needle}`, `visitor-${width}`);
+  const page = await openPage({ width, language });
+  await page.goto(origin);
+  const featured = page.locator('.home-featured'); await featured.waitFor();
+  check(await featured.locator('blockquote').innerText().then(text => text.endsWith('…') && text.length <= 262), `${tag}: the home page shows a short passage of one story`);
+  await page.fits(`${tag}: home`);
+  await featured.getByRole('link').first().click(); await page.locator('.story-detail-original').waitFor();
+  check(/\/stories\//.test(page.url()), `${tag}: the passage opens the whole story`);
+  // The code that draws pictures cannot be loaded: the story must stay readable.
+  await page.context().route('**/assets/ShareImage-*.js', route => route.abort());
+  await page.getByRole('button', { name: language === 'fr' ? 'Partager en image' : 'Share as image', exact: true }).click();
+  await page.locator('.story-detail p[role=alert], main p[role=alert]').first().waitFor();
+  check(await page.locator('.story-detail-original .story-text').isVisible(), `${tag}: a picture that cannot be made leaves the story on the page`);
+  await page.goto(origin); await page.locator('.home-latest a').first().click(); await page.locator('.story-detail-original').waitFor();
+  check(/\/stories\//.test(page.url()), `${tag}: a latest story opens that story`);
+  // The list that other pages use is cut short here, as it is when there are more stories than fit on one page.
+  await page.route(url => url.pathname === '/api/stories' && url.searchParams.has('limit'), route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto(`${origin}/search?q=${needle}`); await page.locator('.culture-stories li').first().waitFor();
+  check(await page.locator('.culture-stories li').count() === 1, `${tag}: the search covers stories that are not loaded yet`);
+  await page.goto(`${origin}/stories/00000000-0000-4000-8000-00000000dead`);
+  check(await page.getByRole('heading', { level: 1 }).innerText() === (language === 'fr' ? "Ce récit n'est pas ici" : 'This story is not here'), `${tag}: a story that is gone has a title`);
+  await page.locator('main button.primary').click(); await page.waitForURL('**/discover');
+  check(true, `${tag}: and a way back to the stories`);
+  await call('DELETE', `/api/stories/${id}`, undefined, `visitor-${width}`);
+  const member = await openPage({ user: `new-${width}`, width, language }); await member.goto(`${origin}/mine`);
+  await member.locator('.empty button').click(); await member.waitForURL('**/share');
+  check(await member.locator('#share-language').waitFor().then(() => true, () => false), `${tag}: an empty collection leads to a first story`); await member.context().close();
+  await page.context().close();
+}
+
 const FLOWS = {
+  visitor: [() => visitor(1280, 'en'), () => visitor(360, 'fr')],
+  elder: [() => elder(1280, 'en'), () => elder(360, 'fr'), longRecording, refusedMicrophone],
+  checkers: [() => checkers(1280, 'en', 'fr'), () => checkers(360, 'fr', 'ar')],
+  images: [images],
+  answers: [() => answers(1280, 'en'), () => answers(360, 'fr')],
+  messages: [() => messages(1280, 'en'), () => messages(360, 'fr')],
+  notifications: [() => notifications(1280, 'en'), () => notifications(360, 'fr')],
   reactions: [() => react(1280, 'en'), () => react(360, 'fr'), reactionsOff, () => reactSignIn('code'), () => reactSignIn('google'), () => reactSignIn('new')],
   bridge: [bridge],
   author: [() => author(1280), () => author(360)],
@@ -323,8 +626,13 @@ try {
     if (index > 100) throw new Error(`The test server did not start.\n${log.slice(-800)}`);
     await new Promise(resolve => setTimeout(resolve, 150));
   }
-  browser = await chromium.launch();
-  const together = names => Promise.all(names.flatMap(name => FLOWS[name]).map(run => run().catch(error => { failures.push(error.message); console.log(`FAIL ${error.message.slice(0, 900)}`); })));
+  browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  // A few at a time: all at once, a small computer stalls for longer than a page may take to answer.
+  const together = async names => {
+    const left = names.flatMap(name => FLOWS[name]);
+    const next = async () => { for (let run = left.shift(); run; run = left.shift()) await run().catch(error => { failures.push(error.message); console.log(`FAIL ${error.message.slice(0, 900)}`); }); };
+    await Promise.all(Array.from({ length: 6 }, next));
+  };
   // Reactions look for their story on the first page of the feed, so no other flow may publish meanwhile.
   await together(only.filter(name => name !== 'reactions'));
   if (only.includes('reactions')) await together(['reactions']);

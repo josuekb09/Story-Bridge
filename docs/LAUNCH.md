@@ -67,7 +67,7 @@ GitHub → your profile picture → **Settings** → **Notifications** → make 
 Open Supabase → SQL editor → New query, paste the file, Run. Each file is idempotent (safe to run twice).
 The app keeps working before they are applied.
 
-**All three were applied by 26 December 2026.** Nothing is waiting. Reactions need no new file: they use the `reactions` table
+**The first three were applied by 26 December 2026.** The others are waiting for you. Reactions need no new file: they use the `reactions` table
 from `202611090007_social_layer.sql`, and the buttons stay hidden if that table is missing.
 
 1. `supabase/migrations/202612090001_feed_indexes.sql`: three indexes for the public feed, "My stories" and the review queue.
@@ -76,6 +76,14 @@ from `202611090007_social_layer.sql`, and the buttons stay hidden if that table 
    Before: counts are kept in memory only and reset when the server restarts; the admin page says so.
 3. `supabase/migrations/202701100001_nebius.sql`: four tables for kept words, saved translations, vectors and bridges.
    Before: kept words cannot be saved, and Nebius translations are remembered in memory only, so they are paid for again after a restart.
+4. `supabase/migrations/202701110001_notifications.sql`: what the bell, phone notifications and emails need.
+   Before: the bell and the switches are hidden, and nothing is sent.
+5. `supabase/migrations/202701110002_messages.sql`: short messages under a story, blocking, and turning them off.
+   Before: the messages are hidden.
+6. `supabase/migrations/202701110003_story_answers.sql`: which story a new story answers.
+   Before: a story is saved without the link.
+7. `supabase/migrations/202701110004_checked_translations.sql`: people who check translations, and their versions.
+   Before: readers get the machine translation, and nobody is offered to check one.
 
 ## Summary
 

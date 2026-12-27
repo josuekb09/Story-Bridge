@@ -1,0 +1,16 @@
+/* Sharing a story as a picture, and stories told in answer to a story. */
+.story-share-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.share-image-link{display:inline-flex;align-items:center;min-height:44px}
+.share-image h2:focus{outline:none}
+.share-image-format{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 12px;padding:0;border:0}
+.share-image-format legend{margin-bottom:4px;font-weight:600}
+.share-image .share-image-format label{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:44px}
+.share-image-format input{width:20px;height:20px;margin:0;accent-color:var(--forest)}
+.share-image-field{display:grid;gap:6px;margin-bottom:12px;font-weight:600}
+.share-image-field select{width:100%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:400 1rem Inter,Arial,sans-serif;text-overflow:ellipsis}
+.share-image-preview{margin:0 0 14px;aspect-ratio:9/16;width:min(100%,280px);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--sand)}
+.share-image-preview.is-square{aspect-ratio:1;width:min(100%,400px)}
+.share-image-preview img{display:block;width:100%;height:100%}
+.story-answers li,.story-answers p{overflow-wrap:anywhere}
+.story-answers ul{margin:0 0 14px;padding-inline-start:20px}
+.story-answers li a,.story-answers p a{display:inline-block;padding:10px 0}

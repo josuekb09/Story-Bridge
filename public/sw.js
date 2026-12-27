@@ -95,3 +95,25 @@ self.addEventListener('fetch', event => {
     return cached || await refresh || Response.error();
   })());
 });
+
+// Phone notifications. The server sends { title, body, url }. A browser may stop a site that gets a
+// push and shows nothing, so something is always shown.
+self.addEventListener('push', event => {
+  let message = {};
+  try { message = event.data?.json() || {}; } catch { /* shown without details */ }
+  event.waitUntil(self.registration.showNotification(String(message.title || 'Story Bridge'), {
+    body: String(message.body || ''), icon: '/assets/icons/app-192.png', tag: 'story-bridge', data: { url: String(message.url || '/notifications') },
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  let url = new URL('/notifications', self.location.origin);
+  try { const wanted = new URL(event.notification.data?.url || '', self.location.origin); if (wanted.origin === self.location.origin) url = wanted; } catch { /* the list */ }
+  event.waitUntil((async () => {
+    for (const client of await self.clients.matchAll({ type: 'window' })) {
+      try { await client.focus(); await client.navigate(url.href); return; } catch { /* try the next one */ }
+    }
+    await self.clients.openWindow(url.href);
+  })());
+});

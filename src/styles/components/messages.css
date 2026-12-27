@@ -1,0 +1,23 @@
+/* Short messages under a story, and the list of blocked people in the profile. */
+.messages h2:focus{outline:none}
+.messages .messages-switch{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.messages-switch input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:var(--forest)}
+.messages-list{list-style:none;margin:12px 0;padding:0;display:grid;gap:10px}
+.messages-list li{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.messages-list li.is-waiting{background:var(--sand);border-style:dashed;border-color:var(--moss)}
+.messages-list p{margin:0}
+.messages-meta time{color:var(--ink-soft);font-size:.85rem;margin-inline-start:6px}
+.messages-text{margin:4px 0 0!important;overflow-wrap:anywhere;line-height:1.5}
+.messages-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.messages-actions:empty{display:none}
+.messages-actions>button{min-height:44px}
+.messages-ask{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.messages-form{display:grid;gap:8px;justify-items:start;margin-top:14px}
+.messages-form label{font-weight:600}
+.messages-form textarea{width:100%;min-height:72px}
+.messages-form p{margin:0;font-size:.9rem}
+.messages-over{color:#9c2f1c;font-weight:700}
+.blocked-people{margin:18px 0;padding-top:14px;border-top:1px solid var(--line)}
+.blocked-people h2{margin:0 0 8px;font-size:1.05rem}
+.blocked-people ul{list-style:none;margin:0;padding:0}
+.blocked-people li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;overflow-wrap:anywhere}

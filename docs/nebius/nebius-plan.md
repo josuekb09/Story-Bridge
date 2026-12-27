@@ -15,7 +15,7 @@ Written 26 December 2026 against commit `64aaabb`.
 - [ ] Stage 4, optional: Photo Questions with Nemotron (go/no-go 22 Feb, due 28 Feb)
 - [ ] Stage 5: video and submission (submit 7 Mar)
 
-Next action: Gate A, then put `NEBIUS_API_KEY` in `.env` and run the two commands below.
+Next action: Gate A, then follow `go-live.md` (in French) from the key to the live site.
 
 ### Build log (newest last)
 
@@ -30,7 +30,7 @@ Each step has its own branch, and each branch starts from the one before it. Mer
 | 5. Kept Words, reader side, `/try` | `nebius/5-kept-words-reader` | done, with placeholder passages |
 | 6. The Bridge | `nebius/6-bridge` | done, threshold not calibrated |
 | 7. Bench tools | `nebius/7-bench` | tools done, not run |
-| 8. Nebius only | `nebius/8-nebius-only` | skipped on 26 December 2026: no `NEBIUS_API_KEY` in `.env`, so no real call has worked yet |
+| 8. Nebius only | `night/8-nebius-only` | ready in pull request 16; do not merge before the key works on Render |
 
 **Merged and live.** Pull requests 1 to 7 are merged into `main`, and version `02b4d3e` was live on 26 December 2026. The owner has applied the three pending migrations in Supabase: `202612090001_feed_indexes.sql`, `202612100001_analytics_daily.sql` and `202701100001_nebius.sql`.
 
@@ -197,6 +197,4 @@ Cost estimate at listed prices (0.10 USD in, 0.30 USD out per million tokens): s
 
 ## Nebius feedback (needed on the form)
 
-- Worked well:
-- Confusing or missing:
-- Bugs, with dates:
+The draft answers are in `nebius-submission.md`. Add new notes there.

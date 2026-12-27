@@ -11,6 +11,7 @@ import { getTask } from './ai/providers.js';
 
 // NOT YET CALIBRATED. Cosine similarity, from -1 to 1, below which two texts are not "close". This
 // is a starting guess. Set it from the bench (docs/nebius/nebius-spec.md, section 9).
+// To see the scores of the real stories: node scripts/nebius-scores.mjs
 export const SIMILARITY_THRESHOLD = 0.55;
 
 const TOP = 5;
@@ -54,9 +55,12 @@ export function fromElsewhere(a, b) {
 // A quote must be in the story, letter for letter. This is checked here, never by asking a model.
 export const isQuote = (quote, text) => { const value = nfc(quote).trim(); return value.length >= MIN_QUOTE && value.length <= MAX_QUOTE && nfc(text).includes(value); };
 
+// What the model reads of a story to place it. The calibration tool sends exactly the same.
+export const embedText = post => `${post.title || ''}\n\n${post.text}`.trim().slice(0, EMBED_CHARS);
+
 const hashOf = post => crypto.createHash('sha256').update(JSON.stringify([post.title || '', post.text || '']), 'utf8').digest('hex');
 
-export function createBridges({ ai, store, publicPosts, env = process.env, clock = () => Date.now() }) {
+export function createBridges({ ai, store, publicPosts, onCreated = async () => {}, env = process.env, clock = () => Date.now() }) {
   const vectors = new Map(); // story id -> { hash, vector }
   const built = new Map(), running = new Map(), failed = new Map();
   let loaded = false, missingUntil = 0, indexing = Promise.resolve(), day = '', buildsToday = 0;
@@ -77,7 +81,7 @@ export function createBridges({ ai, store, publicPosts, env = process.env, clock
     const todo = posts.filter(post => vectors.get(post.id)?.hash !== hashOf(post));
     for (let start = 0; start < todo.length; start += EMBED_BATCH) {
       const batch = todo.slice(start, start + EMBED_BATCH);
-      const made = await ai.embed(batch.map(post => `${post.title || ''}\n\n${post.text}`.trim().slice(0, EMBED_CHARS)));
+      const made = await ai.embed(batch.map(embedText));
       for (const [at, post] of batch.entries()) {
         const hash = hashOf(post);
         vectors.set(post.id, { hash, vector: made[at] });
@@ -125,6 +129,8 @@ export function createBridges({ ai, store, publicPosts, env = process.env, clock
     const match = await choose(from, candidates);
     const row = { from_id: from.id, to_id: null, theme: '', reason: '', quote_from: '', quote_to: '', score: 0, ...match, model: getTask('bridge', env).model, source_hash: match ? hashOf(from) : asked };
     await Promise.resolve(store.saveBridge(row)).catch(() => console.warn('bridge could not be saved'));
+    // Told once: not when an edited story gets the same match again.
+    if (match && !earlier.some(old => old?.to_id === match.to_id)) void Promise.resolve(onCreated(from.id, match.to_id)).catch(() => {});
     return { ...row, created_at: new Date(clock()).toISOString() };
   }
 

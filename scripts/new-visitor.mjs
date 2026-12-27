@@ -14,12 +14,13 @@ let taps = 0;
 const failures = [];
 const timings = {};
 const errors = [];
+let translationDown = false;
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'fr-FR', serviceWorkers: 'block' });
 const page = await context.newPage();
-page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-page.on('pageerror', error => errors.push(`pageerror: ${error.message}`));
+page.on('console', message => { if (message.type() === 'error') errors.push({ text: message.text(), url: message.location()?.url || '' }); });
+page.on('pageerror', error => errors.push({ text: `pageerror: ${error.message}`, url: '' }));
 const tap = async locator => { taps++; await locator.tap(); };
 const shot = name => page.screenshot({ path: path.join(shots, `${name}.png`) });
 
@@ -57,7 +58,7 @@ try {
     await output.first().waitFor({ timeout: 20_000 });
     timings.translationMs = Date.now() - started;
     // NEW_VISITOR_TRANSLATION_OPTIONAL=1 (CI): the translation service may be unreachable; the fallback must then show.
-    if (!await target.locator('.read-in-language-output').isVisible()) { if (process.env.NEW_VISITOR_TRANSLATION_OPTIONAL === '1' && await target.locator('.read-in-language-fallback').isVisible()) console.log('note: translation service unreachable; fallback shown'); else failures.push('translation to French failed'); }
+    if (!await target.locator('.read-in-language-output').isVisible()) { if (process.env.NEW_VISITOR_TRANSLATION_OPTIONAL === '1' && await target.locator('.read-in-language-fallback').isVisible()) { console.log('note: translation service unreachable; fallback shown'); translationDown = true; } else failures.push('translation to French failed'); }
     else if (!/automatique|machine/i.test(await target.locator('.post-translation-label').innerText())) failures.push('translation is not labelled as machine output');
     await target.screenshot({ path: path.join(shots, '03-read-in-french-mobile.png') });
   }
@@ -80,6 +81,9 @@ try {
   await browser.close();
 }
 if (taps >= MAX_TAPS) failures.push(`${taps} taps, expected fewer than ${MAX_TAPS}`);
-if (errors.length) failures.push(`console errors: ${errors.join(' | ').slice(0, 400)}`);
+// The browser itself reports a translation service that cannot be reached. That is the case the note
+// above allows, so only those lines are left out, and only then.
+const serious = errors.filter(({ text, url }) => !(translationDown && /translate\.googleapis\.com|\/api\/read-translate/.test(`${url} ${text}`)));
+if (serious.length) failures.push(`console errors: ${serious.map(item => item.text).join(' | ').slice(0, 400)}`);
 console.log(JSON.stringify({ origin, taps, timings, failures, screenshots: shots }, null, 2));
 process.exit(failures.length ? 1 : 0);

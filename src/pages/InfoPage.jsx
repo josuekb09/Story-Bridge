@@ -1,6 +1,7 @@
 // About (/about) and Start (/start). Start is the short landing page for visitors arriving from
 // TikTok or Instagram: it reuses translated strings, so it appears in the visitor's language.
 // About is plain English, like the policy pages, and only states what the app really does.
+import { LANGUAGES } from '../lib/languages.js';
 import { useUiLanguage } from '../lib/i18n.js';
 import '../styles/components/legal.css';
 
@@ -15,7 +16,7 @@ function About({ navigate }) {
     <h2>What you can do</h2>
     <ul>
       <li><b>Read and listen</b> to stories, proverbs, recipes, songs and places, written or recorded in the storyteller's language.</li>
-      <li><b>Read in your language:</b> any post can be shown in one of 36 languages. These translations are made by machine and are always labelled; the original is never replaced.</li>
+      <li><b>Read in your language:</b> any post can be shown in one of {LANGUAGES.length} languages. These translations are made by machine and are always labelled; the original is never replaced.</li>
       <li><b>Share</b> something from your culture, with sources, photo credits, a licence and a trust label (for example "Told by a community member" or "Research note").</li>
       <li><b>Choose your audience:</b> public, members only, or private. You can withdraw or delete your posts and your account at any time.</li>
     </ul>

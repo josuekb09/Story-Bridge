@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { authorizedObjectUrl } from '../lib/api.js';
+import { useUiLanguage } from '../lib/i18n.js';
 import { isPublicPostMedia } from '../lib/post-media.js';
 
 export default function AudioPlayer({ story, privateAudio = false }) {
+  const { t } = useUiLanguage();
   const [src, setSrc] = useState('');
   const [status, setStatus] = useState(story?.audio ? 'loading' : 'absent');
   const [attempt, setAttempt] = useState(0);
@@ -38,7 +40,7 @@ export default function AudioPlayer({ story, privateAudio = false }) {
     };
   }, [story?.id, story?.audio, protectedAudio, attempt]);
   useEffect(() => { if (player.current) player.current.playbackRate = rate; }, [rate, src]);
-  if (!story?.audio) return <p className="muted" role="status">No recording attached.</p>;
+  if (!story?.audio) return <p className="muted" role="status">{t('visit.noRecording')}</p>;
   return <div className="audio-player">
     {status === 'loading' && <p className="muted" role="status">Loading recording…</p>}
     {status === 'error' && <div role="alert"><p>Recording could not be loaded.</p><button className="secondary" onClick={() => setAttempt(value => value + 1)}>Retry recording</button></div>}

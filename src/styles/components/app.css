@@ -147,7 +147,8 @@
 
 @media(max-width:759px){
   .app{padding-bottom:0}
-  .app>main{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+  .app>main{padding-bottom:24px}
+  .app>.site-policy-footer{padding-bottom:calc(90px + env(safe-area-inset-bottom))} /* the last links stay above the fixed bar */
   .app>header.app-header{position:sticky;min-height:60px;padding:7px 12px;gap:8px}
   .app-header-brand .wordmark{font-size:1rem;gap:5px}
   .app-header-brand .bridge-mark{width:36px;height:28px}
