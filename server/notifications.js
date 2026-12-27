@@ -78,7 +78,7 @@ export const deviceKind = agent => /iPhone|iPad|iPod/.exec(agent)?.[0] || /Andro
 // A name that is safe on a lock screen and in an email: short, one line and never an address.
 export const safeName = value => { const name = cleanMessage(value); return !name || name === 'Community member' || messageProblem(name) === 'link' ? '' : Array.from(name).slice(0, 40).join(''); };
 // The only events that may carry a name. For a reaction, its own row must also say that it is named.
-export const NAMED = ['message', 'comment', 'reply', 'reaction', 'answer', 'checked'];
+export const NAMED = ['message', 'comment', 'reply', 'reaction', 'answer', 'checked', 'contact_asked', 'contact_accepted', 'contact_message'];
 // Answers the name to show for one notification row, or ''. Each kind follows the same rule as the
 // page where that name is already shown.
 export function createNames({ tables, publicPosts, profiles }) {
@@ -86,7 +86,7 @@ export function createNames({ tables, publicPosts, profiles }) {
   return async row => {
     if (!row.actor_id || !NAMED.includes(row.type)) return '';
     if (row.type === 'reaction' && !await tables.count('reactions', { post_id: row.post_id, user_id: row.actor_id, kind: row.detail, named: true })) return '';
-    if (['message', 'comment', 'reply', 'reaction'].includes(row.type)) return safeName(await profileName(row.actor_id));
+    if (['message', 'comment', 'reply', 'reaction'].includes(row.type) || row.type.startsWith('contact_')) return safeName(await profileName(row.actor_id));
     const key = String(row.event_key || '').split(':');
     // The author chose whether that story shows their name, so the public story is asked.
     if (row.type === 'answer') return safeName((await publicPosts()).find(post => post.id === key[1])?.author?.name);
@@ -187,7 +187,7 @@ export function createNotifier({ tables, publicStories, emailOf = async () => ''
     for (const device of devices) {
       const t = translator(device.lang), only = items.length === 1 ? items[0] : null;
       const body = only ? notificationText(t, only) : t('notify.several').replace('{count}', String(items.length));
-      try { await push(device, JSON.stringify({ title: 'Story Bridge', body, url: only?.storyId ? `/stories/${only.storyId}` : '/notifications' })); }
+      try { await push(device, JSON.stringify({ title: 'Story Bridge', body, url: only?.storyId ? `/stories/${only.storyId}` : only?.type.startsWith('contact_') ? `/messages/${only.detail}` : '/notifications' })); }
       catch (error) {
         // The person removed the permission or the browser: this address will never work again.
         if ([404, 410].includes(error?.statusCode)) {

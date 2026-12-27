@@ -366,8 +366,14 @@ async function notifications(width, language) {
   await learned.click(); await page.waitForURL(`${origin}/stories/${id}`);
   await page.waitForFunction(() => document.querySelector('.app-bell-count')?.textContent === '2');
   check(true, `${tag}: opening the story marks it as read`);
-  await bell.click(); await page.getByRole('button', { name: fr ? 'Tout marquer comme lu' : 'Mark all as read' }).click();
-  await page.locator('.app-bell-count').waitFor({ state: 'detached' });
+  // The page asks for the list, and the slow answer arrives after everything was marked as read.
+  await page.locator('.story-detail').waitFor();
+  let answerNow, late; const slow = new Promise(resolve => { answerNow = resolve; });
+  await page.route('**/api/notifications', async route => { const response = await route.fetch(); late = true; await slow; await route.fulfill({ response }); }, { times: 1 });
+  await bell.click(); for (let tries = 0; tries < 100 && !late; tries++) await page.waitForTimeout(20);
+  await page.getByRole('button', { name: fr ? 'Tout marquer comme lu' : 'Mark all as read' }).click();
+  await page.locator('.app-bell-count').waitFor({ state: 'detached' }); answerNow(); await page.waitForTimeout(400);
+  check(late && await page.locator('.app-bell-count').count() === 0, `${tag}: a slow answer does not bring the old number back`);
   check((await call('GET', '/api/notifications', undefined, user)).body.unread === 0, `${tag}: mark all as read is saved`);
   await page.goto(`${origin}/notifications`); await learned.waitFor(); check(new URL(page.url()).pathname === '/notifications', `${tag}: the address of a push message opens the list, and stays`);
   await page.goto(`${origin}/profile`); await page.locator('#account-settings summary').click();
@@ -567,7 +573,7 @@ async function elder(width, language) {
   const page = await openPage({ user, width, language });
   // Speech recognition would send the voice to the maker of the browser: it must not start here.
   await page.addInitScript(() => { window.heard = 0; window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.heard += 1; } stop() {} }; });
-  await page.goto(`${origin}/ask`);
+  await page.goto(`${origin}/ask`); await page.locator('.app-header-bell').waitFor(); // the page is drawn again when the sign-in is known
   await page.locator('.ask-theme input').nth(0).focus(); await page.keyboard.press('Space'); await page.locator('.ask-theme input').nth(7).check();
   check(new URL(page.url()).search === '?q=childhood-1,food-2', `${tag}: the address holds the choice`);
   const form = page.locator('.ask-consent form');
@@ -655,6 +661,40 @@ async function visitor(width, language) {
   await page.context().close();
 }
 
+// A request to a storyteller, then a conversation.
+async function direct(width, language) {
+  const tag = `messages at ${width}px in ${language}`, fr = language === 'fr', [author, reader] = [`dm-author-${width}`, `dm-reader-${width}`];
+  const id = await publicStory(`TALK ${width}. A synthetic story.`, author, 'English', []), say = (english, french) => fr ? french : english;
+  await call('PUT', '/api/account/profile', { displayName: 'Test Author' }, author); await call('PUT', '/api/account/profile', { displayName: 'Test Reader' }, reader);
+  const page = await openPage({ user: reader, width, language }), start = page.getByRole('button', { name: say('Message the storyteller', "Écrire à l'auteur du récit") });
+  await page.goto(`${origin}/stories/${id}`); await page.locator('.messages').waitFor(); await page.waitForTimeout(300);
+  check(await start.count() === 0, `${tag}: off until the storyteller says yes`);
+  const own = await openPage({ user: author, width, language }); await own.goto(`${origin}/mine`);
+  await own.getByRole('button', { name: say('No thanks', 'Non merci') }).click(); await own.locator('.contact-ask').waitFor(); await own.fits(`${tag}: question`); await own.shot(`dm-question-${language}`);
+  await own.getByRole('button', { name: say('Yes, they may ask', 'Oui, on peut demander') }).click(); await own.locator('.contact-ask').waitFor({ state: 'detached' }); await own.reload(); await own.locator('main h1').first().waitFor(); await own.waitForTimeout(300);
+  check(await own.locator('.contact-ask').count() === 0, `${tag}: the question is asked once`);
+  await page.reload(); await start.waitFor(); await start.focus(); await page.keyboard.press('Enter');
+  const first = page.getByLabel(say('Your first message', 'Votre premier message')); await first.fill('Look at example.com'); await page.getByRole('button', { name: say('Send the request', 'Envoyer la demande') }).click();
+  check(await page.locator('.contact-author [role=alert]').innerText() === say('A first message cannot contain a link.', 'Un premier message ne peut pas contenir de lien.'), `${tag}: a link is refused in the request`);
+  await page.fits(`${tag}: request`); await page.locator('.contact-author').screenshot({ path: path.join(shots, `dm-request-${language}-${width}.png`) });
+  await first.fill('May I ask about your aunt? (synthetic)'); await first.press('Tab'); await page.keyboard.press('Enter'); await page.locator('.contact-author-open').click(); await page.waitForURL(/\/messages\/[\w-]+$/);
+  await page.getByText('May I ask about your aunt? (synthetic)').waitFor(); check(await page.locator('.dm-form').count() === 0, `${tag}: nothing more can be sent before the answer`);
+  await own.goto(`${origin}/messages`); await own.locator('.notifications-list a').first().click(); const accept = own.getByRole('button', { name: say('Accept', 'Accepter'), exact: true }); await accept.waitFor();
+  await own.fits(`${tag}: answer`); await own.shot(`dm-answer-${language}`); await accept.click();
+  const answer = own.getByLabel(say('Your message', 'Votre message')); await answer.fill('Of course.\nAsk me. (synthetic)'); await answer.press('Tab'); await own.keyboard.press('Enter'); await own.locator('.conversation-list .is-mine').waitFor();
+  await page.reload(); await page.getByText('Ask me. (synthetic)').waitFor(); await page.locator('.dm-form').waitFor(); check(true, `${tag}: accepted, so both can write`);
+  await page.fits(`${tag}: conversation`); await page.shot(`dm-conversation-${language}`);
+  const boxes = await Promise.all((await page.locator('.conversation button').all()).map(button => button.boundingBox())); check(boxes.every(box => box.height >= 40 && box.x >= 0 && box.x + box.width <= width), `${tag}: every button fits`);
+  const talk = page.url(), about = page.locator('.conversation a[href^="/stories/"]'); check(await about.count() === 1, `${tag}: the story is named`);
+  await call('DELETE', `/api/stories/${id}`, undefined, author); await page.reload(); await page.getByText('Ask me. (synthetic)').waitFor(); await page.locator('.dm-form').waitFor();
+  check(await about.count() === 0, `${tag}: the story is deleted, the conversation stays without its title`); await page.fits(`${tag}: conversation without its story`); await page.shot(`dm-no-story-${language}`);
+  await page.goto(`${origin}/notifications`); const list = page.locator('.notifications-list'); await list.waitFor(); check(!/Of course|Ask me/.test(await list.innerText()), `${tag}: a notification never says what was written`);
+  await own.getByRole('button', { name: say('Block this person', 'Bloquer cette personne') }).click(); await own.getByRole('button', { name: say('Yes, block', 'Oui, bloquer') }).click(); await own.locator('.dm-form').waitFor({ state: 'detached' });
+  await page.goto(talk); await page.getByText('Ask me. (synthetic)').waitFor(); check(await page.locator('.dm-form').count() === 0, `${tag}: after blocking nobody can write`);
+  const visitor = await openPage({ width, language }); await visitor.goto(`${origin}/messages`); await visitor.locator('main').waitFor(); await visitor.waitForTimeout(300); check(!/Test Reader|synthetic/.test(await visitor.locator('main').innerText()), `${tag}: a visitor is asked to sign in`);
+  await Promise.all([page, own, visitor].map(item => item.context().close()));
+}
+
 const FLOWS = {
   visitor: [() => visitor(1280, 'en'), () => visitor(360, 'fr')],
   elder: [() => elder(1280, 'en'), () => elder(360, 'fr'), longRecording, refusedMicrophone],
@@ -662,6 +702,7 @@ const FLOWS = {
   images: [images],
   answers: [() => answers(1280, 'en'), () => answers(360, 'fr')],
   messages: [() => messages(1280, 'en'), () => messages(360, 'fr')],
+  direct: [() => direct(1280, 'en'), () => direct(360, 'fr')],
   contact: [() => contact(1280, 'en'), () => contact(360, 'fr')],
   notifications: [() => notifications(1280, 'en'), () => notifications(360, 'fr')],
   reactions: [() => react(1280, 'en'), () => react(360, 'fr'), reactionsOff, () => reactSignIn('code'), () => reactSignIn('google'), () => reactSignIn('new')],

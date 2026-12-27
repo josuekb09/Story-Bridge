@@ -53,6 +53,7 @@ export function createAccountRateLimits(options = {}) {
     reactionsRead: createRateLimit('reactions_read', { ip: [600, 10 * MINUTE] }, options),
     message: createRateLimit('message', { ip: [120, HOUR], account: [80, DAY] }, options),
     messageAct: createRateLimit('message_act', { ip: [600, HOUR], account: [200, HOUR] }, options),
+    write: createRateLimit('direct_message', { ip: [600, HOUR], account: [200, HOUR] }, options),
     messagesRead: createRateLimit('messages_read', { ip: [600, 10 * MINUTE] }, options),
     check: createRateLimit('check', { ip: [120, HOUR], account: [40, DAY] }, options),
     preview: createRateLimit('preview', { ip: [120, 10 * MINUTE] }, options),

@@ -55,15 +55,18 @@ export function supabaseTables(client) {
 }
 
 // What the migrations say, for the file store: values a new row gets, and the columns that point to
-// a story or a person, so rows disappear with them ("on delete cascade").
+// a story or a person, so rows disappear with them ("on delete cascade"). keepsWithoutStory: columns that
+// are emptied when the story is deleted, and the row stays ("on delete set null").
 const id = () => crypto.randomUUID();
 export const LOCAL_TABLES = {
   notifications: { defaults: () => ({ id: id(), actor_id: null, post_id: null, comment_id: null, detail: '', event_key: null, read_at: null, pushed_at: null, emailed_at: null }), stories: ['post_id'], people: ['user_id', 'actor_id'] },
   notification_settings: { defaults: () => ({ email: false, email_asked_at: null, lang: 'en', last_push_on: '1970-01-01', last_email_on: '1970-01-01' }), people: ['user_id'] },
   comments: { defaults: () => ({ id: id(), parent_id: null, language: null, is_author_answer: false, edited_at: null, deleted_at: null, reviewed_at: null, state: 'waiting' }), stories: ['post_id'], people: ['user_id'] },
   reactions: { defaults: () => ({ named: false }), stories: ['post_id'], people: ['user_id'] },
-  member_choices: { defaults: () => ({ names_seen_at: null }), people: ['user_id'] },
+  member_choices: { defaults: () => ({ names_seen_at: null, contact_open: false, contact_asked_at: null }), people: ['user_id'] },
   comment_approval: { defaults: () => ({}), stories: ['story_id'] },
+  conversations: { defaults: () => ({ id: id(), state: 'asked', last_at: new Date().toISOString(), last_by: null, asker_read_at: null, owner_read_at: null }), keepsWithoutStory: ['story_id'], people: ['asker_id', 'owner_id'] },
+  conversation_messages: { defaults: () => ({ id: id() }), people: ['sender_id'] },
   profile_links: { defaults: () => ({ links: {} }), people: ['user_id'] },
   checkers: { defaults: () => ({}), people: ['user_id'] },
   checker_trust: { defaults: () => ({ id: id() }), people: ['user_id'] },

@@ -1,0 +1,17 @@
+/* Messages between two people. */
+.conversation h1{margin:8px 0 6px;overflow-wrap:anywhere}
+.conversation h1:focus{outline:none}
+.conversation-list{list-style:none;margin:16px 0;padding:0;display:grid;gap:10px}
+.conversation-list li{justify-self:start;max-width:min(86%,520px);padding:10px 14px;border:1px solid var(--line);border-radius:16px;border-end-start-radius:4px;background:#fff;position:relative}
+.conversation-list li.is-mine{justify-self:end;border-radius:16px;border-end-end-radius:4px;background:#eef4ee;border-color:var(--moss)}
+.conversation-list p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.conversation-list time{display:block;margin-top:4px;color:var(--ink-soft);font-size:.78rem}
+.conversation-answer p{margin:0}
+.conversation-tools{margin-top:18px}
+.conversation-note{margin-top:14px;font-size:.88rem}
+.dm-form textarea{min-height:88px}
+.contact-author{margin:14px 0}
+.contact-author>button{min-height:44px}
+.contact-author-open{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--forest)}
+.notifications-messages{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--forest)}
+.author-links-hidden{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

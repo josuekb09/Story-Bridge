@@ -26,7 +26,7 @@ African cultural knowledge lives in families and communities and is often passed
 | **Kept Words** | Choose the words no translation may replace and explain them yourself. Code checks that each one survived, and tells the reader when one did not. |
 | **Read** | Open any story in your language. Machine text is always labelled. Speakers can check a translation and correct it. |
 | **The Bridge** | A story may find a twin from another language or country, with a quote from each that code checked against the text. |
-| **Answer** | Like or react with your name, comment and reply (at once, or after the author accepts, as the author chooses), visit the storyteller's page and links, answer with your own story, or share it as an image. |
+| **Answer** | Like or react with your name, comment and reply (at once, or after the author accepts, as the author chooses), visit the storyteller's page and links, ask to contact them (they accept first), answer with your own story, or share it as an image. |
 | **Stay in control** | Public, members-only or private. Withdraw or delete at any time. A first post waits for review, and readers can report. |
 
 Word suggestions, the Bridge and search by meaning need Nebius (`AI_PROVIDER=nebius` and a key). A model may suggest a word to keep; it is told never to explain it. `/try` compares a plain translation with one that keeps the words, and still shows placeholder passages.

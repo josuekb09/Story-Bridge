@@ -7,11 +7,13 @@ const send = (url, method, body) => api(url, { method, headers: { 'content-type'
 // The bell. Loaded when the site opens and when its tab becomes visible again, never on a timer.
 export function useNotifications(userId) {
   const [state, setState] = useState(OFF), [status, setStatus] = useState('loading');
-  const viewer = useRef(userId); viewer.current = userId;
+  const viewer = useRef(userId), changes = useRef(0); viewer.current = userId;
   const load = useCallback(async () => {
     if (!userId) return;
-    const answer = await api('/api/notifications').catch(() => null);
+    const before = changes.current, answer = await api('/api/notifications').catch(() => null);
     if (viewer.current !== userId) return;
+    // Asked before something was marked as read, answered after: this list is already old.
+    if (before !== changes.current) return;
     // A lost connection keeps the list that is on screen.
     if (answer) setState(answer);
     setStatus(answer?.available ? 'ready' : 'unavailable');
@@ -31,11 +33,13 @@ export function useNotifications(userId) {
     if (!until || item && !item.unread) return;
     await send('/api/notifications/read', 'POST', { key: item?.key || '', until });
     if (viewer.current !== userId) return;
+    changes.current += 1;
     setState(all => ({ ...all, unread: item ? Math.max(0, all.unread - 1) : 0, items: all.items.map(entry => !item || entry.key === item.key ? { ...entry, unread: false } : entry) }));
   }
   async function setEmail(email, lang) {
     await send('/api/notifications/settings', 'PUT', { email, lang });
-    if (viewer.current === userId) setState(all => ({ ...all, email, emailAsked: true }));
+    if (viewer.current !== userId) return;
+    changes.current += 1; setState(all => ({ ...all, email, emailAsked: true }));
   }
   return { ...state, status, load, markRead, setEmail };
 }

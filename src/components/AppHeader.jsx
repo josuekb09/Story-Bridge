@@ -65,6 +65,7 @@ export function AppHeader({ page, signedIn, accountEnabled, adminEnabled = false
         {menuOpen && <div className="app-avatar-dropdown">
           {signedIn && <button translate="no" className="notranslate" type="button" onClick={event => go(event, 'profile')}>{t('nav.profile')}</button>}
           {(signedIn || !accountEnabled) && <button translate="no" className="notranslate" type="button" onClick={event => go(event, 'mine')}>{t('nav.myStories')}</button>}
+          {signedIn && accountEnabled && <button translate="no" className="notranslate" type="button" onClick={event => go(event, 'messages')}>{t('dm.title')}</button>}
           {signedIn && adminEnabled && <button translate="no" className="notranslate" type="button" onClick={event => go(event, 'admin')}>{t('nav.admin')}</button>}
           {signedIn && <>
             <button translate="no" className="notranslate" type="button" onClick={() => { setMenuOpen(false); onNavigate('workspace'); }}>{t('nav.workspace')}</button>

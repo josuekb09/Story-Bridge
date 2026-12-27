@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import AudioPlayer from '../components/AudioPlayer.jsx';
+import ContactAuthor from '../components/ContactAuthor.jsx';
 import AuthorLinks from '../components/AuthorLinks.jsx';
 import AuthorAvatar, { authorName } from '../components/AuthorAvatar.jsx';
 import ReadInMyLanguage from '../components/ReadInMyLanguage.jsx';
@@ -47,7 +48,7 @@ function setMeta(selector, attribute, key, content) {
   element.setAttribute('content', content);
 }
 
-export default function StoryDetailPage({ story, navigate, backPage = 'discover', signedIn = false, isAuthor = !!story._own, profileAvatar = '', onChangeAuthorVisibility = () => {}, saving = false, onReportSignIn = () => {}, onReported = () => {}, canReact = false, onReactSignIn = () => {}, onOpenStory = () => {}, onAnswer = null, onStoryteller = () => {} }) {
+export default function StoryDetailPage({ story, navigate, backPage = 'discover', signedIn = false, isAuthor = !!story._own, profileAvatar = '', onChangeAuthorVisibility = () => {}, saving = false, onReportSignIn = () => {}, onReported = () => {}, canReact = false, onReactSignIn = () => {}, onOpenStory = () => {}, onAnswer = null, onStoryteller = () => {}, onConversation = () => {} }) {
   const { lang: uiLanguage, t } = useUiLanguage();
   const [shareFeedback, setShareFeedback] = useState('');
   const privateAudio = !!story._own && !(story.status === 'shared' && story.visibility === 'public');
@@ -128,7 +129,7 @@ export default function StoryDetailPage({ story, navigate, backPage = 'discover'
       <section className="panel story-detail-original"><h2>{t('feed.original').replace('{language}', story.originalLanguage || t('feed.translation'))}</h2><AudioPlayer story={story} privateAudio={privateAudio}/>{story.text ? <KeptText className="story-text" text={story.text} keeps={story.keeps} author={authorName(story)}/> : <p className="story-text">{t('visit.noText')}</p>}{showMachineTranslation && <ReadInMyLanguage story={story} checker={checker} isPrivate={!publicStory || story.access === 'Community only'}/>}</section>
 
       {canReact && publicStory && <Reactions storyId={story.id} reactions={reactions} signedIn={signedIn} onSignIn={onReactSignIn}/>}
-      {canReact && publicStory && signedIn && story.author && !story.author.anonymous && <AuthorLinks storyId={story.id}/>}
+      {canReact && publicStory && signedIn && story.author && !story.author.anonymous && <><AuthorLinks storyId={story.id}/>{!isAuthor && <ContactAuthor key={story.id} storyId={story.id} onOpen={onConversation}/>}</>}
       {publicStory && story.access !== 'Community only' && onAnswer && <StoryAnswers story={story} title={title} isAuthor={isAuthor} onOpen={onOpenStory} onAnswer={onAnswer}/>}
       {canReact && publicStory && <Messages key={story.id} storyId={story.id} signedIn={signedIn} onSignIn={onReactSignIn} onReported={onReported}/>}
 
