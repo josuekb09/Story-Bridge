@@ -13,7 +13,7 @@ test('story pages get their own escaped title, description, image, locale, canon
   assert.equal(status, 200);
   const html = renderShell(shell, meta);
   assert.match(html, /<title>A synthetic &lt;story&gt; title — Story Bridge<\/title>/);
-  assert.match(html, /<meta property="og:description" content="Synthetic body text &quot;quoted&quot; &amp; long/);
+  assert.match(html, /<meta property="og:description" content="French · Synthetic body text &quot;quoted&quot; &amp; long/);
   assert.match(html, /<meta property="og:image" content="https:\/\/story-bridge\.onrender\.com\/api\/stories\/p1\/preview\.jpg\?v=[\w%-]+" \/>/, 'a JPEG, because WhatsApp may not show WebP');
   assert.match(html, /<meta property="og:image:width" content="1200" \/>/);
   assert.match(html, /<meta property="og:locale" content="fr_FR" \/>/);
@@ -37,6 +37,30 @@ test('unknown or private stories keep the generic shell, are not indexed and sti
   const html = renderShell(shell, meta);
   assert.match(html, /<title>Story Bridge — Your story, in your own voice<\/title>/);
   assert.match(html, /<meta name="robots" content="noindex" \/>/);
+});
+
+test('a link preview shows the title, the language and two lines, never the whole story or an email address', () => {
+  const show = extra => renderShell(shell, metaForPath('/stories/p1', { findPost: () => ({ ...post, images: [], ...extra }) }).meta);
+  const description = html => /<meta property="og:description" content="([^"]*)" \/>/.exec(html)[1];
+  const long = show({ originalLanguage: 'isiZulu', text: 'First line.\n\nSecond line.\nTHIRD line stays hidden.' });
+  assert.equal(description(long), 'isiZulu · First line. Second line. …');
+  assert.ok(!long.includes('THIRD'));
+  for (const text of ['Just one short proverb here.', 'One line.\nTwo lines.', 'x'.repeat(5000), 'word '.repeat(2000), 'Word']) {
+    const seen = description(show({ text })).replace('French · ', '');
+    assert.ok(seen.endsWith('…') && seen.length <= 162, seen);
+    assert.ok(!show({ text }).includes(text.trim()), 'the whole story is never in the page head');
+  }
+  const mail = show({ title: 'Write to ana@example.test', text: 'I am ana.b+c@mail.example.co.za, hello.\nMore\nEnd', author: { name: 'ana@example.test' }, storytellerName: 'ana@example.test' });
+  assert.ok(!/example\.(test|co)/.test(mail), 'no email address anywhere');
+  assert.equal(description(show({ text: '', translation: '' })), 'French · Open it to listen.');
+});
+
+test('a private, members-only, deleted or unknown story gives one neutral card', () => {
+  const cards = ['private-one', 'deleted-one', 'never-existed'].map(id => renderShell(shell, metaForPath(`/stories/${id}`, { findPost }).meta));
+  assert.equal(new Set(cards).size, 1, 'the card does not say which it is');
+  assert.match(cards[0], /og:description" content="Stories from African cultures, told by the people who live them\. Open the link/);
+  assert.match(cards[0], /og:image" content="https:\/\/story-bridge\.onrender\.com\/assets\/social\/story-bridge-share\.jpg"/);
+  assert.ok(!cards[0].includes('private-one'));
 });
 
 test('culture pages use the culture subject and photo; unknown cultures and addresses are 404', () => {
