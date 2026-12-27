@@ -113,7 +113,7 @@ export function mountCheckers(app, { store, publicPosts, notifier, guards, isAdm
     if (decision === 'trust') await tables.upsert('checker_trust', { user_id: row.user_id, language: row.target }, ['user_id', 'language'], { keep: true });
     if (decision !== 'refuse') {
       const post = await publicStory(row.story_id);
-      if (post) { void announce(post, row.target, row); void notifier.event({ userId: row.user_id, type: 'check_accepted', storyId: post.id, key: `check-accepted:${row.id}:${row.source_hash}` }); }
+      if (post) { void announce(post, row.target, row); void notifier.event({ userId: row.user_id, type: 'check_accepted', by: req.account.id, storyId: post.id, key: `check-accepted:${row.id}:${row.source_hash}` }); }
     }
     return res.sendStatus(204);
   }));

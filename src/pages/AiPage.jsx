@@ -61,6 +61,14 @@ export default function AiPage() {
         <li><b>Model:</b> chosen by your browser</li>
       </ul>
     </section>
+    {status?.notifications && <section>
+      <h2>Not AI: notifications</h2>
+      <p>These messages are written from fixed sentences, without AI, and are sent only to people who asked for them.</p>
+      <ul>
+        <li><b>On your phone:</b> {status.notifications.phone ? 'working' : 'not set up at the moment'}</li>
+        <li><b>By email:</b> {status.notifications.email ? 'working' : 'not set up at the moment'}</li>
+      </ul>
+    </section>}
     <h2>Text already on the site</h2>
     <p>The menus and buttons in 18 languages were drafted by machine and still need checking by speakers. English and French were written by a person, except the newer text about words to keep, which was drafted with AI and still needs checking.</p>
     <p>See the <a href="/privacy">privacy notice</a> for what is sent to each service.</p>

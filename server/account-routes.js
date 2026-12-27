@@ -22,7 +22,7 @@ import { mountReactions } from './reactions.js';
 import { mountCheckers } from './checkers.js';
 import { createAnswers } from './answers.js';
 import { mountMessages } from './messages.js';
-import { createNotifier, mountNotifications } from './notifications.js';
+import { createNames, createNotifier, mountNotifications } from './notifications.js';
 import { keepsInText, validateKeeps } from '../src/lib/keeps.js';
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -227,7 +227,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   const readableIds = async (req, ids) => (await readableRows(req, ids)).map(row => row.id);
   // What a signed-out visitor could open. Only these stories are ever named in a notification.
   const publicStories = async ids => new Map((ids.length ? await readableRows({}, ids) : []).map(row => [row.id, row]));
-  const notifier = createNotifier({ tables: store.tables, publicStories, emailOf: id => store.contactEmail(id), secret: config.secretKey, ...notifierOptions });
+  const notifier = createNotifier({ tables: store.tables, publicStories, emailOf: id => store.contactEmail(id), nameOf: createNames({ tables: store.tables, publicPosts: () => publicFeed(), profiles: ids => store.profilesByUserIds(ids) }), secret: config.secretKey, ...notifierOptions });
   mountNotifications(app, { notifier, tables: store.tables, guards: { read: [session, limits.notifyRead], write: [session, limits.notify], link: limits.link } });
   if (notifyEvery) notifier.start(notifyEvery);
   const answers = createAnswers({ tables: store.tables, publicStories, publicPosts: () => publicFeed(), notifier });
@@ -447,7 +447,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
         : await store.update(row.id,row.owner_user_id,{status:next.status,visibility:next.visibility,moderation_status:next.moderation_status,first_post:false,version_log:next.version_log});
       if(saved){invalidatePublicList();bridges?.warm(saved.id);void answers.published(saved.id);
         // A story for members only is not named, so the message is sent without it.
-        void (async()=>{const news={userId:saved.owner_user_id,type:'approved',key:'first-post-approved'};if(!await notifier.event({...news,storyId:saved.id}))await notifier.event(news);})();
+        void (async()=>{const news={userId:saved.owner_user_id,by:req.account.id,type:'approved',key:'first-post-approved'};if(!await notifier.event({...news,storyId:saved.id}))await notifier.event(news);})();
         return res.json(await cleanSinglePost(saved,false,store,saved.visibility==='public'));}
       const current=await store.get(row.id);
       return current?.moderation_status==='approved'&&current.status==='shared'?res.json(await cleanSinglePost(current,false,store,current.visibility==='public')):res.sendStatus(409);

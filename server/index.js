@@ -23,6 +23,7 @@ import { createStoryTranslator } from './translate-story.js';
 import { createPublicSnapshot } from './public-snapshot.js';
 import { clientIp } from './rate-limit.js';
 import { metaForPath, renderShell } from './seo.js';
+import { channelState } from './notifications.js';
 
 export const MODE = parseAccountConfig();
 
@@ -197,7 +198,7 @@ app.post('/api/client-error', express.json({ limit: '4kb' }), (req, res) => {
   res.sendStatus(204);
 });
 // Which provider and model answer each AI task right now (used by /ai). No secrets.
-app.get('/api/ai/status', (_req, res) => res.set('Cache-Control', 'no-store').json(ai.status()));
+app.get('/api/ai/status', (_req, res) => res.set('Cache-Control', 'no-store').json({ ...ai.status(), notifications: channelState(process.env) }));
 
 mountTry(app, { ai });
 if (MODE.authMode === 'account') {
