@@ -51,7 +51,7 @@ export function createAccountRateLimits(options = {}) {
     suggest: createRateLimit('suggest', { ip: [30, HOUR], account: [15, HOUR] }, { ...options, message: 'You have asked for many suggestions in a short time.' }),
     react: createRateLimit('react', { ip: [300, HOUR], account: [120, HOUR] }, { ...options, message: 'Too many reactions in a short time.' }),
     reactionsRead: createRateLimit('reactions_read', { ip: [600, 10 * MINUTE] }, options),
-    message: createRateLimit('message', { ip: [60, HOUR], account: [30, DAY] }, options),
+    message: createRateLimit('message', { ip: [120, HOUR], account: [80, DAY] }, options),
     messageAct: createRateLimit('message_act', { ip: [600, HOUR], account: [200, HOUR] }, options),
     messagesRead: createRateLimit('messages_read', { ip: [600, 10 * MINUTE] }, options),
     check: createRateLimit('check', { ip: [120, HOUR], account: [40, DAY] }, options),

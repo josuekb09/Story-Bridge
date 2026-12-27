@@ -55,14 +55,16 @@ const server = spawn(process.execPath, ['server/static-test-server.js'], { stdio
   STORY_BACKEND: 'file', STORY_AUTH_MODE: 'account', STORY_NO_LISTEN: '0', STORY_SKIP_DOTENV: '1', STORY_ACCOUNT_DATA_DIR: path.join(work, 'account'), STORY_DATA_DIR: path.join(work, 'data'), STORY_UPLOAD_DIR: path.join(work, 'uploads'),
   STORY_JWKS_URL: `http://127.0.0.1:${jwksPort}/jwks.json`, SUPABASE_URL: supabase, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake_local_test_key_123456', SUPABASE_SECRET_KEY: 'sb_secret_fake_local_test_key_123456', SUPABASE_BUCKET: 'story-bridge-audio', STORY_EMAIL_CODE_SIGN_IN: 'true', STORY_GOOGLE_SIGN_IN: 'true',
   VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, RESEND_API_KEY: 'fake-local-key', NOTIFY_FROM: 'Test <test@example.test>', // the first round of messages comes after this script has ended
-  STORY_WRITE_RATE_LIMIT: '300', // every synthetic author shares one address
+  STORY_WRITE_RATE_LIMIT: '300',
+  STORY_TRUST_PROXY: '1', // each synthetic author has their own address: see addressOf
   STORY_BRIDGE_ADMIN_IDS: 'admin-user', STORY_TRY_PASSAGES_FILE: path.join(work, 'passages.json'), AI_PROVIDER: 'nebius', NEBIUS_API_KEY: 'fake-local-key', NEBIUS_BASE_URL: `http://127.0.0.1:${nebiusPort}/v1/`,
 } });
 let log = ''; server.stdout.on('data', chunk => { log += chunk; }); server.stderr.on('data', chunk => { log += chunk; });
 const token = sub => signTestToken({ sub, iss: `${supabase}/auth/v1`, aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, email: `${sub}@example.test` }, pair.privateKey, 'browser-local-key');
+const addresses = [], addressOf = sub => { if (!addresses.includes(sub)) addresses.push(sub); const at = addresses.indexOf(sub); return `198.51.${100 + (at >> 8)}.${at & 255}`; };
 const call = async (method, url, body, sub) => {
   const form = body instanceof FormData;
-  const response = await fetch(origin + url, { method, headers: { ...(form ? {} : { 'content-type': 'application/json' }), ...(sub ? { authorization: `Bearer ${token(sub)}` } : {}) }, body: form ? body : body && JSON.stringify(body) });
+  const response = await fetch(origin + url, { method, headers: { ...(form ? {} : { 'content-type': 'application/json' }), ...(sub ? { authorization: `Bearer ${token(sub)}`, 'x-forwarded-for': addressOf(sub) } : {}) }, body: form ? body : body && JSON.stringify(body) });
   return { status: response.status, body: await response.json().catch(() => null) };
 };
 let browser;
@@ -238,7 +240,7 @@ async function react(width, language) {
   const tag = `reactions at ${width}px in ${language}`, user = `react-${width}-${language}`, text = `REACT ${width} ${language}. A synthetic story.`;
   const id = await publicStory(text, `writer-${width}-${language}`, 'English', []);
   await publicStory('Another synthetic story.', `writer-${width}-${language}-2`, 'English', []);
-  await call('PUT', `/api/stories/${id}/reactions/thanks`, undefined, 'someone-else');
+  await call('PUT', `/api/stories/${id}/reactions/thanks`, { namesSeen: true }, 'someone-else');
   const page = await openPage({ user, width, language });
   const batches = []; page.on('request', request => { if (request.url().includes('/api/reactions?')) batches.push(request.url()); });
   await page.goto(`${origin}/discover`);
@@ -248,6 +250,18 @@ async function react(width, language) {
   check(cards > 1 && batches.length <= 2 && batches.every(url => url.split(',').length > 1), `${tag}: a feed page asks for its counts together`); // once more when the sign-in is known
   check(await thanks.getAttribute('aria-pressed') === 'false' && /1$/.test(await thanks.innerText()), `${tag}: the count is shown and nothing is selected`);
   check((await Promise.all([thanks, learned, culture].map(button => button.boundingBox()))).every(box => box.height >= 44 && box.x >= 0 && box.x + box.width <= width), `${tag}: every button is visible and big enough for a thumb`);
+  // The first reaction: the person is told that their name will be shown, and nothing is saved before they agree.
+  const fr = language === 'fr', like = card.getByRole('button', { name: fr ? /^J'aime/ : /^Like/ }), agree = card.getByRole('button', { name: fr ? "D'accord, réagir" : 'OK, react' });
+  check((await card.locator('.reactions button').first().innerText()).includes(fr ? "J'aime" : 'Like'), `${tag}: Like is the first button`);
+  await like.focus(); await page.keyboard.press('Enter'); await agree.waitFor();
+  check(await like.getAttribute('aria-pressed') === 'false' && (await reactionsOf(id, user)).mine.length === 0, `${tag}: nothing is saved before the person knows that the name is shown`);
+  await page.fits(`${tag}: notice`); await card.screenshot({ path: path.join(shots, `reactions-notice-${language}-${width}.png`) });
+  await page.keyboard.press('Escape'); await agree.waitFor({ state: 'detached' }); check(await like.evaluate(button => button === document.activeElement), `${tag}: Escape closes it and gives the focus back`);
+  await like.click(); await agree.waitFor(); await page.keyboard.press('Enter');
+  for (let tries = 0; tries < 100 && !(await reactionsOf(id, user)).mine.includes('like'); tries++) await page.waitForTimeout(50);
+  const who = card.locator('.reactions-who'); await who.click(); await card.locator('.reactions-people dl').waitFor();
+  check((await card.locator('.reactions-people').innerText()).includes(fr ? 'Membre de la communauté' : 'Community member') && !/someone-else|react-/.test(await card.locator('.reactions-people').innerHTML()), `${tag}: a tap shows who reacted, without a name for a profile that has none`);
+  await page.fits(`${tag}: names`); await card.screenshot({ path: path.join(shots, `reactions-names-${language}-${width}.png`) }); await who.click();
   await thanks.focus(); await page.keyboard.press('Enter');
   check(await thanks.getAttribute('aria-pressed') === 'true' && /2$/.test(await thanks.innerText()), `${tag}: Enter selects it and the count changes at once`);
   await page.keyboard.press('Tab'); await page.keyboard.press('Space');
@@ -256,8 +270,8 @@ async function react(width, language) {
   // Undone only once it has been saved, or the check below could pass and fail by chance.
   for (let tries = 0; tries < 100 && !(await reactionsOf(id, user)).mine.includes('learned'); tries++) await page.waitForTimeout(50);
   await learned.click();
-  for (let tries = 0; tries < 40 && JSON.stringify((await reactionsOf(id, user)).mine) !== '["thanks"]'; tries++) await page.waitForTimeout(50);
-  check(JSON.stringify(await reactionsOf(id, user)) === JSON.stringify({ counts: { thanks: 2, learned: 0, my_culture: 0 }, mine: ['thanks'] }), `${tag}: saved, and the second one undone`);
+  for (let tries = 0; tries < 40 && JSON.stringify((await reactionsOf(id, user)).mine) !== '["like","thanks"]'; tries++) await page.waitForTimeout(50);
+  check(JSON.stringify(await reactionsOf(id, user)) === JSON.stringify({ counts: { like: 1, thanks: 2, learned: 0, my_culture: 0 }, mine: ['like', 'thanks'] }), `${tag}: saved, and the second one undone`);
   await page.goto(`${origin}/stories/${id}`);
   const [onStory, , cultureOnStory] = buttons(page.locator('.story-detail'), language); await onStory.waitFor();
   check(await onStory.getAttribute('aria-pressed') === 'true', `${tag}: the story page shows my reaction`);
@@ -312,7 +326,9 @@ async function reactSignIn(how) {
   }
   await page.waitForURL(`${origin}/stories/${id}`);
   const [thanks] = buttons(page.locator('.story-detail')); await thanks.click();
-  check(await thanks.getAttribute('aria-pressed') === 'true', `sign in to react (${how}): back on the same story, and reacting works`);
+  await page.getByRole('button', { name: 'OK, react' }).click(); await page.locator('.reactions-notice').waitFor({ state: 'detached' });
+  for (let tries = 0; tries < 100 && !(await reactionsOf(id)).counts.thanks; tries++) await page.waitForTimeout(50);
+  check((await reactionsOf(id)).counts.thanks === 1 && await thanks.getAttribute('aria-pressed') === 'true', `sign in to react (${how}): back on the same story, and reacting works`);
   await page.context().close();
 }
 
@@ -322,7 +338,7 @@ async function notifications(width, language) {
   const tag = `notifications at ${width}px in ${language}`, user = `bell-${width}-${language}`, fr = language === 'fr';
   const id = await publicStory(`BELL ${width}. A synthetic story.`, user, 'English', []);
   // The approval of this first post is the third one.
-  for (const [kind, who] of [['learned', 'a'], ['learned', 'b'], ['thanks', 'a']]) await call('PUT', `/api/stories/${id}/reactions/${kind}`, undefined, `fan-${who}`);
+  for (const [kind, who] of [['learned', 'a'], ['learned', 'b'], ['thanks', 'a']]) await call('PUT', `/api/stories/${id}/reactions/${kind}`, { namesSeen: true }, `fan-${who}`);
   for (let tries = 0; tries < 60 && (await call('GET', '/api/notifications', undefined, user)).body.unread < 3; tries++) await new Promise(resolve => setTimeout(resolve, 50));
   const page = await openPage({ user, width, language });
   await page.addInitScript(() => {
@@ -372,31 +388,65 @@ async function notifications(width, language) {
 
 // A reader leaves a few words, the author decides, and a visitor sees only what was accepted.
 async function messages(width, language) {
-  const tag = `messages at ${width}px in ${language}`, fr = language === 'fr', [author, reader] = [`msg-author-${width}`, `msg-reader-${width}`];
+  const tag = `comments at ${width}px in ${language}`, fr = language === 'fr', [author, reader] = [`msg-author-${width}`, `msg-reader-${width}`];
   const id = await publicStory(`WORDS ${width}. A synthetic story.`, author, 'English', []);
-  await call('PUT', '/api/account/profile', { displayName: 'Test Reader' }, reader);
+  await call('PUT', '/api/account/profile', { displayName: 'Test Reader' }, reader); await call('PUT', '/api/account/profile', { displayName: 'Test Author' }, author);
   const url = `${origin}/stories/${id}`, open = async options => { const page = await openPage({ width, language, ...options }); await page.goto(url); await page.locator('.messages').waitFor(); return page; };
-  const page = await open({ user: reader }), field = page.getByLabel(fr ? "Laissez quelques mots à l'auteur" : 'Leave a few words for the author'), send = page.getByRole('button', { name: fr ? "Envoyer à l'auteur" : 'Send to the author' });
+  const page = await open({ user: reader }), field = page.getByLabel(fr ? 'Écrire un commentaire' : 'Write a comment'), send = page.getByRole('button', { name: fr ? 'Envoyer' : 'Send', exact: true });
   check(await page.getByText(fr ? /Votre nom, Test Reader, est affiché/ : /Your name, Test Reader, is shown with it/).isVisible(), `${tag}: says which name is shown before sending`);
   await field.fill('Look at example.com'); await send.click();
-  check(await page.locator('.messages [role=alert]').innerText() === (fr ? 'Un message ne peut pas contenir de lien.' : 'A message cannot contain a link.'), `${tag}: a link is refused with a reason`);
+  check(await page.locator('.messages [role=alert]').innerText() === (fr ? 'Un commentaire ne peut pas contenir de lien.' : 'A comment cannot contain a link.'), `${tag}: a link is refused with a reason`);
   await field.fill('This touched me. (synthetic)'); await field.press('Tab'); await page.keyboard.press('Enter');
-  await page.locator('.messages .is-waiting').waitFor(); check(await field.inputValue() === '', `${tag}: sent with the keyboard`);
+  await page.locator('.messages-list li').waitFor(); check(await field.inputValue() === '', `${tag}: sent with the keyboard`);
+  const visitor = await open(); await visitor.getByText('This touched me. (synthetic)').waitFor(); check(await visitor.locator('.messages form').count() === 0, `${tag}: a visitor sees it at once`);
+  await page.getByRole('button', { name: fr ? 'Modifier: Test Reader' : 'Edit: Test Reader' }).click();
+  const change = page.getByLabel(fr ? 'Modifier votre commentaire' : 'Edit your comment'); await change.fill('This touched me a lot. (synthetic)'); await page.getByRole('button', { name: fr ? 'Enregistrer' : 'Save', exact: true }).click();
+  check(await page.locator('.messages-meta', { hasText: fr ? 'modifié' : 'edited' }).waitFor().then(() => true, () => false) && await page.locator('.messages-text').innerText() === 'This touched me a lot. (synthetic)', `${tag}: the writer can edit it, and readers can see that it was edited`);
   await page.fits(`${tag}: writer`); await page.locator('.messages').screenshot({ path: path.join(shots, `messages-writer-${language}-${width}.png`) });
-  const visitor = await open(); check(await visitor.getByText('This touched me. (synthetic)').count() === 0, `${tag}: a visitor does not see it yet`);
-  const own = await open({ user: author });
+  const own = await open({ user: author }); await own.getByRole('button', { name: fr ? 'Répondre: Test Reader' : 'Reply: Test Reader' }).click();
+  await own.getByLabel(fr ? 'Répondre à Test Reader' : 'Reply to Test Reader').fill('Thank you. (synthetic)'); await own.keyboard.press('Tab'); await own.keyboard.press('Enter');
+  await own.locator('.messages-replies li').waitFor(); check(await own.locator('.messages-badge').innerText() === (fr ? 'Auteur' : 'Author'), `${tag}: the author replies under the comment, and is marked as the author`);
   await own.fits(`${tag}: author`); await own.locator('.messages').screenshot({ path: path.join(shots, `messages-author-${language}-${width}.png`) });
   const buttons = await own.locator('.messages-actions > button').all(); check((await Promise.all(buttons.map(button => button.boundingBox()))).every(box => box.height >= 44 && box.x >= 0 && box.x + box.width <= width), `${tag}: every choice is visible and big enough for a thumb`);
-  await own.getByRole('button', { name: fr ? 'Accepter: Test Reader' : 'Accept: Test Reader' }).click(); await own.locator('.messages .is-waiting').waitFor({ state: 'detached' });
-  await visitor.reload(); await visitor.getByText('This touched me. (synthetic)').waitFor(); check(true, `${tag}: accepted, so a visitor sees it`);
-  await own.getByRole('button', { name: fr ? 'Bloquer cette personne: Test Reader' : 'Block this person: Test Reader' }).click();
-  await own.getByRole('button', { name: fr ? 'Oui, bloquer' : 'Yes, block' }).click(); await own.locator('.messages-list').waitFor({ state: 'detached' });
-  await field.fill('Again'); await send.click(); check(/messages/.test(await page.locator('.messages [role=alert]').innerText()), `${tag}: a blocked person cannot write`);
+  // Approve first: a new comment waits, and the earlier ones stay.
+  const choice = name => own.getByRole('radio', { name }), chosen = async name => { await choice(name).check(); await own.waitForFunction(() => !document.querySelector('.comment-choice').disabled); };
+  await chosen(fr ? /J'approuve chacun/ : /I approve each one/);
+  await page.reload(); await page.locator('.messages-list li').first().waitFor(); await field.fill('A second one. (synthetic)'); await send.click(); await page.locator('.messages .is-waiting').waitFor();
+  await visitor.reload(); await visitor.getByText('This touched me a lot. (synthetic)').waitFor(); check(await visitor.getByText('A second one. (synthetic)').count() === 0, `${tag}: with "approve first" a visitor does not see a new one yet`);
+  await own.reload(); await own.getByRole('button', { name: fr ? 'Accepter: Test Reader' : 'Accept: Test Reader' }).click(); await own.locator('.messages .is-waiting').waitFor({ state: 'detached' });
+  await visitor.reload(); await visitor.getByText('A second one. (synthetic)').waitFor(); check(true, `${tag}: accepted, so a visitor sees it`);
+  await own.getByRole('button', { name: fr ? 'Bloquer cette personne: Test Reader' : 'Block this person: Test Reader' }).first().click();
+  await own.getByRole('button', { name: fr ? 'Oui, bloquer' : 'Yes, block' }).click(); await own.locator('.messages > .messages-list').waitFor({ state: 'detached' });
+  await field.fill('Again'); await send.click(); check(await page.locator('.messages > [role=alert]').innerText() === (fr ? "Ce récit n'accepte pas de commentaires." : 'This story takes no comments.'), `${tag}: a blocked person cannot write`);
   await own.goto(`${origin}/profile`); await own.locator('#account-settings summary').click(); await own.getByRole('button', { name: fr ? 'Débloquer: Test Reader' : 'Unblock: Test Reader' }).click(); await own.locator('.blocked-people').waitFor({ state: 'detached' });
   check(true, `${tag}: and can be unblocked in the profile`);
-  await own.goto(url); await own.locator('.messages-switch input').uncheck(); await own.waitForFunction(() => !document.querySelector('.messages-switch input').disabled);
+  await own.goto(url); await own.locator('.comment-choice').waitFor(); await chosen(fr ? /Pas de commentaires/ : /No comments/);
   await visitor.reload(); await visitor.locator('.story-detail').waitFor(); await visitor.waitForTimeout(400); check(await visitor.locator('.messages').count() === 0, `${tag}: turned off by the author`);
   await Promise.all([page, visitor, own].map(item => item.context().close()));
+}
+
+// The links on a profile and the page of a storyteller.
+async function contact(width, language) {
+  const tag = `links at ${width}px in ${language}`, fr = language === 'fr', author = `link-author-${width}`;
+  const id = await publicStory(`CONTACT ${width}. A synthetic story.`, author, 'English', []);
+  await call('PUT', '/api/account/profile', { displayName: 'Test Author' }, author);
+  const own = await openPage({ user: author, width, language }); await own.goto(`${origin}/profile`);
+  const insta = own.getByLabel('Instagram'), save = own.getByRole('button', { name: fr ? 'Enregistrer les liens' : 'Save links' }); await insta.waitFor();
+  check(await insta.inputValue() === '' && await own.locator('.profile-links-form input').count() === 5, `${tag}: five fields, all empty`);
+  await insta.fill('https://example.com/me'); await save.click();
+  check(await insta.getAttribute('aria-invalid') === 'true' && await insta.evaluate(field => field === document.activeElement), `${tag}: an address of another site is refused, and the field gets the focus`);
+  await insta.fill('instagram.com/test.author'); await save.click(); await own.locator('.profile-links-form .success').waitFor();
+  check(await insta.inputValue() === 'https://instagram.com/test.author', `${tag}: saved as a full https address`);
+  await own.fits(`${tag}: profile`); await own.locator('.profile-links-form').screenshot({ path: path.join(shots, `links-profile-${language}-${width}.png`) });
+  await own.getByRole('button', { name: 'Edit profile' }).click(); await own.getByLabel('Country').fill('Call +27 82 123 4567'); await own.locator('.contact-warning').waitFor();
+  check(true, `${tag}: a phone number in the profile gives a warning`);
+  const visitor = await openPage({ width, language }); await visitor.goto(`${origin}/stories/${id}`); await visitor.locator('.storyteller-link').click(); await visitor.waitForURL(`${origin}/storyteller/${id}`);
+  await visitor.getByRole('heading', { level: 1, name: 'Test Author' }).waitFor(); check(await visitor.locator('.author-links').count() === 0, `${tag}: a visitor sees the page of the storyteller without links`);
+  const reader = await openPage({ user: `link-reader-${width}`, width, language }); await reader.goto(`${origin}/stories/${id}`); const link = reader.locator('.author-links a'); await link.waitFor();
+  check(await link.getAttribute('href') === 'https://instagram.com/test.author' && /nofollow/.test(await link.getAttribute('rel')) && /noopener/.test(await link.getAttribute('rel')) && (await link.boundingBox()).height >= 44, `${tag}: a signed-in person sees the link on the story`);
+  await reader.goto(`${origin}/storyteller/${id}`); await link.waitFor(); await reader.fits(`${tag}: storyteller`); await reader.shot(`storyteller-${language}`);
+  await reader.locator('.culture-stories button').first().click(); await reader.waitForURL(`${origin}/stories/${id}`); check(true, `${tag}: and their stories open from there`);
+  await Promise.all([own, visitor, reader].map(item => item.context().close()));
 }
 
 // The pictures are drawn with the page's own fonts, then every line is measured again: nothing may
@@ -612,6 +662,7 @@ const FLOWS = {
   images: [images],
   answers: [() => answers(1280, 'en'), () => answers(360, 'fr')],
   messages: [() => messages(1280, 'en'), () => messages(360, 'fr')],
+  contact: [() => contact(1280, 'en'), () => contact(360, 'fr')],
   notifications: [() => notifications(1280, 'en'), () => notifications(360, 'fr')],
   reactions: [() => react(1280, 'en'), () => react(360, 'fr'), reactionsOff, () => reactSignIn('code'), () => reactSignIn('google'), () => reactSignIn('new')],
   bridge: [bridge],

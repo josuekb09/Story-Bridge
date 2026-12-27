@@ -21,7 +21,8 @@ import { mountKeepSuggestions } from './keeps.js';
 import { mountReactions } from './reactions.js';
 import { mountCheckers } from './checkers.js';
 import { createAnswers } from './answers.js';
-import { mountMessages } from './messages.js';
+import { createCommentModes, mountMessages } from './messages.js';
+import { mountProfileLinks } from './profile-links.js';
 import { createNames, createNotifier, mountNotifications } from './notifications.js';
 import { keepsInText, validateKeeps } from '../src/lib/keeps.js';
 
@@ -34,6 +35,7 @@ const publicAuthorAvatarUrl = (row, profile) => {
   const version = sha256(String(profile.avatar_key)).slice(0, 12);
   return `/api/stories/${encodeURIComponent(row.id)}/author-avatar?v=${version}`;
 };
+const NEW_ACCOUNT_MS = 7 * 24 * 60 * 60_000;
 const cleanName = value => typeof value === 'string' ? value.trim() : '';
 const encodeStoryCursor = row => Buffer.from(JSON.stringify({ createdAt: row.created_at, id: row.id })).toString('base64url');
 const decodeStoryCursor = value => {
@@ -205,7 +207,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     let row;
     try { row = await store.get(id); }
     catch { const saved = snapshot.find(id); return saved ? { story: saved } : { status: 503, error: 'Story storage is unavailable.' }; }
-    if (row && req.account?.id && row.owner_user_id === req.account.id) return { story: from(row), ownerId: row.owner_user_id, onlyAuthor: !(row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review') };
+    if (row && req.account?.id && row.owner_user_id === req.account.id) return { story: from(row), ownerId: row.owner_user_id, anonymous: isCommunityMemberPost(row), row, onlyAuthor: !(row.status === 'shared' && row.visibility === 'public' && row.moderation_status !== 'pending_review') };
     if (!row || row.status !== 'shared' || row.visibility !== 'public' || row.moderation_status === 'pending_review') return req.authUnavailable ? authDown : { status: 404 };
     if (!req.account) {
       if (row.access === 'Community only') return req.authUnavailable ? authDown : { status: 404 };
@@ -214,7 +216,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
         catch { return { status: 503, error: 'Story access is unavailable.' }; }
       }
     }
-    return { story: from(row), ownerId: row.owner_user_id };
+    return { story: from(row), ownerId: row.owner_user_id, anonymous: isCommunityMemberPost(row), row };
   };
   // The same rule for many stories at once, with one query. test/reactions.test.js compares the two.
   const readableRows = async (req, ids) => {
@@ -249,7 +251,26 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
     } catch { return fallback(); }
   });
   mountCheckers(app, { store, publicPosts: () => publicFeed(), notifier, isAdmin, guards: { read: [optionalSession, limits.messagesRead], write: [session, limits.check], act: [session, limits.messageAct], admin: [session, limits.admin] } });
-  mountMessages(app, { store, publicStories, notifier, isAdmin, scheduleAdminNotify: (...args) => scheduleAdminNotify(...args), guards: { read: [optionalSession, limits.messagesRead], write: [session, limits.message], act: [session, limits.messageAct], report: [session, limits.report], admin: [session, limits.admin] } });
+  // A new account is less than a week old. When the age is not known, the account counts as new.
+  const established = new Set();
+  const isEstablished = async userId => {
+    if (established.has(userId)) return true;
+    const since = await Promise.resolve(store.accountSince?.(userId)).catch(() => null);
+    if (!since || Date.now() - Date.parse(since) < NEW_ACCOUNT_MS) return false;
+    established.add(userId);
+    return true;
+  };
+  const modes = createCommentModes(store.tables);
+  mountMessages(app, { store, modes, publicStories, isAnonymous: async id => isCommunityMemberPost(await store.get(id)), isEstablished, notifier, isAdmin, scheduleAdminNotify: (...args) => scheduleAdminNotify(...args), guards: { read: [optionalSession, limits.messagesRead], write: [session, limits.message], act: [session, limits.messageAct], report: [session, limits.report], admin: [session, limits.admin] } });
+  // Who tells this story, by the same rule as opening it. During an outage it says nothing.
+  const authorOf = async (req, id) => {
+    const { row, story, status } = await readableStory(req, id);
+    if (!row) return { status: story ? 503 : status };
+    if (isCommunityMemberPost(row)) return { anonymous: true };
+    const { author } = await cleanSinglePost(row, false, store, row.status === 'shared' && row.visibility === 'public' && row.access !== 'Community only' && row.moderation_status !== 'pending_review');
+    return author.anonymous ? { anonymous: true } : { ownerId: row.owner_user_id, author };
+  };
+  mountProfileLinks(app, { store, authorOf, publicPosts: () => publicFeed(), guards: { read: [optionalSession, limits.messagesRead], act: [session, limits.messageAct] } });
   // Not behind the general write limit: many reactions must never stop someone from saving a story.
   mountReactions(app, { store, onChange: ({ ownerId, storyId, accountId, kind, on }) => {
     const key = `reaction:${storyId}:${accountId}:${kind}`;

@@ -52,13 +52,14 @@ Good to know:
 ## Part 4: a second account responds
 
 7. With the **second account**, open your public story and tap **I learned something**.
-   - **You should see:** the number next to the button goes up by one.
-8. With the second account, write a few words under **Messages for the author** and tap **Send to the author**.
-   - **You should see:** "Only you and the author can see this message, until the author accepts it."
+   - **You should see, the first time:** a note that says the name will be shown. Tap **OK, react**. The number next to the button goes up by one.
+   - Tap the line with the number of reactions. **You should see:** the name of the second account. Reactions made before 27 December 2026 are only counted ("and 2 others") and never named.
+8. With the second account, write a few words under **Comments** and tap **Send**.
+   - **You should see:** the comment at once, with the name. If you chose "I approve each one first" for this story: "Only you and the author can see this comment, until the author accepts it."
 9. Lock your own phone and wait **20 minutes**. Do not open the notification inside Story Bridge first: what you have already read is not sent.
    - **You should see:** one notification. Because two things happened, it says "You have 2 new notifications."
 10. Tap it.
-    - **You should see:** the list. The message **says who wrote it**. The reaction says "Someone learned something" and **never** says who.
+    - **You should see:** the list. Both the comment and the reaction **say who it was**. For a reaction made before 27 December 2026, it says "Someone" and never a name.
 11. Check your email, and the spam folder.
     - **You should see:** one email, "News about your stories", with the same two lines and a link to stop these emails.
     - **If it never comes but the phone worked:** send the `notifications:` line from the Render log (step 1).

@@ -35,7 +35,8 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
   useEffect(()=>{loadStats();},[]);
   useEffect(()=>{if(tab==='reports')loadReports();},[tab]);
   async function dismissReport(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/reports/${encodeURIComponent(id)}/dismiss`,{method:'POST'});setReports(rows=>rows.filter(row=>row.id!==id));setMessageReports(rows=>rows.filter(row=>row.id!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The report could not be dismissed.');}finally{setReportBusyId('');}}
-  async function hideMessage(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/messages/${encodeURIComponent(id)}/hide`,{method:'POST'});setMessageReports(rows=>rows.filter(row=>row.messageId!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The message could not be hidden.');}finally{setReportBusyId('');}}
+  async function hideMessage(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/messages/${encodeURIComponent(id)}/hide`,{method:'POST'});setMessageReports(rows=>rows.filter(row=>row.messageId!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The comment could not be hidden.');}finally{setReportBusyId('');}}
+  async function keepMessage(id){setReportBusyId(id);setReportsError('');try{await api(`/api/admin/messages/${encodeURIComponent(id)}/keep`,{method:'POST'});setMessageReports(rows=>rows.filter(row=>row.messageId!==id));await loadStats();}catch(cause){setReportsError(cause.message||'The comment could not be kept.');}finally{setReportBusyId('');}}
   async function hidePost(postId){if(!hideNote.trim())return;setReportBusyId(postId);setReportsError('');try{await api(`/api/admin/posts/${encodeURIComponent(postId)}/hide`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({note:hideNote})});setReports(rows=>rows.filter(row=>row.postId!==postId));setHideTarget('');setHideNote('');await loadStats();}catch(cause){setReportsError(cause.message||'The post could not be hidden.');}finally{setReportBusyId('');}}
   async function sendTestAlert(){setNotifyBusy(true);setNotifyStatus('');try{const result=await api('/api/admin/notify-test',{method:'POST'});setNotifyStatus(result.configured?'Sent':'Email alerts are not configured');}catch{setNotifyStatus('Email alert test could not be sent.');}finally{setNotifyBusy(false);}}
   return <main className="admin-main">
@@ -74,12 +75,12 @@ export default function AdminPostsPage({ posts = [], error = '', busyId = '', on
           {hideTarget===report.postId&&<div className="admin-confirm" role="alertdialog" aria-label="Hide reported post"><label>Short moderator note<input value={hideNote} maxLength={240} onChange={event=>setHideNote(event.target.value)}/></label><div className="admin-actions"><button type="button" className="secondary" disabled={!!reportBusyId} onClick={()=>setHideTarget('')}>Cancel</button><button type="button" className="danger" disabled={!hideNote.trim()||!!reportBusyId} onClick={()=>hidePost(report.postId)}>{busy?'Hiding…':'Confirm hide'}</button></div></div>}
         </article></li>;
       })}</ul>}
-      {!reportsBusy&&messageReports.length>0&&<><h2>Reported messages</h2><ul className="admin-post-list">{messageReports.map(report=><li key={report.id}><article className="admin-post admin-report">
-        <div className="admin-post-heading"><div><h3><a href={`/stories/${encodeURIComponent(report.storyId)}`}>Open the story</a></h3><p>Written by {report.name||'Community member'}</p></div><time dateTime={report.at||undefined}>{dateLabel(report.at)}</time></div>
+      {!reportsBusy&&messageReports.length>0&&<><h2>Reported comments</h2><ul className="admin-post-list">{messageReports.map(report=><li key={report.id}><article className="admin-post admin-report">
+        <div className="admin-post-heading"><div><h3><a href={`/stories/${encodeURIComponent(report.storyId)}`}>Open the story</a></h3><p>Written by {report.name||'Community member'}</p>{report.hidden&&<p><b>Hidden now: three people reported it. You decide.</b></p>}</div><time dateTime={report.at||undefined}>{dateLabel(report.at)}</time></div>
         <p dir="auto">{report.text}</p>
         <p><b>Reason:</b> {report.reason}</p>
         {report.details&&<p className="admin-report-details"><b>Details:</b> {report.details}</p>}
-        <div className="admin-actions"><button type="button" className="danger" disabled={!!reportBusyId} onClick={()=>hideMessage(report.messageId)}>Hide message</button><button type="button" className="secondary" disabled={!!reportBusyId} onClick={()=>dismissReport(report.id)}>Dismiss</button></div>
+        <div className="admin-actions"><button type="button" className="danger" disabled={!!reportBusyId} onClick={()=>hideMessage(report.messageId)}>Hide comment</button><button type="button" className="secondary" disabled={!!reportBusyId} onClick={()=>keepMessage(report.messageId)}>Keep comment</button></div>
       </article></li>)}</ul></>}
     </section>}
     {tab==='posts'&&<>

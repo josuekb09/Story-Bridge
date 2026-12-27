@@ -3,7 +3,7 @@
 // They are not legal advice; have them reviewed before a public launch beyond the hackathon.
 import '../styles/components/legal.css';
 
-const UPDATED = '26 December 2026';
+const UPDATED = '27 December 2026';
 const REPO_ISSUES = 'https://github.com/josuekb09/Story-Bridge/issues';
 
 function Contact() {
@@ -35,8 +35,9 @@ function Guidelines() {
     <h2>How moderation works</h2>
     <ul>
       <li>Every new member's first post is reviewed before it becomes public.</li>
-      <li>The author of a story decides which short messages appear under it, and can turn messages off or block a person.</li>
-      <li>Anyone signed in can report a post or a message. Reports are seen only by the moderator.</li>
+      <li>The author of a story decides who can comment: comments appear at once, after the author accepts each one, or not at all. The author can delete any comment on their story and block a person.</li>
+      <li>Anyone signed in can report a post or a comment. Reports are seen only by the moderator. A comment reported by three people whose accounts are not new is hidden until the moderator looks at it.</li>
+      <li>Do not put a phone number or an email address in your profile or in a comment.</li>
       <li>A moderator can hide a post that breaks these rules. The author keeps a private copy and is told why. Serious or repeated abuse can lead to the account being closed.</li>
       <li>If you think a decision was wrong, ask for a review using the contact below.</li>
     </ul>
@@ -76,11 +77,11 @@ function Privacy() {
     <h2>What we collect</h2>
     <ul>
       <li><b>Account:</b> your email address (or Google sign-in identity), used to sign you in and, only if you turn it on, to email you when people respond to your stories. It is never shown on public pages.</li>
-      <li><b>Profile:</b> display name, country, languages and an optional photo that you choose to add.</li>
+      <li><b>Profile:</b> display name, country, languages, an optional photo and optional links (Instagram, TikTok, Facebook, LinkedIn, a website) that you choose to add.</li>
       <li><b>Posts:</b> text, translations, images, audio, sources and the choices you make (licence, audience, whether your name is shown), plus a version history of changes.</li>
-      <li><b>Reactions:</b> which stories you marked "Thank you", "I learned something" or "This is my culture too", with your account and the time.</li>
+      <li><b>Reactions:</b> which stories you marked "Like", "Thank you", "I learned something" or "This is my culture too", with your account and the time, and whether your name may be shown with it.</li>
       <li><b>Translations you check:</b> your version, whether your name may be shown with it, and whether it may be used to measure machine translation. You are asked both each time.</li>
-      <li><b>Messages:</b> the short messages you leave under stories, and, for authors, which people you blocked and which stories take no messages.</li>
+      <li><b>Comments:</b> the comments and replies you write under stories, and, for authors, which people you blocked and who may comment on each story.</li>
       <li><b>Notifications:</b> what happened to your stories, whether you read it, your choice about email, and, if you press "Notify me on this phone", the address your browser gives us to reach that phone and the type of browser. Notifications are deleted after 90 days.</li>
       <li><b>Moderation:</b> reports you send, and moderation decisions about your posts.</li>
       <li><b>Technical:</b> basic server logs (time, page requested, errors) kept for security and debugging. Your network address is used in memory to apply request limits; Story Bridge does not store it.</li>
@@ -89,9 +90,10 @@ function Privacy() {
     <ul>
       <li>Drafts and private posts: only you (and the moderator, for a first post under review or a reported post).</li>
       <li>Public posts: anyone. By default a post shows your profile name and photo (or your initials if you have no photo). For a sensitive story you can choose "Community member" instead, and your name and photo stay hidden on that post.</li>
-      <li>Reactions: people who can open a story see how many of each it has. We never show who reacted, not even to the author, in the app, on a phone or in an email. You can undo yours at any time.</li>
-      <li>Notifications to an author name you only when you leave them a message, answer with a story that shows your name, or check a translation and agree to show your name.</li>
-      <li>Messages under a story: your name (or "Community member" if your profile has none) and your words. Only you and the author see a message until the author accepts it; then everyone who can open the story does. The moderator sees a message that was reported. You can delete yours at any time. Blocked people are not told.</li>
+      <li><b>Changed on 27 December 2026.</b> Reactions: everyone who can open a story sees how many of each it has, and the names of the people who reacted. We tell you this once, before your name is shown for the first time. Before this change we promised that nobody would see who reacted. We keep that promise: reactions made before the change stay anonymous for ever, and are only counted. You can undo a reaction at any time. If your profile has no name, you appear as "Community member".</li>
+      <li>Notifications and emails name you only when you comment or reply, react with your name shown (never for a reaction made before 27 December 2026), answer with a story that shows your name, or check a translation and agree to show your name.</li>
+      <li><b>Changed on 27 December 2026.</b> Comments under a public story: your name (or "Community member" if your profile has none) and your words, for everyone who can open the story. They appear at once, unless the author chose to accept each one first: then only you and the author see it until it is accepted. Messages that were waiting or refused before this change stay as they are and are not published. The moderator sees a comment that was reported. You can edit yours for 15 minutes and delete it, with the replies under it, at any time. Blocked people are not told.</li>
+      <li>Links on your profile: signed-in people see them on your page and on your stories. They are never shown on a story you tell as "Community member". Your page lists your public stories that show your name, and no others.</li>
       <li>Your photo, audio and image files are stored privately and delivered only according to these rules.</li>
       <li>So the site keeps working during an outage, our server keeps a saved copy of the public feed and its public photos. When a post is deleted or made private, or an account is deleted, its saved copy is removed the next time the feed refreshes (usually within a minute).</li>
     </ul>
@@ -115,7 +117,7 @@ function Privacy() {
     <h2>Your rights</h2>
     <ul>
       <li>See and correct what you posted, and edit your profile, at any time. Ask us for a copy of your data.</li>
-      <li>Delete a post, or delete your account from your profile, which removes your profile, posts, files, reactions, messages, checked translations, notifications and connected phones. Deleting a post also removes the reactions and messages under it and the notifications about it.</li>
+      <li>Delete a post, or delete your account from your profile, which removes your profile, posts, files, reactions, comments (with the replies under them), profile links, checked translations, notifications and connected phones. Deleting a post also removes the reactions and comments under it and the notifications about it.</li>
       <li>Object to how your information is used, or ask us a question, using the contact below.</li>
       <li>If you are in South Africa, the Protection of Personal Information Act (POPIA) applies, and you may complain to the Information Regulator. People elsewhere have the rights given by their own law.</li>
     </ul>

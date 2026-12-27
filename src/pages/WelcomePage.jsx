@@ -1,3 +1,4 @@
+import { ContactWarning } from '../components/ProfileLinks.jsx';
 import { useState } from 'react';
 
 export default function WelcomePage({ saving, error, onComplete, initialDisplayName = '' }) {
@@ -13,6 +14,7 @@ export default function WelcomePage({ saving, error, onComplete, initialDisplayN
     <label>Display name<input id="welcome-display-name" required maxLength="80" autoComplete="name" value={name} onChange={event=>{setName(event.target.value);setNameError('');}} placeholder="How you would like to be known" aria-invalid={!!nameError} aria-describedby={nameError?'welcome-name-error':undefined}/></label>{nameError&&<p id="welcome-name-error" role="alert" className="field-error">{nameError}</p>}
     <label>Country<input maxLength="100" autoComplete="country-name" value={country} onChange={event=>setCountry(event.target.value)}/></label>
     <label>Languages you speak<input maxLength="500" value={languages} onChange={event=>setLanguages(event.target.value)} placeholder="For example: English, Swahili"/><small>Separate languages with commas.</small></label>
+    <ContactWarning values={[name, country, languages]}/>
     <label>Photo (optional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event=>setPhoto(event.target.files?.[0]||null)}/></label>
     <label className="check"><input type="checkbox" checked={terms} onChange={event=>setTerms(event.target.checked)}/> I accept the <a href="/terms" target="_blank" rel="noreferrer">Terms</a> and <a href="/privacy" target="_blank" rel="noreferrer">Privacy notice</a>.</label>
     {error&&<p role="alert" className="field-error">{error}</p>}
