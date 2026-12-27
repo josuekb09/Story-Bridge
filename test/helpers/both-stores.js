@@ -13,14 +13,18 @@ export async function openStore(t, kind) {
     const db = await database(); t.after(() => db.close());
     const emails = {};
     const store = createSupabaseStore(config, supabaseClient(db));
-    return { store, db, person: (email = `${crypto.randomUUID()}@example.test`, confirmed = true) => person(db, email, confirmed), emails };
+    const newcomer = (email = `${crypto.randomUUID()}@example.test`, confirmed = true) => person(db, email, confirmed);
+    // Most tests are about people who have had their account for a while.
+    return { store, db, newcomer, person: async (...options) => { const id = await newcomer(...options); await db.query("update auth.users set created_at = now() - interval '30 days' where id = $1", [id]); return id; }, emails };
   }
   fs.mkdirSync('.test-data', { recursive: true });
   const directory = fs.mkdtempSync(path.join('.test-data', 'social-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const store = createFileAccountStore(directory), emails = new Map();
   store.contactEmail = async id => emails.get(id) || '';
-  return { store, person: async (email = 'someone@example.test', confirmed = true) => { const id = crypto.randomUUID(); if (confirmed) emails.set(id, email); return id; } };
+  const since = new Map(), newcomer = async (email = 'someone@example.test', confirmed = true) => { const id = crypto.randomUUID(); if (confirmed) emails.set(id, email); return id; };
+  store.accountSince = async id => since.get(id) || new Date().toISOString();
+  return { store, newcomer, person: async (...options) => { const id = await newcomer(...options); since.set(id, new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString()); return id; } };
 }
 export async function openSite(t, kind, routeOptions = {}, options = {}) {
   const opened = await openStore(t, kind);

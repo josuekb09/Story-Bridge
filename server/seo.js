@@ -97,6 +97,8 @@ export function metaForPath(pathname, { findPost = () => null, images = {} } = {
     // Unknown here can still be a members-only or brand-new post: keep 200 and the generic shell.
     return { status: 200, meta: meta ? { ...meta, canonical: `/stories/${encodeURIComponent(id)}` } : { noindex: true, description: UNKNOWN_STORY } };
   }
+  // A storyteller is found through their stories, not through a search engine.
+  if (/^\/storyteller\/[^/]+$/.test(pathOnly)) return { status: 200, meta: { title: 'A storyteller — Story Bridge', description: 'A person who tells stories on Story Bridge.', noindex: true } };
   const culture = /^\/cultures\/([^/]+)$/.exec(pathOnly);
   if (culture) {
     let id = '';

@@ -84,6 +84,16 @@ from `202611090007_social_layer.sql`, and the buttons stay hidden if that table 
    Before: a story is saved without the link.
 7. `supabase/migrations/202701110004_checked_translations.sql`: people who check translations, and their versions.
    Before: readers get the machine translation, and nobody is offered to check one.
+8. `supabase/migrations/202701110005_push_user_agent.sql`: the kind of browser of a connected phone.
+   Before: phones are connected without it.
+9. `supabase/migrations/202701110006_named_reactions.sql`: "Like", and the names of people who react from now on. Every existing
+   reaction is marked anonymous and stays so. Before: three reactions, counted without names.
+10. `supabase/migrations/202701110007_comments.sql`: comments that appear at once, replies, "approve first" for one story, hiding after
+    three reports. No existing message changes state. Before: every message waits for the author.
+11. `supabase/migrations/202701110008_profile_links.sql`: optional links on a profile. Before: the form is hidden.
+
+The privacy page says that names are shown from **27 December 2026**. If you apply file 9 much later, change that date in
+`src/pages/LegalPage.jsx` and in `notify.private` (`src/locales/en.json`, `fr.json`).
 
 ## Summary
 

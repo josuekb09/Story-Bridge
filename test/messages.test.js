@@ -14,9 +14,10 @@ async function setup(t, kind) {
   const id = await site.story(author);
   const list = async (user, story = id) => (await site.call('GET', `/api/stories/${story}/messages`, user)).body;
   const send = (user, text, story = id) => site.call('POST', `/api/stories/${story}/messages`, user, { text });
+  const mode = value => site.call('PUT', `/api/stories/${id}/comments`, author, { mode: value });
   const act = (user, message, action, method = 'POST', body) => site.call(method, `/api/messages/${message}${action && `/${action}`}`, user, body).then(answer => answer.status);
   const bell = async user => (await site.call('GET', '/api/notifications', user)).body.items.map(item => [item.type, item.count]);
-  return { ...site, alerts, author, writer, other, id, list, send, act, bell };
+  return { ...site, alerts, author, writer, other, id, list, send, act, bell, mode };
 }
 
 test('the rules for the words: one line, 1 to 300 characters, no links', () => {
@@ -26,8 +27,9 @@ test('the rules for the words: one line, 1 to 300 characters, no links', () => {
   for (const [text, problem] of [['', 'empty'], ['...', 'empty'], ['x'.repeat(301), 'long'], ['see https://a.test', 'link'], ['WWW.A.TEST', 'link'], ['go to example.com now', 'link'], ['me@mail.example', 'link'], ['bit.ly/x', 'link']]) assert.equal(messageProblem(text), problem, text);
 });
 
-onBoth('a message is seen by its writer and the author only, until the author accepts it', async (t, kind) => {
-  const { author, writer, other, id, list, send, act, bell, call } = await setup(t, kind);
+onBoth('approve first: a comment is seen by its writer and the author only, until the author accepts it', async (t, kind) => {
+  const { author, writer, other, id, list, send, act, bell, call, mode } = await setup(t, kind);
+  assert.deepEqual((await mode('approve')).body, { mode: 'approve', ready: true });
   assert.equal((await send(undefined, 'Hello')).status, 401); assert.equal((await send(author, 'Hello')).status, 403);
   assert.equal((await send(writer, 'https://a.test')).status, 400);
   assert.equal((await send(writer, ' This touched\nme. ')).status, 201);
@@ -45,7 +47,7 @@ onBoth('a message is seen by its writer and the author only, until the author ac
   assert.equal(await act(author, message, 'refuse'), 204);
   assert.deepEqual([(await list(undefined)).items, (await list(author)).items, (await bell(author)), (await bell(writer))], [[], [], [], []]);
   assert.equal((await list(writer)).items[0].state, 'waiting');
-  assert.equal(await act(other, message, '', 'DELETE'), 404); assert.equal(await act(author, message, '', 'DELETE'), 404);
+  assert.equal(await act(other, message, '', 'DELETE'), 404); assert.equal(await act(author, message, '', 'DELETE'), 404, 'the author has already refused it');
   assert.equal(await act(writer, message, '', 'DELETE'), 204); assert.deepEqual((await list(writer)).items, []);
 });
 
@@ -85,7 +87,8 @@ onBoth('the author can turn messages off, block a person, and undo both', async 
 });
 
 onBoth('anyone signed in can report, an administrator can hide, the author cannot bring it back', async (t, kind) => {
-  const { store, author, writer, other, id, list, send, act, call, alerts } = await setup(t, kind);
+  const { store, author, writer, other, id, list, send, act, call, alerts, mode } = await setup(t, kind);
+  await mode('approve');
   await send(writer, 'Bad words'); const [{ id: message }] = (await list(author)).items;
   const report = user => act(user, message, 'report', 'POST', { reason: 'disrespectful' });
   assert.deepEqual([await report(other), await report(undefined), await report(writer)], [404, 401, 404], 'not by somebody who cannot see it');

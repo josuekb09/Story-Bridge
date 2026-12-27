@@ -1,6 +1,6 @@
 // The sentence for one notification, for the bell, push and email. t(key) gives the text in the
-// reader's language. name is there only for a message, an answer or a checked translation by a person
-// who agreed to show it. It never says who reacted: the server does not send that.
+// reader's language. name is there only when the person was told that it would be shown. Reactions made
+// before names existed come without one: the server does not send it.
 const clip = title => { const text = String(title || '').replace(/\s+/g, ' ').trim(); return text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text; };
 
 export function notificationText(t, { type, detail, count = 1, title = '', name = '' }) {

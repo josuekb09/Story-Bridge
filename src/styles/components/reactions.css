@@ -7,3 +7,14 @@
 .reactions-count{margin-inline-start:4px;font-variant-numeric:tabular-nums;font-weight:800}
 .reactions-error{margin:8px 0 0;color:#9c2f1c;font-size:.9rem}
 @media (max-width:420px){.reactions button{padding:7px 11px;font-size:.85rem}}
+.reactions button.is-main{border-color:var(--forest)}
+.reactions-who{margin-top:6px;min-height:44px;padding:6px 2px;border:0;background:none;color:var(--forest);font-size:.9rem;font-weight:600;text-align:start;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.reactions-people{margin-top:4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;max-height:320px;overflow-y:auto;overflow-wrap:anywhere}
+.reactions-people p,.reactions-people dl,.reactions-people dd{margin:0}
+.reactions-people dl{display:grid;gap:10px}
+.reactions-people dt{font-weight:700}
+.reactions-people p.muted{margin-top:10px;font-size:.85rem}
+.reactions-notice{margin-top:10px;padding:14px;border:1px solid var(--moss);border-radius:12px;background:var(--sand);overflow-wrap:anywhere}
+.reactions-notice p{margin:0 0 8px}
+.reactions-choices{display:flex;flex-wrap:wrap;gap:8px}
+.reactions-choices button{min-height:44px}

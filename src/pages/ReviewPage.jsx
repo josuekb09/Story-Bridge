@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import CommentChoice from '../components/CommentChoice.jsx';
+import { api } from '../lib/api.js';
 import AudioPlayer from '../components/AudioPlayer.jsx';
 import PostImage from '../components/PostImage.jsx';
 import { translationOriginLabel, useUiLanguage } from '../lib/i18n.js';
@@ -12,10 +14,14 @@ export default function ReviewPage({ review, setReview, saving, saveReviewEdits,
   // Asked every time a story is about to be shared. No model takes part in this.
   const [openToAnyone, setOpenToAnyone] = useState('');
   const [questionError, setQuestionError] = useState(false);
+  // Who may comment, for a story that everyone can read. '' while the site has no comments of this kind.
+  const [comments, setComments] = useState('');
+  useEffect(() => { let open = true; if (keepsEnabled) api(`/api/stories/${encodeURIComponent(review.id)}/comments`).then(answer => { if (open && answer.ready) setComments(answer.mode); }, error => { if (open && error.data?.code !== 'not_ready' && error.status !== 404) setComments('open'); }); return () => { open = false; }; }, [keepsEnabled, review.id]);
+  const asksComments = !!comments && reviewAudience === 'public' && openToAnyone !== 'not_sure';
   const audience = openToAnyone === 'not_sure' ? 'private' : reviewAudience;
   function approve() {
     if (reviewAudience !== 'private' && !openToAnyone) { setQuestionError(true); document.getElementById('open-to-anyone-yes')?.focus(); return; }
-    saveReview(true, reviewAudience === 'private' ? '' : openToAnyone);
+    saveReview(true, reviewAudience === 'private' ? '' : openToAnyone, asksComments ? comments : '');
   }
   return <main aria-busy={saving}>
     <button className="back" onClick={() => navigate('mine')}>← My stories</button><h1>Review your story</h1><section className="panel post-review-record"><h2>{review.title || 'Untitled post'}</h2><p className="trust-label">{review.trustLabel || 'Told by a community member'}</p><p>{review.kind} · {review.section} · {review.licence}</p>{review.moderationStatus === 'pending_review' && <p className="notice" role="status">Pending review by an administrator. This post remains private until approved.</p>}{review.images?.map(image => <figure key={image.id}><PostImage image={image} story={review} className="story-detail-post-image"/><figcaption>{image.altText} · {image.credit}</figcaption></figure>)}{review.sources?.length > 0 && <><h3>Sources</h3><ul>{review.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label}</a></li>)}</ul></>}</section>
@@ -37,6 +43,7 @@ export default function ReviewPage({ review, setReview, saving, saveReviewEdits,
       {openToAnyone === 'not_sure' && <p className="notice" role="status">{t('nebius.open.stays')} <a href="/guidelines" target="_blank" rel="noreferrer">{t('nebius.open.guidelines')}</a></p>}
       {questionError && <p className="field-error" id="open-question-error" role="alert">{t('nebius.open.required')}</p>}
     </fieldset>}
+    {asksComments && <CommentChoice name="review-comments" legend={t('messages.modeQuestion')} value={comments} disabled={saving} onChange={setComments}/>}
     <div className="actions"><button className="primary" disabled={saving || !!translationError} onClick={approve}>{saving ? audience === 'private' ? 'Saving…' : 'Publishing…' : review.status === 'withdrawn' && audience !== 'private' ? 'Publish again' : audience !== 'private' ? 'Approve and share' : 'Approve for only me'}</button><button className="secondary" disabled={saving || !!translationError} onClick={() => saveReview(false, openToAnyone)}>{saving ? 'Saving draft…' : 'Save as draft'}</button></div>
     {objectContext && <button className="text-button" onClick={() => transitionTo(`object:${objectContext.id}`)}>Return to object record</button>}
   </main>;

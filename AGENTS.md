@@ -52,7 +52,10 @@ After every change: `npm run build && npm test && npm run check:dist-secrets` (+
 - Every model call made by the server goes through `server/ai/index.js`. Nebius models are named only in
   `server/ai/providers.js`. Never import `server/` from `src/`.
 - Current plan (Nebius hackathon): `docs/nebius/nebius-plan.md`.
-- Reactions (`server/reactions.js`) answer with counts and the caller's own reactions only. Never return who reacted.
+- Reactions (`server/reactions.js`) show a name only when the row has `named = true`. Rows from before
+  `202701110006_named_reactions.sql` were promised anonymity: never set them to true, never name them, only count them.
+- Comments (`server/messages.js`): a row that is `waiting` or `refused` is never published by a change of setting.
+- The author of a story told as "Community member" is never named under it: not in comments, reactions, links or notifications.
 - Never print, log or commit secrets or `.env` values. Logs carry codes, never story text, emails or ids.
 - Never treat a browser-provided filename, MIME type or owner token as trusted data.
 - Never run destructive SQL. New migrations are additive and idempotent; code must keep working before they

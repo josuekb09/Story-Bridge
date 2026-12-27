@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LANGUAGES, findLanguage } from '../lib/languages.js';
+import ProfileLinks, { ContactWarning } from '../components/ProfileLinks.jsx';
 import BlockedPeople from '../components/BlockedPeople.jsx';
 import { OfferToCheck } from '../components/CheckTranslation.jsx';
 import { useChecker } from '../lib/use-checker.js';
@@ -71,6 +72,7 @@ export default function ProfilePage({ navigate, profileState, profileError, load
             <button className="secondary" onClick={() => navigate('mine')}>My stories</button>
           </div>
           <p className="muted profile-privacy">Your profile name and photo appear on public posts by default. You can choose Community member for an individual post.</p>
+          <ProfileLinks/>
           <details id="account-settings" className="profile-account" open={accountOpen} onToggle={event => onAccountToggle?.(event.currentTarget.open)}><summary>Account</summary>{email && <p><strong>Email address:</strong> <span>{email}</span></p>}<NotificationSettings notifications={notifications} userId={identity}/>{checker.available && <section className="check-settings" aria-labelledby="check-settings"><h2 id="check-settings">{t('check.settings')}</h2><p className="muted">{t('check.settingsHelp')} <a href="/checkers">{t('check.pageTitle')}</a></p><OfferToCheck checker={checker} onEditProfile={() => setEditing(true)}/></section>}{accountOpen && <BlockedPeople/>}<div className="actions"><button type="button" className="secondary" onClick={() => signOut()}>Sign out</button><button type="button" className="secondary" onClick={() => signOut(true)}>Sign out of all devices</button></div></details>
         </>}
 
@@ -79,6 +81,7 @@ export default function ProfilePage({ navigate, profileState, profileError, load
           <label>Display name<input maxLength="80" required disabled={saving} value={profileName} onChange={event => setProfileName(event.target.value)} autoComplete="name"/></label>
           <label>Country<input maxLength="100" disabled={saving} value={profileCountry} onChange={event => setProfileCountry(event.target.value)} placeholder="e.g. DR Congo" autoComplete="country-name"/></label>
           <label>Languages you speak<input maxLength="500" disabled={saving} value={profileLanguages} onChange={event => setProfileLanguages(event.target.value)} placeholder="e.g. Tshiluba, French, English"/><small className="muted">Separate languages with commas.</small></label>
+          <ContactWarning values={[profileName, profileCountry, profileLanguages]}/>
           {profileError && <p className="field-error" role="alert">{profileError}</p>}
           {profileNotice && !saving && <p className="success" role="status">{profileNotice}</p>}
           <div className="profile-actions">

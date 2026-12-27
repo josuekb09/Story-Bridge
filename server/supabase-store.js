@@ -50,6 +50,8 @@ export function createSupabaseStore(config, client, { breaker = createCircuitBre
   return {
     breaker,
     tables: supabaseTables(client),
+    // When this account was made, or null.
+    async accountSince(userId) { const { data, error } = await client.auth.admin.getUserById(userId); if (error?.status === 404) return null; fail(error); return data?.user?.created_at || null; },
     // The address to write to, only when the person has confirmed it. Never sent to a browser.
     async contactEmail(userId) { const { data, error } = await client.auth.admin.getUserById(userId); if (error?.status === 404) return ''; fail(error); return data?.user?.email_confirmed_at ? data.user.email || '' : ''; },
     // Quick, secret-free check used by /api/health. Probes bypass the open circuit so a
@@ -93,7 +95,8 @@ export function createSupabaseStore(config, client, { breaker = createCircuitBre
         if (page.length < 1000) return rows;
       }
     },
-    async addReaction(storyId, userId, kind) { return orMissing(await client.from('reactions').upsert({ post_id: storyId, user_id: userId, kind }, { onConflict: 'post_id,user_id,kind', ignoreDuplicates: true }).select('kind'), null) !== null; },
+    // One that exists stays as it is: an anonymous reaction never becomes a named one.
+    async addReaction(storyId, userId, kind, named = false) { return orMissing(await client.from('reactions').upsert({ post_id: storyId, user_id: userId, kind, ...(named ? { named: true } : {}) }, { onConflict: 'post_id,user_id,kind', ignoreDuplicates: true }).select('kind'), null) !== null; },
     async removeReaction(storyId, userId, kind) { return orMissing(await client.from('reactions').delete().eq('post_id', storyId).eq('user_id', userId).eq('kind', kind).select('kind'), null) !== null; },
     async get(id) { const { data, error } = await client.from('stories').select('*').eq('id', id).maybeSingle(); fail(error); return data; },
     async create(record) { const { data, error } = await client.from('stories').insert(record).select('*').single(); fail(error); return data; },

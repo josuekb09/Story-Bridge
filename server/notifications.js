@@ -1,7 +1,8 @@
 // Notifications: a bell in the app, web push, and email. Three rules hold everywhere:
-// 1. Nobody learns who reacted. actor_id is used to count people and never leaves the server. A name
-//    is given only where the person was told it would be shown (messages, answers, checked
-//    translations): see NAMED and createNames.
+// 1. actor_id is used to count people and never leaves the server. A name is given only where the
+//    person was told it would be shown (comments, answers, checked translations, and reactions made
+//    after 202701110006_named_reactions.sql): see NAMED and createNames. A reaction made before that
+//    stays anonymous for ever.
 // 2. Only stories that a signed-out visitor can open are named. This is checked again when a
 //    message is sent, because a story can become private in between.
 // 3. A person gets at most one push and one email a day, never at night, and nothing they have
@@ -76,15 +77,16 @@ export const deviceKind = agent => /iPhone|iPad|iPod/.exec(agent)?.[0] || /Andro
 
 // A name that is safe on a lock screen and in an email: short, one line and never an address.
 export const safeName = value => { const name = cleanMessage(value); return !name || name === 'Community member' || messageProblem(name) === 'link' ? '' : Array.from(name).slice(0, 40).join(''); };
-// The only events that may carry a name. Reactions are not among them, and must never be.
-export const NAMED = ['message', 'answer', 'checked'];
+// The only events that may carry a name. For a reaction, its own row must also say that it is named.
+export const NAMED = ['message', 'comment', 'reply', 'reaction', 'answer', 'checked'];
 // Answers the name to show for one notification row, or ''. Each kind follows the same rule as the
 // page where that name is already shown.
 export function createNames({ tables, publicPosts, profiles }) {
   const profileName = async id => (await profiles([id])).find(row => row.user_id === id)?.display_name || '';
   return async row => {
     if (!row.actor_id || !NAMED.includes(row.type)) return '';
-    if (row.type === 'message') return safeName(await profileName(row.actor_id));
+    if (row.type === 'reaction' && !await tables.count('reactions', { post_id: row.post_id, user_id: row.actor_id, kind: row.detail, named: true })) return '';
+    if (['message', 'comment', 'reply', 'reaction'].includes(row.type)) return safeName(await profileName(row.actor_id));
     const key = String(row.event_key || '').split(':');
     // The author chose whether that story shows their name, so the public story is asked.
     if (row.type === 'answer') return safeName((await publicPosts()).find(post => post.id === key[1])?.author?.name);

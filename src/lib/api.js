@@ -44,6 +44,7 @@ export async function api(url, options = {}) {
     const data = await response.json().catch(() => ({}));
     const error = Error(data.error || friendlyStatusMessage(response.status));
     error.status = response.status;
+    error.data = data;
     throw error;
   }
   return response.status === 204 ? null : response.json();
