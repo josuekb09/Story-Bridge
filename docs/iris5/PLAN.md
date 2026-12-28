@@ -1,6 +1,6 @@
 # IRIS 5 — histoires signées en ASL
 
-Plan du 28 décembre 2026. Cible : démonstration locale terminée le **31 décembre à 18 h, heure d’Afrique du Sud (UTC+2)**. Cette étape prépare le travail ; elle n’ajoute aucun écran.
+Plan du 28 décembre 2026. Cible : démonstration locale terminée le **31 décembre à 18 h, heure d’Afrique du Sud (UTC+2)**. La préparation sans écran est terminée. La nouvelle étape autorisée construit le parcours auteur local : vidéo, accord, correction et approbation. Publication et parcours lecteur restent pour plus tard.
 
 ## Ce qui sera montré
 

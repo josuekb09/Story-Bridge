@@ -1,0 +1,69 @@
+{
+  "real": true,
+  "startedAt": "2026-12-28T10:08:20.011Z",
+  "checks": [
+    "consent_unchecked_no_provider_call",
+    "timed_machine_passages_received",
+    "other_browser_cannot_read_draft_or_video",
+    "author_correction_saved_and_approved",
+    "editing_revokes_approval_machine_text_unchanged",
+    "mobile_french_keyboard_focus_video_controls",
+    "local_deletion_and_provider_deletion_request"
+  ],
+  "providerEvents": [
+    {
+      "operation": "upload",
+      "httpStatus": 201,
+      "elapsedMs": 42252
+    },
+    {
+      "operation": "poll",
+      "httpStatus": 200,
+      "elapsedMs": 349
+    },
+    {
+      "operation": "poll",
+      "httpStatus": 200,
+      "elapsedMs": 290
+    },
+    {
+      "operation": "recognize",
+      "httpStatus": 202,
+      "elapsedMs": 297
+    },
+    {
+      "operation": "poll",
+      "httpStatus": 200,
+      "elapsedMs": 256
+    },
+    {
+      "operation": "poll",
+      "httpStatus": 200,
+      "elapsedMs": 318
+    },
+    {
+      "operation": "poll",
+      "httpStatus": 200,
+      "elapsedMs": 248
+    },
+    {
+      "operation": "poll",
+      "httpStatus": 200,
+      "elapsedMs": 279
+    },
+    {
+      "operation": "delete_file",
+      "httpStatus": 200,
+      "elapsedMs": 266
+    }
+  ],
+  "machineText": "Hello, I want to share my story.",
+  "machinePassages": [
+    {
+      "start": 0.3,
+      "end": 2,
+      "text": "Hello, I want to share my story."
+    }
+  ],
+  "outcome": "passed"
+}

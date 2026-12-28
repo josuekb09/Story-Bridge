@@ -8,6 +8,16 @@ import { validateKeeps } from '../../src/lib/keeps.js';
 import { translateLocked } from './locked.js';
 import { aiError, AppError, createNebius } from './nebius.js';
 import { activeProvider, getTask, requestedProvider, TASK_NAMES } from './providers.js';
+import { createSignSpeak } from '../iris5/sign-speak.js';
+
+// Isolated local IRIS prototype. Never falls back to the other providers.
+export function createSignedStoryAi(options) {
+  const provider = createSignSpeak(options);
+  return (task, payload) => {
+    if (!Object.hasOwn(provider, task)) throw new Error('IRIS_UNKNOWN_TASK');
+    return provider[task](payload);
+  };
+}
 
 export { AppError };
 

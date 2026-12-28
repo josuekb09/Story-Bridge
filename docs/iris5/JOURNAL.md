@@ -48,3 +48,53 @@ Aucun changement aux écrans, styles, routes, authentification, schéma ou donn�
 - Commit local préparé avec le message `Prepare IRIS 5 signed-story API experiment and plan`, uniquement sur `iris-signed-stories`, sans `.env`, média ni cache. Son identifiant est donné dans le rapport de fin et consultable avec `git log -1` ; le commit de départ ci-dessus isole la contribution.
 
 La prochaine étape est le brouillon vidéo local et sa validation par l’auteur, puis les écrans prévus au plan. Aucun résultat humain ni intégration à l’application n’est revendiqué à ce stade.
+
+## Parcours auteur visible — 28 décembre 2026 (UTC+2)
+
+Départ vérifié au commit `4f050f7a1695ee87ca0aeb073f4719e44ab75048`, dossier `E:/story-bridge-iris5`, branche `iris-signed-stories`, Git propre. Le nouveau prompt autorise les écrans que la préparation excluait. Le plan a été relu et mis à jour : cette étape reste centrée sur l’auteur, sans publication ni parcours lecteur.
+
+### Ajouts isolés
+
+- `server/iris5/{media,store,sign-speak,service,app}.js` : API locale `/api/iris5/*`, fichiers privés, inspection MP4/WebM et durées (y compris MP4 fragmenté et WebM caméra sans durée déclarée), consentement versionné, proposition machine immuable, corrections et approbation par version.
+- `scripts/iris5-dev.mjs` : lance uniquement le serveur local (3005) et Vite (5175). Il lit uniquement la clé nécessaire du `.env`, ne démarre aucun connecteur de base ni l’authentification de compte. Les fichiers privés et les accès `@fs` correspondants sont refusés par Vite. Aucun appel Sign-Speak au démarrage.
+- `src/iris5/` : nouvelle page `/iris5`, capture fichier/caméra sans microphone, aperçu, accord non coché, états écrits, vidéo ralentie/agrandie, passages cliquables, correction/fusion/suppression, validation et retrait de validation après modification. Réutilisation du Wordmark, des helpers de propriétaire/langue et des classes de formulaires/boutons existants ; CSS neuf limité à `.iris-page`.
+- Accès par le secret de propriétaire existant du navigateur, dont seule l’empreinte est enregistrée et vérifiée côté serveur. Aucun brouillon n’est publié, y compris après approbation. Les réponses privées sont `private, no-store`.
+- Idempotence enregistrée avant la création de reconnaissance et reprise du même travail ; aucun second envoi facturable tant qu’il est en cours. Limites locales persistantes : trois créations de reconnaissance par jour UTC, dix brouillons, 30 secondes et 10 Mo par vidéo. Aucun achat automatique ni fournisseur de remplacement.
+- Suppression locale immédiate de la vidéo et du texte, y compris pendant un envoi ; récupération puis suppression d’un identifiant fournisseur arrivé tardivement. Annulation d’un travail connu en cours et appel `DELETE /files/{file_id}`. Échec, réponse perdue et conservation résiduelle sont distingués honnêtement. Une trace sans contenu permet de réessayer les suppressions connues.
+- `test/iris5-signed-stories.test.js` : quatorze tests API/média hors ligne couvrant les refus sans accord, format/taille/durée, accès privé même après approbation, séparation des textes, révision et accord, concurrence, redémarrage, quota, échec, suppression en cours et reprise de suppression.
+- `scripts/iris5-browser.mjs` : parcours navigateur hors ligne avec caméra synthétique ; un mode réel séparé protégé par un témoin persistant. `scripts/iris5-local-smoke.mjs` vérifie le vrai lancement local et le refus des chemins de fichiers privés, sans appel fournisseur.
+- [Guide pour essayer](ESSAYER.md), [essai réel auteur](essai-auteur-reel.md) et preuve JSON expurgée. Pas de vidéo ni de secret ajoutés au dépôt.
+
+### Raccords aux fichiers existants
+
+| Fichier | Changement limité |
+| --- | --- |
+| `src/App.jsx` | Une ligne vers l’entrée qui ajoute `/iris5`. Le contrôleur existant reste importé statiquement, pour conserver l’ordre des styles et les routes antérieures. |
+| `server/ai/index.js` | Dix lignes pour le point d’entrée Sign-Speak isolé ; tous les appels passent par celui-ci. Les fournisseurs Nebius/legacy gardent leur comportement. |
+| `src/locales/en.json`, `fr.json` | Nouvelles clés `iris.*`, anglais et français ; aucun ancien texte remplacé. |
+| `test/languages.test.js` | Ajout d’`iris` à la liste existante des espaces de textes anglais/français. Le contrôle de parité en/fr et tous les contrôles des langues préexistantes sont conservés. |
+| `README.md`, `docs/LAUNCH.md`, `docs/iris5/PLAN.md`, `essais-api.md` | Mise à jour du périmètre et liens vers le lancement local et les nouvelles preuves. |
+
+Aucun changement aux fichiers de styles existants, routes serveur existantes, authentification, dépendances ou verrouillage. Aucune branche changée, fusionnée ou poussée ; aucun déploiement, aucune migration ni base en ligne. Le seul accès externe fonctionnel est l’essai Sign-Speak explicitement demandé avec l’avatar existant.
+
+### Résultats déjà constatés
+
+Les quatorze nouveaux tests API passent. Le parcours navigateur synthétique a vérifié correction, fusion, suppression, anglais/français, téléphone simulé, clavier et caméra synthétique. Le lancement local et le refus de fichiers privés par Vite passent. L’essai réel a réussi avec un seul traitement `iris.5.glance` : « Hello, I want to share my story. », passage de 0,300 à 2,000 s, puis correction, approbation, modification et suppression distante acceptée. Aucune mesure de précision humaine n’est revendiquée.
+
+Le premier passage de la suite générale a détecté une attente de clés IRIS dans les langues autres qu’en/fr ; la liste existante des espaces bilingues a été étendue. Le premier passage navigateur a aussi révélé une régression d’ordre CSS due au chargement différé du contrôleur d’origine : son import statique a été rétabli, sans changer aucun style général. Ces échecs restent consignés et les suites sont relancées après correction.
+
+### Vérification finale de l’étape auteur
+
+- `npm run build` : réussi (build de validation : 4,01 s ; dernier contrôle avant commit : 3,87 s pour Vite) ; récupération distante du flux désactivée.
+- `npm test -- --wasm-num-compilation-tasks=1 --liftoff-only` : **353 tests, 352 réussis, aucun échec, un ignoré**, 175,209 s. L’ignoré reste l’intégration réelle Nebius, non configurée et non appelée. Les 14 nouveaux tests auteur sont inclus.
+- Un passage simultané avec les navigateurs avait provoqué quatre arrêts `Fatal process out of memory: Zone` dans d’anciens fichiers PGlite : `messages`, `names`, `notifications`, `share-and-answers` (304 tests comptés, 299 réussis, quatre fichiers interrompus, un ignoré). La relance complète a été faite seule, avec un seul compilateur WebAssembly et sans son optimisation TurboFan. Aucun test retiré, aucun helper de base existant changé. Copie du log d’échec : `_tmp/iris5/visible/parallel-tests-memory-failure.log`.
+- `npm run test:browser` : réussi après rétablissement de l’ordre CSS ; contrôles et captures 375/1280 px, zéro erreur JavaScript. Preuves générales : `test-evidence/2026-12-28T10-16-31-169Z/`.
+- `node scripts/nebius-browser.mjs _tmp/iris5/visible/nebius-browser` : réussi avec serveur Nebius synthétique et identités de test, sans appel externe.
+- `node scripts/iris5-browser.mjs` : réussi, y compris une coupure réseau provoquée pendant la consultation d’état, puis reprise du même travail. Preuves : `_tmp/iris5/visible/offline-s74zve/`. La caméra est synthétique, pas une personne.
+- `node scripts/iris5-browser.mjs --real-avatar` : **une seule exécution réelle**, réussie ; neuf échanges HTTP fournisseur dont une seule création de reconnaissance, aucune nouvelle génération. Le texte et les temps retournés, les corrections séparées, le nouvel accord et la suppression acceptée sont dans [la preuve réelle](essai-auteur-reel.md). Le témoin empêche une seconde exécution ; aucun nouvel appel après cet essai.
+- `node scripts/iris5-local-smoke.mjs` : réussi ; vrai démarrage de la commande utilisateur, page accessible, API protégée et refus des accès directs aux fichiers privés par Vite, y compris `@fs`. Aucun envoi fournisseur.
+- `npm run check:dist-secrets` et contrôle des valeurs secrètes dans les fichiers destinés au commit : réussis. `.env`, données, vidéos et captures restent ignorés. Tous les anciens textes de langue sont inchangés ; seules les clés `iris.*` sont ajoutées.
+
+Les seuls derniers ajustements après l’essai réel concernent la reprise de consultation après une coupure, l’ordre des styles, le contrôle linguistique et des garde-fous de fichiers/logs. Une réponse distante 404 n’est pas présentée comme preuve de suppression, car elle peut aussi désigner un fichier invisible avec la clé actuelle. Ces cas ont été vérifiés sans nouvel appel réel. Les logs et preuves locales sont dans `_tmp/iris5/visible/`.
+
+Commande utilisateur : `node scripts/iris5-dev.mjs`, puis `http://127.0.0.1:5175/iris5`. Le [guide](ESSAYER.md) décrit les gestes et les limites. Pas de publication, de traduction lecteur ni de validation par une personne signante à cette étape. Téléphone testé par émulation Chrome ; aucun appareil physique ni vidéo humaine utilisé. Commit local uniquement, sans `.env` ni vidéo.

@@ -1,1 +1,1 @@
-export { default } from './state/StoryBridgeController.jsx';
+export { default } from './iris5/entry.jsx';

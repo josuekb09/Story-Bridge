@@ -1,0 +1,20 @@
+.iris-page .iris-language{margin-left:auto;display:flex;align-items:center;gap:10px}
+.iris-page .iris-language select{background:var(--paper);color:var(--ink);padding:8px;border-radius:4px}
+.iris-page .iris-steps{display:flex;flex-wrap:wrap;gap:12px 32px;padding-left:22px;color:var(--ink-soft)}
+.iris-page .iris-review{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:start}
+.iris-page .iris-review:has(>.iris-player:only-child){grid-template-columns:minmax(0,650px)}
+.iris-page .iris-review.iris-expanded{grid-template-columns:1fr}
+.iris-page .iris-player{position:sticky;top:16px;min-width:0}
+.iris-page .iris-video{display:block;width:100%;max-height:65vh;object-fit:contain;background:#17271f;border-radius:4px}
+.iris-page .iris-video[hidden]{display:none}
+.iris-page video:focus-visible,.iris-page summary:focus-visible,.iris-page h2:focus-visible{outline:3px solid var(--clay);outline-offset:4px}
+.iris-page .iris-passage{min-width:0;margin:0;padding:16px;border:1px solid var(--line);border-radius:4px}
+.iris-page .iris-passage label{margin:12px 0 8px}
+.iris-page .iris-passage textarea{width:100%}
+.iris-page .iris-editor{margin:0}
+.iris-page .iris-editor h2{margin:0}
+.iris-page .check{align-items:flex-start}
+.iris-page .check input{flex:none;margin-top:5px}
+.iris-page dialog{width:min(95%,600px);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);padding:24px}
+.iris-page dialog::backdrop{background:rgb(0 0 0 / .5)}
+@media(max-width:720px){.iris-page .iris-review{grid-template-columns:1fr}.iris-page .iris-player{position:static}.iris-page .iris-language{width:100%;margin-left:0}.iris-page .iris-video{max-height:55vh}}

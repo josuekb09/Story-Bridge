@@ -1,5 +1,7 @@
 # Sign-Speak — essais réels du 28 décembre 2026
 
+Ce document conserve les résultats de la préparation. L’étape suivante a fait l’objet d’un unique [essai réel dans la page auteur](essai-auteur-reel.md), consigné séparément.
+
 ## Conditions
 
 Exécutés uniquement depuis `E:/story-bridge-iris5`, branche `iris-signed-stories`, avec la clé serveur du `.env` ignoré. Aucune base de production, aucun achat, aucune vidéo d’une personne réelle. Une seule vidéo d’avatar a été générée et réutilisée dans les essais suivants. Les tests à réponses simulées sont séparés et ne constituent pas les résultats ci-dessous.
