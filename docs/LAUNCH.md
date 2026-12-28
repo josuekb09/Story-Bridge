@@ -1,5 +1,10 @@
 # Story Bridge public launch
 
+> IRIS 5 preparation, 28 December 2026: work is isolated in `iris-signed-stories`, in `E:/story-bridge-iris5`.
+> Only a standalone Sign-Speak experiment and its documentation are added at this stage; no application screen, route, authentication or online migration changes.
+> See [plan](iris5/PLAN.md), [API results](iris5/essais-api.md) and [journal](iris5/JOURNAL.md).
+> Local commit only: no merge, push, deployment or production database access is part of this work.
+
 Branch: `public-launch` → merged to `main` section by section. Started 9 December 2026.
 Each section lists what "done" means; a ticked box carries the commit that did it.
 

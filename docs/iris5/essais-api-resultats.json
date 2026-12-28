@@ -1,0 +1,249 @@
+{
+  "date": "2026-12-28",
+  "timezone": "Africa/Johannesburg",
+  "note": "Observed real API results. No mock results, credentials, remote resource identifiers or signed URLs.",
+  "captures": {
+    "result.json": {
+      "startedAt": "2026-12-28T08:30:13.192Z",
+      "api": "https://api.sign-speak.com/v1",
+      "phrase": "Hello, I want to share my story.",
+      "limits": {
+        "maxApiCalls": 9,
+        "maxGenerationJobs": 1,
+        "maxTranslationJobs": 1,
+        "pollDelaysMs": [
+          10000,
+          20000,
+          30000
+        ]
+      },
+      "apiCalls": 4,
+      "downloadCalls": 1,
+      "calls": [
+        {
+          "stage": "list_models",
+          "method": "GET",
+          "httpStatus": 200,
+          "elapsedMs": 3359
+        },
+        {
+          "stage": "create_generation",
+          "method": "POST",
+          "httpStatus": 202,
+          "jobStatus": "queued",
+          "elapsedMs": 1282
+        },
+        {
+          "stage": "poll_generations",
+          "method": "GET",
+          "httpStatus": 200,
+          "jobStatus": "completed",
+          "elapsedMs": 1207
+        },
+        {
+          "stage": "download_avatar",
+          "method": "GET",
+          "httpStatus": 200,
+          "elapsedMs": 5809
+        },
+        {
+          "stage": "create_translation",
+          "method": "POST",
+          "errorCode": "NETWORK_OR_TIMEOUT",
+          "elapsedMs": 30025
+        }
+      ],
+      "models": [
+        {
+          "id": "iris.5.glimpse",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "iris.5.glance",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "iris.5.view",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "iris.5.gaze",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "slr.4.md",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "slr.4.sm",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "slr.4.xs",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "slr.3.lg",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "slr.3.md",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "slr.3.sm",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "slr.3.xs",
+          "modality": "slr",
+          "status": "active"
+        },
+        {
+          "id": "slr.2.sm",
+          "modality": "slr",
+          "status": "deprecated"
+        },
+        {
+          "id": "slr.2.xs",
+          "modality": "slr",
+          "status": "deprecated"
+        },
+        {
+          "id": "slg.3.lg",
+          "modality": "slg",
+          "status": "preview"
+        },
+        {
+          "id": "slg.3.md",
+          "modality": "slg",
+          "status": "active"
+        },
+        {
+          "id": "slg.3.sm",
+          "modality": "slg",
+          "status": "active"
+        },
+        {
+          "id": "slg.3.xs",
+          "modality": "slg",
+          "status": "active"
+        },
+        {
+          "id": "slg.2.md",
+          "modality": "slg",
+          "status": "deprecated"
+        },
+        {
+          "id": "slg.2.sm",
+          "modality": "slg",
+          "status": "deprecated"
+        },
+        {
+          "id": "slg.2.xs",
+          "modality": "slg",
+          "status": "deprecated"
+        },
+        {
+          "id": "asr.1",
+          "modality": "asr",
+          "status": "active"
+        },
+        {
+          "id": "tts.1",
+          "modality": "tts",
+          "status": "active"
+        }
+      ],
+      "outcome": "blocked",
+      "generation": {
+        "requestedModel": "slg.3.md",
+        "status": "completed",
+        "model": "slg.3.md",
+        "elapsedMs": 11228,
+        "billedSeconds": 2.05
+      },
+      "video": {
+        "bytes": 4748495,
+        "sha256": "92f9b92443b85db99c9f0760bd4c076c1158993b4f1f3f300a224a1820153d0a",
+        "durationSeconds": 2.05
+      },
+      "translation": {
+        "requestedModel": "iris.5.glance"
+      },
+      "errorCode": "NETWORK_OR_TIMEOUT",
+      "elapsedMs": 51711
+    },
+    "recovery-check.json": {
+      "stage": "recover_translation_list",
+      "httpStatus": 200,
+      "elapsedMs": 980,
+      "candidateCount": 0,
+      "candidates": []
+    },
+    "file-reference-trial.json": {
+      "method": "generated_file_reference",
+      "calls": [
+        {
+          "stage": "recover_generation_list",
+          "httpStatus": 200,
+          "elapsedMs": 2582
+        },
+        {
+          "stage": "create_translation_file_ref",
+          "httpStatus": 404,
+          "elapsedMs": 1164,
+          "apiErrorCode": "file_not_found"
+        }
+      ],
+      "outcome": "blocked",
+      "generationMatchedBy": "unique creation window, model, completed status",
+      "errorCode": "HTTP_ERROR"
+    },
+    "upload-trial.json": {
+      "method": "multipart_reupload_of_generated_avatar",
+      "startedAt": "2026-12-28T08:32:48.291Z",
+      "calls": [
+        {
+          "stage": "upload_avatar",
+          "httpStatus": 201,
+          "elapsedMs": 29148,
+          "status": "processing"
+        },
+        {
+          "stage": "poll_uploaded_file",
+          "httpStatus": 200,
+          "elapsedMs": 291,
+          "status": "ready"
+        },
+        {
+          "stage": "create_translation_uploaded_file",
+          "httpStatus": 202,
+          "elapsedMs": 1601,
+          "status": "queued"
+        },
+        {
+          "stage": "poll_translation_uploaded_file",
+          "httpStatus": 200,
+          "elapsedMs": 743,
+          "status": "completed"
+        }
+      ],
+      "outcome": "completed",
+      "status": "completed",
+      "text": "Hello, I want to share my story.",
+      "billedSeconds": 2.067,
+      "elapsedMs": 44830
+    }
+  }
+}

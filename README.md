@@ -66,6 +66,14 @@ A reader's request names a story (`POST /api/read-translate { storyId, field, ta
 
 ## Run locally
 
+### IRIS 5 signed stories experiment
+
+The separate `iris-signed-stories` branch prepares ASL video stories for the Sign-Speak IRIS 5 hackathon. This first step adds no screens or application routes. See the [local plan](docs/iris5/PLAN.md), [starting point and change log](docs/iris5/JOURNAL.md), and [real API results and limits](docs/iris5/essais-api.md).
+
+The standalone Node 24 trial reads the server-only `SIGN_SPEAK_API_KEY` from the ignored `.env`: `node scripts/iris5-api-trial.mjs --run`. It creates one synthetic avatar, then recognizes that video, with bounded polling and no database connection. It uses the supplied API credits; it makes no purchase. Each new run starts a new experiment. Do not infer human ASL accuracy from the avatar round trip.
+
+### Existing application
+
 Requires Node.js 24.x and npm.
 
 ```sh
