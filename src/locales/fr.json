@@ -730,7 +730,7 @@
  "iris.reader.says": "L’histoire dit",
  "iris.reader.legend": "Les mots changés sont barrés dans ce qu’IRIS 5 a lu, et en gras sur fond jaune dans ce que dit l’histoire.",
  "iris.reader.spotlightTitle": "Pourquoi la personne qui raconte décide",
- "iris.reader.spotlight": "Dans le passage 3, un seul mot manquant a inversé le sens. C’est pourquoi rien n’est partagé avant que la personne qui raconte ait vérifié.",
+ "iris.reader.spotlight": "Dans le passage 3, un seul mot manquant a inversé le sens. C’est pourquoi aucun texte n’est partagé avant que la personne qui raconte l’ait vérifié.",
  "iris.reader.fair": "IRIS 5 fournit un brouillon à corriger. Ce test avec un avatar ne mesure pas sa précision avec des personnes qui signent.",
  "iris.reader.approvedTeam": "Texte vérifié par l’équipe Story Bridge",
  "iris.reader.changedTeam": "L’équipe Story Bridge a changé {changed} des {proposed} passages proposés par la machine (IRIS 5).",
@@ -741,5 +741,17 @@
  "iris.progress.done": "Terminé",
  "iris.progress.now": "En cours",
  "iris.progress.next": "Ensuite",
- "iris.progress.minute": "Cela peut prendre environ une minute. Vous pouvez rester sur cette page."
+ "iris.progress.minute": "Cela peut prendre environ une minute. Vous pouvez rester sur cette page.",
+ "iris.list.uploaded": "Enregistré",
+ "iris.list.uploading": "Envoi",
+ "iris.list.analyzing": "Analyse en cours",
+ "iris.list.ready": "Prêt à vérifier",
+ "iris.list.failed": "Non analysé",
+ "iris.failedKeep": "Votre vidéo reste enregistrée sur cet ordinateur.",
+ "iris.trial.failedKeep": "Votre vidéo reste enregistrée sur ce site.",
+ "iris.saveOnly": "Enregistrer ma vidéo",
+ "iris.trial.noKeyNotice": "L’analyse est désactivée sur ce site pour le moment : aucune vidéo n’est envoyée à Sign-Speak. Vous pouvez quand même enregistrer votre vidéo et la partager en vidéo seule, ou regarder l’exemple.",
+ "iris.reader.notShared": "Non partagé. Personne d’autre ne peut la regarder.",
+ "iris.reader.ifShared": "Si vous la partagez, elle reste sur cet ordinateur : le lien n’est pas publié sur Internet.",
+ "iris.trial.reader.ifShared": "Si vous la partagez, toute personne qui a le lien peut regarder. Il n’existe aucune liste publique des histoires. Tout est supprimé après 24 heures."
 }

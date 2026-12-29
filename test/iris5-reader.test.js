@@ -131,3 +131,35 @@ test('iris5 current passage uses exact bounds, gaps, seeking and safe timed subt
   assert.ok(vtt.includes('00:00:00.300 --> 00:00:01.000'));
   assert.ok(vtt.includes('&lt;script&gt; &amp; first line')); assert.ok(!vtt.includes('<script>'));
 });
+
+test('iris5 a shared story carries its still image inside the story only, gone after withdrawal', async t => {
+  const s = await setup(t);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7), Buffer.from([0xff, 0xd9])]).toString('base64');
+  await s.service.approve(s.id, readerOwner, 1);
+  const body = { revision: 1, confirm: true, displayName: '', content: 'video' };
+  for (const poster of ['not base64!', Buffer.from('GIF89a').toString('base64'), Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(40000)]).toString('base64'), 12])
+    assert.equal((await s.call('POST', `/drafts/${s.id}/share`, { ...body, poster }, readerOwner)).status, 400);
+  const shared = await s.call('POST', `/drafts/${s.id}/share`, { ...body, poster: jpeg }, readerOwner);
+  assert.equal(shared.status, 200); assert.equal(shared.data.publication.poster, true);
+  // The author's own view says only that there is one; it never repeats the bytes.
+  assert.equal((await s.call('GET', `/drafts/${s.id}`, null, readerOwner)).data.publication.poster, true);
+  const reading = await s.call('GET', `/reading/${s.id}`);
+  assert.equal(reading.data.poster, jpeg);
+  for (const suffix of ['/poster', `/poster?version=${reading.data.version}`]) assert.equal((await s.call('GET', `/reading/${s.id}${suffix}`)).status, 404);
+  await s.call('POST', `/drafts/${s.id}/withdraw`, {}, readerOwner);
+  assert.equal((await s.call('GET', `/reading/${s.id}`)).status, 404);
+  assert.equal((await s.store.read(s.id)).publication, null);
+  // Shared again without an image: none is left over from before.
+  await s.call('POST', `/drafts/${s.id}/share`, body, readerOwner);
+  assert.equal((await s.call('GET', `/reading/${s.id}`)).data.poster, null);
+});
+
+test('iris5 the stored example has a still image, and its spotlight speaks of text only', async t => {
+  const s = await setup(t);
+  const image = await s.call('GET', '/example/poster');
+  assert.equal(image.status, 200); assert.equal(image.headers.get('content-type'), 'image/jpeg');
+  const en = JSON.parse(await fs.readFile('src/locales/en.json', 'utf8')), fr = JSON.parse(await fs.readFile('src/locales/fr.json', 'utf8'));
+  assert.match(en['iris.reader.spotlight'], /no text is shared until the storyteller has checked it/);
+  assert.doesNotMatch(en['iris.reader.spotlight'], /nothing is shared/);
+  assert.match(fr['iris.reader.spotlight'], /aucun texte n’est partagé/);
+});

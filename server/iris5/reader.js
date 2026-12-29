@@ -11,6 +11,14 @@ const fingerprint = row => digest(JSON.stringify({ revision: row.revision, passa
 const withText = publication => publication?.content !== 'video';
 const readable = row => row && !row.deleted && row.publication && (!withText(row.publication) || (row.phase === 'ready' && row.approvedAt &&
   row.publication.revision === row.revision && row.publication.hash === fingerprint(row)));
+// Optional still image (JPEG, base64) made by the author's browser. Kept in the publication only.
+function posterOf(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || value.length > 54000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw problem('INVALID_INPUT');
+  const bytes = Buffer.from(value, 'base64');
+  if (bytes.length > 40000 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw problem('INVALID_INPUT');
+  return bytes.toString('base64');
+}
 const passages = row => row.edited.map(({ key, start, end, text }) => ({ key, start, end, text }));
 // How many machine passages the storyteller changed: kept alone with the exact same text counts as unchanged.
 export function changedPassages(row) {
@@ -19,6 +27,7 @@ export function changedPassages(row) {
 }
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const EXAMPLE_VIDEO = path.join(here, 'example', 'avatar.mp4');
+export const EXAMPLE_POSTER = path.join(here, 'example', 'poster.jpg');
 let example;
 export function exampleStory() {
   if (!example) {
@@ -47,7 +56,8 @@ export function createSignedReader({ store, translations = false, translate = pa
   }
   function view(row) {
     const text = withText(row.publication);
-    return { id: row.id, version: row.publication.version, displayName: row.publication.displayName, signedLanguage: 'asl', withText: text,
+    // The still image is sent inside this answer, never at an address of its own: after withdrawal it is gone.
+    return { id: row.id, version: row.publication.version, displayName: row.publication.displayName, signedLanguage: 'asl', withText: text, poster: row.publication.poster || null,
       ...(text ? { approvedAt: row.approvedAt, source: 'en', translations, passages: passages(row), ...changedPassages(row) } : { translations: false, passages: [] }) };
   }
   return {
@@ -61,10 +71,12 @@ export function createSignedReader({ store, translations = false, translate = pa
         if (content === 'video_text' && (!current.approvedAt || current.phase !== 'ready' || body.revision !== current.revision)) throw problem('REVISION_CONFLICT', 409);
         if (body.confirm !== true || typeof body.displayName !== 'string' || body.displayName.trim().length > 80 || /[\x00-\x1f\x7f]/.test(body.displayName)) throw problem('INVALID_INPUT');
         if (current.publication) throw problem('REVISION_CONFLICT', 409);
+        const poster = posterOf(body.poster);
         return { ...current, publication: { version: crypto.randomUUID(), content, revision: current.revision, hash: fingerprint(current),
-          displayName: body.displayName.trim(), at: new Date().toISOString() }, readerTranslations: {} };
+          displayName: body.displayName.trim(), at: new Date().toISOString(), ...(poster ? { poster } : {}) }, readerTranslations: {} };
       });
-      return { publication: row.publication };
+      const { poster, ...publication } = row.publication;
+      return { publication: { ...publication, poster: Boolean(poster) } };
     },
     async withdraw(id, token) {
       await store.update(id, current => {
@@ -122,6 +134,7 @@ export function mountSignedReader(app, { reader, store, owner, limit, safe }) {
   // The stored example: public, read-only, works without a key and after a restart.
   app.get('/api/iris5/example', (_req, res) => res.json(exampleStory()));
   app.get('/api/iris5/example/video', (_req, res) => { res.set('Cache-Control', 'public, max-age=86400'); res.type('video/mp4').sendFile(EXAMPLE_VIDEO); });
+  app.get('/api/iris5/example/poster', (_req, res) => { res.set('Cache-Control', 'public, max-age=86400'); res.type('image/jpeg').sendFile(EXAMPLE_POSTER); });
   app.get('/api/iris5/reading/:id', safe(async (req, res) => res.json(await reader.get(req.params.id))));
   app.get('/api/iris5/reading/:id/video', safe(async (req, res) => {
     const row = await reader.video(req.params.id, req.query.version);

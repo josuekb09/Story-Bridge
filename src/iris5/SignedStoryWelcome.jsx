@@ -24,16 +24,16 @@ export default function SignedStoryWelcome() {
             <a className="primary iris-cta" href="/iris5/example">{t('iris.start.example')}</a>
             <a className="secondary" href="/iris5">{t('iris.start.own')}</a>
           </div>
+          {trial && !trial.analysis && <p className="iris-nokey" data-testid="iris-nokey">{t('iris.trial.noKeyNotice')}</p>}
           {trial && <details className="iris-details">
             <summary>{fill(t('iris.start.line'), trial.limits)} <span className="iris-details-label">{t('iris.start.details')}</span></summary>
             <p>{t('iris.trial.retentionNotice')}</p>
             <p>{fill(t('iris.start.limits'), trial.limits)}</p>
-            {!trial.analysis && <p>{t('iris.start.noKey')}</p>}
             <p>{t('iris.start.exampleHelp')}</p>
           </details>}
         </div>
         <figure className="iris-hero-video">
-          <video className="iris-video" src="/api/iris5/example/video#t=1.2" controls muted playsInline preload="metadata" aria-label={t('iris.start.videoLabel')}/>
+          <video className="iris-video" src="/api/iris5/example/video#t=1.2" poster="/api/iris5/example/poster" controls muted playsInline preload="metadata" aria-label={t('iris.start.videoLabel')}/>
           <figcaption>{t('iris.reader.avatar')}</figcaption>
         </figure>
       </div>

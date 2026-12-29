@@ -730,7 +730,7 @@
  "iris.reader.says": "The story says",
  "iris.reader.legend": "Changed words are struck through in what IRIS 5 read, and bold on yellow in what the story says.",
  "iris.reader.spotlightTitle": "Why the storyteller decides",
- "iris.reader.spotlight": "In passage 3, one missing word reversed the meaning. That is why nothing is shared until the storyteller has checked it.",
+ "iris.reader.spotlight": "In passage 3, one missing word reversed the meaning. That is why no text is shared until the storyteller has checked it.",
  "iris.reader.fair": "IRIS 5 gives a draft to correct. This avatar test does not measure its accuracy with people who sign.",
  "iris.reader.approvedTeam": "Text checked by the Story Bridge team",
  "iris.reader.changedTeam": "The Story Bridge team changed {changed} of the {proposed} passages proposed by the machine (IRIS 5).",
@@ -741,5 +741,17 @@
  "iris.progress.done": "Done",
  "iris.progress.now": "In progress",
  "iris.progress.next": "Next",
- "iris.progress.minute": "This can take about a minute. You can stay on this page."
+ "iris.progress.minute": "This can take about a minute. You can stay on this page.",
+ "iris.list.uploaded": "Saved",
+ "iris.list.uploading": "Sending",
+ "iris.list.analyzing": "Analysing",
+ "iris.list.ready": "Ready to check",
+ "iris.list.failed": "Not analysed",
+ "iris.failedKeep": "Your video is still saved on this computer.",
+ "iris.trial.failedKeep": "Your video is still saved on this site.",
+ "iris.saveOnly": "Save my video",
+ "iris.trial.noKeyNotice": "Analysis is switched off on this site right now, so no video is sent to Sign-Speak. You can still save your video and share it as video only, or watch the example.",
+ "iris.reader.notShared": "Not shared. Nobody else can watch it.",
+ "iris.reader.ifShared": "If you share it, it stays on this computer: the link is not published on the Internet.",
+ "iris.trial.reader.ifShared": "If you share it, anyone with the link can watch. There is no public list of stories. Everything is deleted after 24 hours."
 }

@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { signedApi } from './api.js';
+import { firstFrame } from './poster.js';
 
 // Two choices. A signed story is complete without English: "video only" needs no analysis or approval.
-export default function SignedStorySharing({ draft, dirty, busy, t, config, perform, update }) {
+export default function SignedStorySharing({ draft, dirty, busy, t, config, perform, update, src }) {
   const textReady = draft.phase === 'ready' && Boolean(draft.approvedAt) && !dirty;
   const [name, setName] = useState(''), [content, setContent] = useState(textReady ? 'video_text' : 'video');
   const choice = content === 'video_text' && !textReady ? 'video' : content;
   const link = `${window.location.origin}/iris5/read/${draft.id}`;
   return <section className="panel iris-sharing" aria-labelledby="iris-sharing-title">
     <h2 id="iris-sharing-title">{t('iris.reader.shareTitle')}</h2>
-    <p className="notice">{t('iris.reader.local')}</p>
+    {/* Only a story that is shared right now can be watched by anyone with the link. */}
+    {draft.publication ? <p className="notice">{t('iris.reader.local')}</p> : <p className="notice" data-testid="iris-not-shared">{t('iris.reader.notShared')} {t('iris.reader.ifShared')}</p>}
     {draft.publication ? <>
       <p role="status">{t('iris.reader.shared')} {t(draft.publication.content === 'video' ? 'iris.reader.sharedVideo' : 'iris.reader.sharedVideoText')}</p>
       <p>{t('iris.reader.displayName')}: {draft.publication.displayName || t('iris.reader.unnamed')}</p>
@@ -31,7 +33,8 @@ export default function SignedStorySharing({ draft, dirty, busy, t, config, perf
       <p>{t('iris.reader.nameHelp')} <strong>{name.trim() || t('iris.reader.unnamed')}</strong></p>
       {config?.translations && choice === 'video_text' && <p>{t('iris.reader.translationDisclosure')}</p>}
       <button type="button" className="primary" disabled={busy || Boolean(draft.active)} onClick={() => perform(async () => {
-        await signedApi(`/drafts/${draft.id}/share`, { method: 'POST', body: JSON.stringify({ revision: draft.revision, displayName: name, confirm: true, content: choice }) });
+        const poster = await firstFrame(src);
+        await signedApi(`/drafts/${draft.id}/share`, { method: 'POST', body: JSON.stringify({ revision: draft.revision, displayName: name, confirm: true, content: choice, ...(poster ? { poster } : {}) }) });
         update(await signedApi(`/drafts/${draft.id}`));
       })}>{t('iris.reader.share')}</button>
     </>}

@@ -3,6 +3,7 @@ import { useUiLanguage } from '../lib/i18n.js';
 import { LANGUAGES, findLanguage } from '../lib/languages.js';
 import { activePassage, captionsVtt } from './reader-timing.js';
 import { diffWords } from './word-diff.js';
+import { posterUrl } from './poster.js';
 import SignedStoryHeader from './SignedStoryHeader.jsx';
 import { useSignedConfig, textFor, fill } from './trial.js';
 import './signed-stories.css';
@@ -32,6 +33,7 @@ export default function SignedStoryReader({ id: given, example = false }) {
   const [story, setStory] = useState(null), [state, setState] = useState('loading');
   const [translation, setTranslation] = useState(null), [target, setTarget] = useState('en'), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   const [time, setTime] = useState(0), [captions, setCaptions] = useState(false), [trackUrl, setTrackUrl] = useState(''), [playError, setPlayError] = useState(false);
+  const [poster, setPoster] = useState('');
   const video = useRef(null), version = useRef(null), sequence = useRef(0);
   useEffect(() => { if (!['en', 'fr'].includes(lang)) setLanguage('en'); }, [lang, setLanguage]);
   useEffect(() => {
@@ -61,6 +63,11 @@ export default function SignedStoryReader({ id: given, example = false }) {
   const textLanguage = translation?.target || 'en', active = activePassage(parts, time);
   const pairs = new Map((story?.pairs || []).map(pair => [pair.key, pair]));
   const team = story?.checkedBy === 'team';
+  useEffect(() => {
+    if (example) { setPoster('/api/iris5/example/poster'); return; }
+    const url = posterUrl(story?.poster); setPoster(url);
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [story, example]);
   useEffect(() => {
     if (!story) { setTrackUrl(''); return; }
     const url = URL.createObjectURL(new Blob([captionsVtt(parts)], { type: 'text/vtt' }));
@@ -97,7 +104,7 @@ export default function SignedStoryReader({ id: given, example = false }) {
         {story.signer === 'avatar' && <p className="iris-avatar-label"><strong>{t('iris.reader.avatar')}</strong></p>}
         <div className={`iris-stage${story.withText ? '' : ' iris-stage-single'}`}>
           <section className="iris-reader-player" aria-label={t('iris.originalVideo')}>
-            <video key={story.version} ref={video} className="iris-video" src={videoSrc} controls muted playsInline preload="metadata" aria-label={t('iris.originalVideo')} onTimeUpdate={event => setTime(event.currentTarget.currentTime)} onSeeked={event => setTime(event.currentTarget.currentTime)} onError={() => setPlayError(true)}>
+            <video key={story.version} ref={video} className="iris-video" src={videoSrc} poster={poster || undefined} controls muted playsInline preload="metadata" aria-label={t('iris.originalVideo')} onTimeUpdate={event => setTime(event.currentTarget.currentTime)} onSeeked={event => setTime(event.currentTarget.currentTime)} onError={() => setPlayError(true)}>
               {trackUrl && <track key={trackUrl} kind="subtitles" label={findLanguage(textLanguage)?.nativeName || textLanguage} srcLang={textLanguage} src={trackUrl} default={captions} onLoad={trackMode}/>}
             </video>
             <div className="iris-controls">
@@ -136,7 +143,7 @@ export default function SignedStoryReader({ id: given, example = false }) {
         </div>
         {example && <><p>{t('iris.reader.exampleText')}</p><p className="actions"><a className="primary" href="/iris5">{t('iris.start.own')}</a></p></>}
       </>}
-      {!example && <p className="notice">{t('iris.reader.local')}</p>}
+      {!example && story && <p className="notice">{t('iris.reader.local')}</p>}
     </main><footer>{t('iris.prototype')} · ASL · {t('iris.localOnly')}</footer>
   </div>;
 }

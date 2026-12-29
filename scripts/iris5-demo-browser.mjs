@@ -42,6 +42,30 @@ const words = {
 };
 const heights = { 320: 568, 390: 844, 768: 1024, 1280: 800, 1920: 1080 };
 async function fits(page) { return page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1); }
+// Real Tab presses until the video has the focus, then on through its native controls. Chrome moves the focus inside
+// the player, where :focus-visible does not match: the outline must still be there (it uses :focus-within).
+async function videoKeyboard(page, selector, limit = 40) {
+  const state = () => page.evaluate(selector => {
+    const video = document.querySelector(selector), style = getComputedStyle(video);
+    return { focus: document.activeElement === video, self: video.matches(':focus'), within: video.matches(':focus-within'),
+      outline: style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 3 && style.boxShadow.includes('255, 200, 61') };
+  }, selector);
+  await page.locator(selector).waitFor();
+  let now;
+  for (let step = 0; step < limit; step++) { await page.keyboard.press('Tab'); now = await state(); if (now.focus) break; }
+  assert.ok(now?.focus, `video ${selector} not reached by Tab`);
+  assert.ok(now.outline, `no outline on ${selector} with the focus on it`);
+  let inside = 0;
+  for (let step = 0; step < 12 && now.focus; step++) {
+    if (now.within && !now.self) { inside++; assert.ok(now.outline, `no outline on ${selector} with the focus in its controls`); }
+    await page.keyboard.press('Tab'); now = await state();
+  }
+  assert.ok(inside >= 1, `Tab never entered the controls of ${selector}`);
+  assert.ok(!now.focus && !now.outline, `outline left on ${selector} after Tab moved on`);
+}
+async function posterLoads(page, selector) {
+  return page.locator(selector).evaluate(async video => { if (!video.poster) return 0; const image = new Image(); image.src = video.poster; await image.decode(); return image.naturalWidth; });
+}
 async function focusVisible(page) { return page.evaluate(() => { const style = getComputedStyle(document.activeElement); return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2; }); }
 // Every visible control is at least 44 by 44 px (native video controls aside).
 async function smallTargets(page) {
@@ -107,6 +131,8 @@ try {
     assert.deepEqual(await smallTargets(page), [], `small targets on start at ${width}`);
     assert.deepEqual(await lowContrast(page), [], `low contrast on start at ${width}`);
     assert.equal(await page.locator('meta[name=robots]').getAttribute('content'), 'noindex, nofollow');
+    assert.ok(await posterLoads(page, '.iris-hero-video video') > 100, 'start video has a still image');
+    assert.ok(await page.locator('[data-testid=iris-nokey]').isVisible(), 'no key said on the start page');
     await page.screenshot({ path: path.join(directory, `start-${lang}-${width}.png`) });
     if (width === 390 || width === 1280) await page.screenshot({ path: path.join(final, `start-${lang}-${width}.png`) });
     let reached = false;
@@ -114,6 +140,7 @@ try {
     assert.ok(reached, 'example link reachable by keyboard'); assert.ok(await focusVisible(page));
     await page.keyboard.press('Enter');
     await page.waitForURL(/\/iris5\/example$/);
+    assert.ok(await posterLoads(page, '.iris-reader-player video') > 100, 'example video has a still image');
     await page.getByText(w.avatar, { exact: false }).first().waitFor();
     await page.getByRole('heading', { name: w.checked, exact: true }).waitFor();
     await page.getByRole('heading', { name: w.spotlight, exact: true }).waitFor();
@@ -147,9 +174,15 @@ try {
     assert.deepEqual(await lowContrast(page), [], `low contrast on example at ${width}`);
     await page.screenshot({ path: path.join(directory, `example-${lang}-${width}.png`), fullPage: true });
     if (width === 390 || width === 1280) await page.screenshot({ path: path.join(final, `example-${lang}-${width}.png`), fullPage: true });
+    await page.getByText(lang === 'fr' ? 'aucun texte n’est partagé' : 'no text is shared until the storyteller has checked it', { exact: false }).waitFor();
+    assert.ok(!(await page.locator('body').textContent()).includes(lang === 'fr' ? 'rien n’est partagé' : 'nothing is shared'));
+    await page.locator('h1').click();
+    await videoKeyboard(page, '.iris-reader-player video');
+    await page.goto(`${plain.origin}/iris5/start`);
+    await videoKeyboard(page, '.iris-hero-video video');
     await context.close();
   }
-  check('start_and_example_320_390_768_1280_1920_en_fr_first_screen_layout_44px_aa_keyboard');
+  check('start_and_example_320_390_768_1280_1920_en_fr_first_screen_layout_44px_aa_keyboard_video_outline_still_images');
 
   // 1b. Playing highlights the current passage; a tap on a passage plays it; reduced motion.
   {
@@ -174,18 +207,45 @@ try {
   }
   check('playing_highlights_current_passage_tap_plays_passage_reduced_motion');
 
-  // 2. Own video without a key, French, 390 px: limit message, example offered, video-only sharing.
+  // 1c. Author page (no key said before any upload) and a missing story, every width, both languages.
+  for (const lang of ['en', 'fr']) for (const width of [320, 390, 768, 1280, 1920]) {
+    const { page, context } = await newPage(lang, width);
+    await page.goto(`${plain.origin}/iris5`);
+    await page.locator('[data-testid=iris-nokey]').getByRole('link', { name: words[lang].example }).waitFor();
+    assert.ok(await fits(page), `author page overflows at ${width}`);
+    assert.deepEqual(await smallTargets(page), [], `small targets on the author page at ${width}`);
+    assert.deepEqual(await lowContrast(page), [], `low contrast on the author page at ${width}`);
+    await page.goto(`${plain.origin}/iris5/read/00000000-0000-4000-8000-000000000000`);
+    await page.getByText(lang === 'fr' ? 'Cette histoire n’est pas disponible.' : 'This story is not available.', { exact: false }).waitFor();
+    const text = await page.locator('body').textContent();
+    assert.ok(!/anyone with the link|toute personne qui a le lien/i.test(text), `missing story says anyone can watch at ${width}`);
+    assert.ok(await fits(page));
+    await context.close();
+  }
+  check('author_page_no_key_and_missing_story_320_390_768_1280_1920_en_fr');
+
+  // 2. Own video without a key, French, 390 px: said before any upload, example offered, video-only sharing,
+  // withdrawal, then deletion that says nothing was sent.
   {
     const { page, context } = await newPage('fr', 390);
     await page.goto(`${plain.origin}/iris5`);
     await page.locator('[data-testid=iris-retention]').getByText('supprimés après 24 heures', { exact: false }).waitFor();
     await page.getByText('Un redémarrage du serveur les efface plus tôt.', { exact: false }).first().waitFor();
+    const noKey = page.locator('[data-testid=iris-nokey]');
+    await noKey.getByText('aucune vidéo n’est envoyée à Sign-Speak', { exact: false }).waitFor();
+    await noKey.getByText('la partager en vidéo seule', { exact: false }).waitFor();
+    await noKey.getByRole('link', { name: 'Voir un exemple' }).waitFor();
     await page.getByLabel('Choisir un fichier vidéo').setInputFiles(clips[0]);
     await page.getByRole('checkbox').focus(); await page.keyboard.press('Space');
     await page.waitForFunction(() => !document.querySelector('.form .primary').disabled);
+    assert.equal((await page.locator('.form .primary').first().textContent()).trim(), 'Enregistrer ma vidéo');
     await page.locator('.form .primary').first().focus(); await page.keyboard.press('Enter');
-    await page.getByRole('alert').getByText('L’analyse est désactivée sur ce site d’essai.', { exact: false }).waitFor();
-    await page.getByRole('alert').getByRole('link', { name: 'Voir un exemple' }).waitFor();
+    await page.getByRole('radio', { name: /^Vidéo seule/ }).waitFor();
+    assert.equal(await page.getByRole('alert').count(), 0, 'nothing was attempted, so nothing failed');
+    assert.equal(await page.locator('.iris-progress').count(), 0, 'no Sign-Speak steps without a key');
+    assert.equal(await page.getByRole('button', { name: 'Réessayer ou reprendre l’analyse' }).count(), 0);
+    await page.locator('[data-testid=iris-not-shared]').getByText('Non partagé.', { exact: false }).waitFor();
+    assert.ok(!(await page.locator('body').textContent()).includes('Toute personne qui a le lien peut regarder'), 'not shared: no "anyone can watch"');
     assert.ok(await page.getByRole('radio', { name: /^Vidéo et mon texte approuvé/ }).isDisabled());
     assert.ok(await page.getByRole('radio', { name: /^Vidéo seule/ }).isChecked());
     await page.getByRole('button', { name: 'Rendre lisible', exact: true }).click();
@@ -201,11 +261,30 @@ try {
     assert.equal(await outsider.page.locator('#iris-reader-text').count(), 0);
     assert.equal(await outsider.page.getByLabel('Afficher les sous-titres').count(), 0, 'no subtitles control without text');
     await outsider.page.getByText('Il n’existe aucune liste publique', { exact: false }).waitFor();
+    // The still image is the first frame, made by the author's browser and carried inside the story.
+    await outsider.page.waitForFunction(() => document.querySelector('video')?.poster.startsWith('blob:'));
+    assert.ok(await posterLoads(outsider.page, 'video') > 100, 'shared story has a still image');
     assert.deepEqual(await lowContrast(outsider.page), []);
     await outsider.page.screenshot({ path: path.join(directory, 'reader-video-only-fr-390.png'), fullPage: true });
+    // Withdrawn: the reader says so, with no "anyone with the link can watch" and no image left.
+    await page.getByRole('button', { name: 'Retirer de la lecture', exact: true }).click();
+    await page.locator('[data-testid=iris-not-shared]').waitFor();
+    assert.ok(!(await page.locator('body').textContent()).includes('Toute personne qui a le lien peut regarder'));
+    await outsider.page.getByText('Cette histoire n’est pas disponible.', { exact: false }).waitFor();
+    assert.equal(await outsider.page.locator('video').count(), 0);
+    assert.ok(!(await outsider.page.locator('body').textContent()).includes('Toute personne qui a le lien peut regarder'), 'withdrawn: no "anyone can watch"');
+    await outsider.page.screenshot({ path: path.join(directory, 'reader-withdrawn-fr-390.png'), fullPage: true });
+    // Deleted: nothing had left for Sign-Speak, and the message says exactly that.
+    await page.getByRole('button', { name: 'Supprimer le brouillon et la vidéo', exact: true }).click();
+    await page.getByRole('button', { name: 'Oui, supprimer ce brouillon', exact: true }).click();
+    await page.getByText('Rien n’a été envoyé à Sign-Speak.', { exact: false }).waitFor();
+    assert.equal(await page.getByText('envoi incertain', { exact: false }).count(), 0);
+    await outsider.page.reload();
+    await outsider.page.getByText('Cette histoire n’est pas disponible.', { exact: false }).waitFor();
+    assert.ok(!(await outsider.page.locator('body').textContent()).includes('Toute personne qui a le lien peut regarder'), 'deleted: no "anyone can watch"');
     await outsider.context.close(); await context.close();
   }
-  check('no_key_says_so_offers_example_and_shares_video_only_fr_390');
+  check('no_key_said_before_upload_offers_example_video_only_still_image_withdraw_delete_nothing_sent_fr_390');
 
   // 3. Fake provider, English, 1280 px, keyboard: steps while analysing, correction, approval, text sharing; then the visitor limit.
   const provider = fake();
@@ -251,6 +330,9 @@ try {
     assert.ok(!body.includes('SYNTHETIC first') && !body.includes('IRIS 5 read'), 'readers never see the machine text');
     assert.equal(await reader.page.locator('.iris-pair, .iris-spotlight').count(), 0);
     assert.ok(await reader.page.getByLabel('Show subtitles').isChecked(), 'subtitles on when text is shared');
+    await reader.page.waitForFunction(() => document.querySelector('video')?.poster.startsWith('blob:'));
+    await reader.page.locator('h1').click();
+    await videoKeyboard(reader.page, '.iris-reader-player video');
     await reader.page.screenshot({ path: path.join(directory, 'reader-text-en-1280.png'), fullPage: true });
     await reader.context.close();
     // Second video, same visitor: the limit is reached before anything goes to Sign-Speak.
@@ -260,13 +342,27 @@ try {
     await page.getByRole('checkbox').check();
     await page.waitForFunction(() => !document.querySelector('.form .primary').disabled);
     await page.locator('.form .primary').first().click();
-    await page.getByRole('alert').getByText('You have used all your analyses for today on this trial site.', { exact: false }).waitFor();
-    await page.getByRole('alert').getByRole('link', { name: 'See an example' }).waitFor();
+    const alert = page.getByRole('alert');
+    await alert.getByText('You have used all your analyses for today on this trial site.', { exact: false }).waitFor();
+    await alert.getByRole('link', { name: 'See an example' }).waitFor();
+    // The real cause comes first, once; no general sentence before it.
+    assert.equal((await alert.locator('p').first().textContent()).startsWith('You have used all your analyses'), true);
+    assert.equal(await page.getByText('You have used all your analyses', { exact: false }).count(), 1);
+    assert.equal((await page.locator('[data-testid=iris-state]').textContent()).trim(), '');
+    assert.equal(await page.getByText('Analysis did not run or failed', { exact: false }).count(), 0);
     assert.equal(provider.calls.filter(task => task === 'recognize').length, recognitions);
     await page.screenshot({ path: path.join(directory, 'limit-en-1280.png'), fullPage: true });
+    await page.locator('h1').click();
+    await videoKeyboard(page, '.iris-player video');
+    // The list of drafts: short neutral states.
+    await page.getByRole('button', { name: 'Start another private draft', exact: true }).click();
+    const list = page.locator('.panel', { has: page.getByRole('heading', { name: 'Your private drafts' }) });
+    await list.getByText('Not analysed', { exact: false }).waitFor();
+    await list.getByText('Ready to check', { exact: false }).waitFor();
+    assert.equal(await list.getByText('failed', { exact: false }).count(), 0);
     await context.close();
   }
-  check('fake_provider_steps_keyboard_correction_text_share_change_count_no_machine_text_for_readers_visitor_limit_en_1280');
+  check('fake_provider_steps_keyboard_correction_text_share_change_count_no_machine_text_for_readers_visitor_limit_cause_first_draft_list_en_1280');
 
   // 4. Restart: the shared link and drafts are gone, the example still works.
   await limited.close(); sites.splice(sites.indexOf(limited), 1);

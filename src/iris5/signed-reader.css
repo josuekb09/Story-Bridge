@@ -25,6 +25,8 @@ html:has(.iris-page),body:has(.iris-page),#root:has(.iris-page){background:#fff}
 .iris-page .check input{margin-top:0}
 .iris-page .audience-option{min-height:44px}
 .iris-page :focus-visible{outline:3px solid var(--forest-deep)!important;outline-offset:3px;box-shadow:0 0 0 7px var(--accent)}
+/* Native controls keep their own tab stops; focus inside them matches :focus-within, not :focus-visible. */
+.iris-page video:focus,.iris-page video:focus-within{outline:3px solid var(--forest-deep)!important;outline-offset:3px;box-shadow:0 0 0 7px var(--accent)}
 
 /* Controls under a video: one aligned row that wraps. */
 .iris-page .iris-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:12px 0}
@@ -44,6 +46,7 @@ html:has(.iris-page),body:has(.iris-page),#root:has(.iris-page){background:#fff}
 .iris-page .iris-details[open] .iris-details-label::after{content:" ▴"}
 .iris-page .iris-details:not([open]) .iris-details-label::after{content:" ▾"}
 .iris-page .iris-details p{max-width:70ch}
+.iris-page .iris-nokey{border-left:4px solid var(--accent);padding:8px 12px;background:#FFF8E1;color:var(--ink);max-width:70ch}
 
 /* Reader: large video, passages beside it on a wide screen, below it on a phone. */
 .iris-reader .iris-avatar-label{margin:0 0 12px;padding:10px 14px;border-left:6px solid var(--accent);background:var(--accent-soft);border-radius:4px}
@@ -98,7 +101,7 @@ html:has(.iris-page),body:has(.iris-page),#root:has(.iris-page){background:#fff}
   .iris-welcome .iris-hero{gap:12px}
   .iris-welcome .iris-hero>*,.iris-welcome .iris-hero-text>*{margin-top:0;margin-bottom:0}
   .iris-welcome .eyebrow{order:1}.iris-welcome h1{order:2}.iris-welcome .iris-hero-actions{order:3}
-  .iris-welcome .iris-hero-video{order:4}.iris-welcome .intro{order:5}.iris-welcome .iris-details{order:6}
+  .iris-welcome .iris-hero-video{order:4}.iris-welcome .intro{order:5}.iris-welcome .iris-nokey{order:6}.iris-welcome .iris-details{order:7}
   .iris-reader .iris-passage{padding:6px 10px 10px}
 }
 @media(prefers-reduced-motion:reduce){.iris-page *,.iris-page *::before,.iris-page *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
