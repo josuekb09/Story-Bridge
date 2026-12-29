@@ -3,8 +3,9 @@ import { useUiLanguage } from '../lib/i18n.js';
 import SignedStoryHeader from './SignedStoryHeader.jsx';
 import { useSignedConfig, fill } from './trial.js';
 import './signed-stories.css';
+import './signed-reader.css';
 
-// First page of the trial site: no account, two choices.
+// First page of the trial site: no account. The signed example is visible at once, with two choices.
 export default function SignedStoryWelcome() {
   const { lang, t, setLanguage } = useUiLanguage();
   const config = useSignedConfig();
@@ -14,26 +15,28 @@ export default function SignedStoryWelcome() {
   return <div className="app iris-page iris-welcome">
     <SignedStoryHeader t={t} lang={lang} setLanguage={setLanguage}/>
     <main>
-      <p className="eyebrow">{t('iris.prototype')}</p>
-      <h1>{t('iris.start.title')}</h1>
-      <p className="intro">{t('iris.start.intro')}</p>
-      <div className="iris-choices">
-        <section className="panel" aria-labelledby="iris-start-example">
-          <h2 id="iris-start-example">{t('iris.start.example')}</h2>
-          <p>{t('iris.start.exampleHelp')}</p>
-          <a className="primary" href="/iris5/example">{t('iris.start.example')}</a>
-        </section>
-        <section className="panel" aria-labelledby="iris-start-own">
-          <h2 id="iris-start-own">{t('iris.start.own')}</h2>
-          <p>{t('iris.start.ownHelp')}</p>
-          <a className="primary" href="/iris5">{t('iris.start.own')}</a>
-        </section>
+      <div className="iris-hero">
+        <div className="iris-hero-text">
+          <p className="eyebrow">{t('iris.prototype')}</p>
+          <h1>{t('iris.start.title')}</h1>
+          <p className="intro">{t('iris.start.intro')}</p>
+          <div className="iris-hero-actions">
+            <a className="primary iris-cta" href="/iris5/example">{t('iris.start.example')}</a>
+            <a className="secondary" href="/iris5">{t('iris.start.own')}</a>
+          </div>
+          {trial && <details className="iris-details">
+            <summary>{fill(t('iris.start.line'), trial.limits)} <span className="iris-details-label">{t('iris.start.details')}</span></summary>
+            <p>{t('iris.trial.retentionNotice')}</p>
+            <p>{fill(t('iris.start.limits'), trial.limits)}</p>
+            {!trial.analysis && <p>{t('iris.start.noKey')}</p>}
+            <p>{t('iris.start.exampleHelp')}</p>
+          </details>}
+        </div>
+        <figure className="iris-hero-video">
+          <video className="iris-video" src="/api/iris5/example/video#t=1.2" controls muted playsInline preload="metadata" aria-label={t('iris.start.videoLabel')}/>
+          <figcaption>{t('iris.reader.avatar')}</figcaption>
+        </figure>
       </div>
-      {trial && <section className="notice" aria-label={t('iris.trial.localOnly')}>
-        <p>{t('iris.trial.retentionNotice')}</p>
-        <p>{fill(t('iris.start.limits'), trial.limits)}</p>
-        {!trial.analysis && <p>{t('iris.start.noKey')}</p>}
-      </section>}
     </main>
     <footer>{t('iris.prototype')} · ASL · {trial ? t('iris.trial.localOnly') : t('iris.localOnly')}</footer>
   </div>;

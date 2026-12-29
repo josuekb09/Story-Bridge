@@ -97,6 +97,15 @@ export default function SignedStoryPage() {
       {config?.trial && <p className="notice" data-testid="iris-retention">{t('iris.trial.retentionNotice')}</p>}
       <ol className="iris-steps" aria-label={t('iris.steps')}><li>{t('iris.stepVideo')}</li><li>{t('iris.stepAnalysis')}</li><li>{t('iris.stepReview')}</li></ol>
       <p role="status" aria-live="polite" aria-atomic="true" data-testid="iris-state">{t(`iris.state.${phase}`)}</p>
+      {['localUpload', 'uploading', 'analyzing'].includes(phase) && <section className="iris-progress" aria-labelledby="iris-progress-title">
+        <h2 id="iris-progress-title">{t('iris.progress.title')}</h2>
+        <ol>{['send', 'read', 'check'].map((step, index) => {
+          const current = phase === 'analyzing' ? 1 : 0;
+          const state = index < current ? 'done' : index === current ? 'now' : 'next';
+          return <li key={step} className={`iris-step-${state}`} aria-current={state === 'now' ? 'step' : undefined}><span className="iris-step-mark" aria-hidden="true">{state === 'done' ? '✓' : index + 1}</span><span>{t(`iris.progress.${step}`)}<small>{t(`iris.progress.${state}`)}</small></span></li>;
+        })}</ol>
+        <p>{t('iris.progress.minute')}</p>
+      </section>}
       {shown && <div className="notice" role="alert"><p>{t(errorKey) === errorKey ? t('iris.error.LOCAL_ERROR') : t(errorKey)}</p>{offerExample(shown) && <p>{t('iris.limitOffer')} <a href="/iris5/example">{t('iris.start.example')}</a></p>}{draft && draft.phase !== 'ready' && <button className="secondary" disabled={busy} onClick={() => perform(async () => setDraft(await signedApi(`/drafts/${draft.id}`)))}>{t('iris.checkStatus')}</button>}</div>}
       {deletion && <section className="notice" aria-live="polite"><p>{t(`iris.deletion.${deletion.remoteDeletion}`)}</p><p>{t('iris.retention')}</p>{['failed', 'partial'].includes(deletion.remoteDeletion) && <button className="secondary" disabled={busy} onClick={() => perform(async () => { const result = await signedApi(`/drafts/${deletion.id}`, { method: 'DELETE' }); setDeletion({ id: deletion.id, ...result }); })}>{t('iris.retryDeletion')}</button>}</section>}
       {!draft && <SignedStoryCapture t={t} onFile={choose} onError={setError} disabled={busy}/>}

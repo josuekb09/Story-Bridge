@@ -23,8 +23,11 @@ let example;
 export function exampleStory() {
   if (!example) {
     const data = JSON.parse(fs.readFileSync(path.join(here, 'example', 'example.json'), 'utf8'));
-    example = { id: 'example', version: 'example', example: true, signer: 'avatar', displayName: '', withText: true, signedLanguage: 'asl', source: 'en',
-      translations: false, passages: passages(data), ...changedPassages(data) };
+    // Only the stored example shows what IRIS 5 read beside the corrected text. A visitor's shared story never does.
+    const machine = new Map(data.machine.map(part => [part.key, part.text]));
+    example = { id: 'example', version: 'example', example: true, signer: 'avatar', checkedBy: 'team', displayName: '', withText: true, signedLanguage: 'asl', source: 'en',
+      translations: false, passages: passages(data), ...changedPassages(data), highlight: data.highlight,
+      pairs: data.edited.map(part => ({ key: part.key, read: part.sourceKeys.map(key => machine.get(key)).join(' '), says: part.text })) };
   }
   return example;
 }
