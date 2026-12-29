@@ -1,0 +1,38 @@
+{
+  "home": {
+    "lcpMs": 3768,
+    "cls": 0,
+    "lcpElement": "is-active",
+    "jsKB": 186,
+    "cssKB": 21,
+    "fontKB": 257,
+    "imageKB": 105
+  },
+  "discover": {
+    "lcpMs": 3812,
+    "cls": 0.006,
+    "lcpElement": "post-title",
+    "jsKB": 180,
+    "cssKB": 16,
+    "fontKB": 199,
+    "imageKB": 207
+  },
+  "story": {
+    "lcpMs": 4740,
+    "cls": 0,
+    "lcpElement": "post-image-content",
+    "jsKB": 197,
+    "cssKB": 24,
+    "fontKB": 199,
+    "imageKB": 35
+  },
+  "cultures": {
+    "lcpMs": 4776,
+    "cls": 0,
+    "lcpElement": "IMG",
+    "jsKB": 184,
+    "cssKB": 16,
+    "fontKB": 115,
+    "imageKB": 642
+  }
+}
