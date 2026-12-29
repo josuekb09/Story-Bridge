@@ -4,6 +4,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import net from 'node:net';
 import express from 'express';
 import { createSignedStore } from './store.js';
 import { createSignedService } from './service.js';
@@ -21,6 +22,19 @@ export function demoSettings(env = {}) {
   };
 }
 
+// The visitor's address, for the limits. On Render every public request passes Cloudflare, which sets
+// CF-Connecting-IP and refuses (403, error 1000) a public request that already carries it; X-Forwarded-For
+// is appended to, so its entries can be forged. Render sets RENDER=true at runtime. Anywhere else no header
+// is believed: the connection's own address is used. https://render.com/articles/host-pocketbase-on-render
+export function clientAddress(env = {}) {
+  const socket = req => String(req.socket?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+  if (env.RENDER !== 'true') return socket;
+  return req => {
+    const value = String(req.get('cf-connecting-ip') || '').trim();
+    return net.isIP(value) ? value.toLowerCase() : `socket:${socket(req)}`;
+  };
+}
+
 export function createDemo({ env = process.env, dist, dataDir, run, commit = 'unknown', now = Date.now, sleep } = {}) {
   const settings = demoSettings(env);
   const key = String(env.SIGN_SPEAK_API_KEY || '').trim();
@@ -31,9 +45,9 @@ export function createDemo({ env = process.env, dist, dataDir, run, commit = 'un
   const service = createSignedService({ store, run, deleteRemoteAfterAnalysis: true, ...(sleep ? { sleep } : {}) });
   const reader = createSignedReader({ store }); // reader translations stay off on the trial site
   const salt = crypto.randomBytes(32);
-  const visitor = req => crypto.createHash('sha256').update(salt).update(String(req.ip || '')).digest('hex').slice(0, 32);
+  const address = clientAddress(env);
+  const visitor = req => crypto.createHash('sha256').update(salt).update(address(req)).digest('hex').slice(0, 32);
   const app = express();
-  app.set('trust proxy', whole(env.IRIS5_TRUST_PROXY, 1));
   app.use((_req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
   app.get('/robots.txt', (_req, res) => res.type('text/plain').set('Cache-Control', 'no-store').send('User-agent: *\nDisallow: /\n'));
   app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').json({ ok: true, commit, analysis: provider ? 'available' : 'no_key' }));

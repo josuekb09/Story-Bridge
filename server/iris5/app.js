@@ -14,7 +14,9 @@ export function createSignedApp(service, { reader = createSignedReader({ store: 
       'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()', 'Content-Security-Policy': contentSecurityPolicy({ authMode: 'legacy' }) });
     const origin = req.get('origin');
     if (exposure === 'public') {
-      if (origin && origin !== `${req.protocol}://${req.get('host')}`) return res.sendStatus(403);
+      // Same site only. Compared by host: behind Render's proxies the scheme seen here is http.
+      let host = null; try { host = origin ? new URL(origin).host : null; } catch { host = ''; }
+      if (origin && host !== req.get('host')) return res.sendStatus(403);
       return next();
     }
     if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) || !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.get('host') || '')) return res.sendStatus(403);

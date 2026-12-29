@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { createDemo, DAY } from '../server/iris5/demo.js';
+import { createDemo, DAY, clientAddress } from '../server/iris5/demo.js';
 import { createSignedStore } from '../server/iris5/store.js';
 import { createSignedService, CONSENT_VERSION } from '../server/iris5/service.js';
 import { createSignedReader, changedPassages, exampleStory, EXAMPLE_VIDEO } from '../server/iris5/reader.js';
@@ -45,6 +45,8 @@ async function site(t, { env = {}, run, dir, now } = {}) {
   const dist = path.join(dir, 'dist'); await fs.mkdir(path.join(dist, 'assets'), { recursive: true });
   await fs.writeFile(path.join(dist, 'index.html'), '<!doctype html><html><head><title>t</title></head><body><div id="root"></div></body></html>');
   await fs.writeFile(path.join(dist, 'assets', 'app.js'), 'console.log(1)');
+  // As on Render unless a test says otherwise: RENDER=true is set by Render at runtime.
+  env = { RENDER: 'true', ...env };
   const demo = createDemo({ env, dist, dataDir: path.join(dir, 'state'), run, commit: 'abc123', now, sleep: async () => {} });
   await demo.start({ every: 3600_000 });
   // Port 0, every interface: the trial site is the one server that accepts outside visitors.
@@ -54,7 +56,7 @@ async function site(t, { env = {}, run, dir, now } = {}) {
   const origin = `http://127.0.0.1:${server.address().port}`;
   async function call(method, resource, { body, owner, headers = {}, ip } = {}) {
     const form = body instanceof FormData;
-    const response = await fetch(`${origin}${resource}`, { method, redirect: 'manual', headers: { ...(owner ? { 'x-owner-token': owner } : {}), ...(ip ? { 'x-forwarded-for': ip } : {}), ...(body && !form ? { 'content-type': 'application/json' } : {}), ...headers }, ...(body ? { body: form ? body : JSON.stringify(body) } : {}) });
+    const response = await fetch(`${origin}${resource}`, { method, redirect: 'manual', headers: { ...(owner ? { 'x-owner-token': owner } : {}), ...(ip ? { 'cf-connecting-ip': ip } : {}), ...(body && !form ? { 'content-type': 'application/json' } : {}), ...headers }, ...(body ? { body: form ? body : JSON.stringify(body) } : {}) });
     const text = await response.text(); let data; try { data = JSON.parse(text); } catch { data = text; }
     return { status: response.status, data, headers: response.headers };
   }
@@ -319,4 +321,73 @@ test('iris5 trial site code never loads the Story Bridge database, accounts or s
   for (const file of files) assert.ok(!/^server\/(index|start|dev|account-routes|supabase-store|file-account-store|store|conversations|messages|reactions|notifications|resilience|public-snapshot)\.js$/.test(file), file);
   const launcher = await fs.readFile('scripts/iris5-demo.mjs', 'utf8');
   assert.ok(!/['"`]\.env|parseEnv|dotenv/.test(launcher));
+});
+
+test('iris5 visitor address: CF-Connecting-IP on Render only, never X-Forwarded-For, never a header elsewhere', () => {
+  const request = (headers, remoteAddress = '10.0.0.5') => ({ socket: { remoteAddress }, get: name => headers[name.toLowerCase()] });
+  const render = clientAddress({ RENDER: 'true' }), local = clientAddress({});
+  assert.equal(render(request({ 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '198.51.100.1, 10.0.0.9' })), '203.0.113.7');
+  assert.equal(render(request({ 'cf-connecting-ip': '2001:DB8::1' })), '2001:db8::1');
+  assert.equal(render(request({ 'cf-connecting-ip': 'not an address', 'x-forwarded-for': '198.51.100.1' })), 'socket:10.0.0.5');
+  assert.equal(render(request({ 'x-forwarded-for': '198.51.100.1', 'true-client-ip': '198.51.100.2' })), 'socket:10.0.0.5');
+  assert.equal(local(request({ 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '198.51.100.1' }, '::ffff:127.0.0.1')), '127.0.0.1');
+});
+
+test('iris5 two visitors behind the same Render proxy never share one limit', async t => {
+  const provider = fakeProvider();
+  const s = await site(t, { env: { IRIS5_VISITOR_DAILY: '1' }, run: provider.run });
+  // Same socket (the proxy) and the same X-Forwarded-For last hop, as Render's load balancer forwards them.
+  for (const [index, ip] of ['203.0.113.10', '198.51.100.20'].entries()) {
+    const owner = token(`proxy-${index}`), draft = await s.draft(owner, `proxy${index}`, ip);
+    const started = await s.call('POST', `/api/iris5/drafts/${draft.id}/analyze`, { owner, headers: { ...consent, 'x-forwarded-for': '10.1.1.1' }, ip });
+    assert.equal(started.status, 202); await s.demo.service.idle();
+    assert.equal((await s.call('GET', `/api/iris5/drafts/${draft.id}`, { owner })).data.phase, 'ready');
+  }
+  assert.equal(provider.counts.recognize, 2);
+});
+
+test('iris5 false address headers cannot bypass the visitor limit, on Render or elsewhere', async t => {
+  for (const env of [{ RENDER: 'true' }, { RENDER: '' }]) {
+    const provider = fakeProvider();
+    const s = await site(t, { env: { ...env, IRIS5_VISITOR_DAILY: '1' }, run: provider.run });
+    for (let index = 0; index < 3; index++) {
+      const owner = token(`forge-${env.RENDER}-${index}`);
+      // Cloudflare refuses a public request that brings its own CF-Connecting-IP, so on Render it stays the real one.
+      const real = env.RENDER ? { 'cf-connecting-ip': '203.0.113.50' } : {};
+      const forged = { 'x-forwarded-for': `198.51.100.${index + 1}`, 'true-client-ip': `198.51.100.${index + 1}`, 'x-real-ip': `198.51.100.${index + 1}`, ...(env.RENDER ? {} : { 'cf-connecting-ip': `198.51.100.${index + 1}` }) };
+      const form = new FormData(); form.append('video', new Blob([video(2, `forge${env.RENDER}${index}`)]), 'clip.mp4');
+      const created = await s.call('POST', '/api/iris5/drafts', { body: form, owner, headers: { ...consent, ...real, ...forged } });
+      assert.equal(created.status, 201);
+      await s.call('POST', `/api/iris5/drafts/${created.data.id}/analyze`, { owner, headers: { ...consent, ...real, ...forged } }); await s.demo.service.idle();
+      const row = (await s.call('GET', `/api/iris5/drafts/${created.data.id}`, { owner })).data;
+      assert.equal(row.errorCode ?? null, index === 0 ? null : 'VISITOR_LIMIT');
+    }
+    assert.equal(provider.counts.recognize, 1);
+  }
+});
+
+test('iris5 example pairs show what IRIS 5 read; a visitor story never exposes machine text to readers', async t => {
+  const { diffWords } = await import('../src/iris5/word-diff.js');
+  const { left, right } = diffWords('Then we ask why people who sign should have the same place.', 'Then we asked why people who sign should not have the same place.');
+  assert.deepEqual(left.filter(word => word.changed).map(word => word.text), ['ask']);
+  assert.deepEqual(right.filter(word => word.changed).map(word => word.text), ['asked', 'not']);
+  assert.equal(left.map(word => word.text).join(' '), 'Then we ask why people who sign should have the same place.');
+  assert.deepEqual(diffWords('Same words.', 'same words').right.filter(word => word.changed), []);
+  const data = JSON.parse(await fs.readFile('server/iris5/example/example.json', 'utf8'));
+  const story = exampleStory();
+  assert.equal(story.checkedBy, 'team'); assert.equal(story.highlight, 'm3');
+  assert.deepEqual(story.pairs.map(pair => pair.read), data.machine.map(part => part.text));
+  assert.deepEqual(story.pairs.map(pair => pair.says), data.edited.map(part => part.text));
+  assert.ok(story.pairs.find(pair => pair.key === 'm3').read.includes('should have'));
+  const dir = await folder(); t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const store = createSignedStore({ data: path.join(dir, 'data'), videos: path.join(dir, 'videos') });
+  const row = await seedReader(store), service = createSignedService({ store, run: () => assert.fail('no provider') }), reader = createSignedReader({ store });
+  await service.approve(row.id, readerOwner, 1);
+  await reader.share(row.id, readerOwner, { revision: 1, confirm: true, displayName: '', content: 'video_text' });
+  const view = await reader.get(row.id);
+  for (const key of ['pairs', 'highlight', 'checkedBy', 'machine', 'machineText']) assert.equal(view[key], undefined, key);
+  assert.ok(!JSON.stringify(view).includes('PRIVATE_MACHINE'));
+  // The author still has both.
+  const own = await service.get(row.id, readerOwner);
+  assert.ok(own.machine.every(part => part.text.startsWith('PRIVATE_MACHINE'))); assert.equal(own.edited[0].text, 'Hello.');
 });
