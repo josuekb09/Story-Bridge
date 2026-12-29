@@ -35,13 +35,17 @@ Service **séparé** et gratuit, pour le jury. Il ne remplace pas `story-bridge.
 | Nom | Valeur | Rôle |
 | --- | --- | --- |
 | `SIGN_SPEAK_API_KEY` | clé `s8k_sk_…`, marquée secrète | Sans elle, l’exemple et le partage « vidéo seule » marchent ; l’analyse affiche qu’elle est désactivée. |
-| `IRIS5_VISITOR_DAILY` | `3` | Analyses par jour et par visiteur (adresse IP, jamais stockée en clair). |
+| `IRIS5_VISITOR_DAILY` | `3` | Analyses par jour et par visiteur (adresse IP, jamais stockée en clair ; voir ci-dessous). |
 | `IRIS5_DAILY` | `20` | Analyses par jour UTC pour tout le site. |
 | `IRIS5_TOTAL` | `80` | Analyses au total depuis le dernier démarrage. |
 
 `PORT` est fourni par Render. Ne pas ajouter les variables Supabase, Resend, OpenAI ou Nebius : ce service ne les lit pas.
 
 **Clé dédiée recommandée.** Le serveur supprime, toutes les heures, les fichiers d’entrée de plus de 24 heures visibles avec sa clé : c’est ce qui rattrape les fichiers dont la trace locale a été effacée par un redémarrage. Créez donc une clé réservée au site d’essai et, dans Sign-Speak, donnez-lui un quota en secondes d’entrée (par exemple 2 400 s, soit 80 vidéos de 30 s). Ce quota est la seule limite qui survit à un redémarrage.
+
+## Adresse du visiteur
+
+Sur Render, chaque requête publique passe par Cloudflare puis par l’équilibreur de Render. Le serveur lit l’adresse dans `CF-Connecting-IP`, comme le recommande [l’article officiel de Render](https://render.com/articles/host-pocketbase-on-render) : Cloudflare pose cet en-tête et refuse (403, erreur 1000) une requête publique qui l’apporte déjà. `X-Forwarded-For` n’est jamais lu : Cloudflare le complète au lieu de le remplacer, donc ses entrées peuvent être inventées, et sa dernière entrée peut être un proxy commun à tous. Ce comportement s’active seulement avec `RENDER=true`, que Render pose toujours ; ailleurs, aucun en-tête n’est cru et l’adresse de la connexion sert. Une valeur qui n’est pas une adresse IP est ignorée. Ne pas appeler ce service par le réseau privé Render, où l’en-tête n’est pas contrôlé.
 
 ## Limites à connaître
 
