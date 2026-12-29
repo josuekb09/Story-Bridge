@@ -16,7 +16,10 @@ const machineDraftKeys = [
   'policy.navLabel', 'policy.guidelines', 'policy.terms', 'policy.privacy',
   'audience.public', 'audience.publicDescription', 'audience.members', 'audience.membersDescription', 'audience.private', 'audience.privateDescription',
   'audience.heading', 'audience.whoCanSee', 'audience.pending', 'audience.aiUnavailable',
+  'ui.home', 'ui.write', 'ui.saved', 'ui.save', 'ui.back', 'ui.skip', 'ui.comment', 'ui.showMore', 'ui.loading', 'ui.retry', 'ui.translationHelp', 'signin.to.react', 'signin.to.comment', 'signin.to.answer', 'reactions.like', 'messages.title',
 ];
+// The words on every story card and in the menus are drafted in every language, although the rest of their family is not.
+const CARD_KEYS = ['reactions.like', 'reactions.thanks', 'reactions.learned', 'reactions.my_culture', 'reactions.label', 'messages.title', 'messages.none', 'messages.write', 'messages.send', 'messages.signIn', 'messages.reply', 'messages.author', 'notify.open', 'dm.title'];
 test('language codes are unique and machine locales draft all current UI keys', () => {
   const codes = LANGUAGES.map(language => language.code);
   assert.equal(new Set(codes).size, codes.length);
@@ -25,7 +28,7 @@ test('language codes are unique and machine locales draft all current UI keys', 
     const locale = readLocale(language.code);
     const fallbackOnlyKeys = language.uiStatus === 'reviewed' ? [] : ['readIn', 'readLanguagePicker', 'translationUnavailable', 'tryAgain'];
     // New text under "nebius.", "reactions.", "notify.", "messages.", "card.", "answer.", "check.", "ask." and "visit." is written in English and French only; other languages show English until a speaker writes it.
-    const expectedKeys = Object.keys(english).filter(key => !fallbackOnlyKeys.includes(key) && (language.uiStatus === 'reviewed' || !/^(nebius|reactions|notify|messages|contact|dm|card|answer|check|ask|visit)\./.test(key)));
+    const expectedKeys = Object.keys(english).filter(key => !fallbackOnlyKeys.includes(key) && (CARD_KEYS.includes(key) || language.uiStatus === 'reviewed' || !/^(nebius|reactions|notify|messages|contact|dm|card|answer|check|ask|visit)\./.test(key)));
     assert.deepEqual(Object.keys(locale).sort(), expectedKeys.sort(), `${language.code} keys`);
     for (const [key, value] of Object.entries(locale)) assert.ok(String(value).trim(), `${language.code}.${key} is empty`);
     if (language.uiStatus === 'machine') {
