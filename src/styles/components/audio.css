@@ -1,0 +1,6 @@
+.audio-player{min-width:0}
+.audio-tools{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s2);margin-top:var(--s1)}
+.audio-tools label{display:flex;flex:1 1 220px;align-items:center;gap:var(--s1);min-width:0;color:var(--ink-soft);font-size:var(--t-s);font-weight:400}
+.audio-tools label:last-child{flex:0 1 auto}
+.audio-tools input{flex:1;width:100%}
+.audio-tools select{width:auto}
