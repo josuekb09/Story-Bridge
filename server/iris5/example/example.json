@@ -1,0 +1,99 @@
+{
+  "note": "Real Sign-Speak output, made once by scripts/iris5-make-example.mjs on 2026-12-29. Signer: Sign-Speak avatar default-female (slg.3.md), not a person. Machine text: iris.5.glance on this exact file. Approved text: the script the avatar was generated from, written by the Story Bridge team.",
+  "signer": "avatar",
+  "generation": {
+    "model": "slg.3.md",
+    "avatar": "default-female",
+    "durationSeconds": 17.875,
+    "script": "Hello. This is an avatar, not a person. Story Bridge began as a place for written stories. Then we asked why people who sign should not have the same place. Here, the signed video is the original. The storyteller corrects the words and decides who can see them."
+  },
+  "recognition": {
+    "model": "iris.5.glance",
+    "text": "Hello, this is a narrator, not one person's story. The bridge starts at the same place for writers. Then we ask why people who sign should have the same place. Here is where the sign video starts. The storyteller chooses the appropriate words and decides what you can see."
+  },
+  "video": {
+    "mime": "video/mp4",
+    "bytes": 1386918,
+    "sha256": "435063194645d7465092c671477fefca522312f411e13ef0b02c2c2b68ffe3bf",
+    "seconds": 17.875
+  },
+  "machine": [
+    {
+      "key": "m1",
+      "start": 0.3,
+      "end": 3.333,
+      "text": "Hello, this is a narrator, not one person's story."
+    },
+    {
+      "key": "m2",
+      "start": 3.5,
+      "end": 6,
+      "text": "The bridge starts at the same place for writers."
+    },
+    {
+      "key": "m3",
+      "start": 6.167,
+      "end": 10.667,
+      "text": "Then we ask why people who sign should have the same place."
+    },
+    {
+      "key": "m4",
+      "start": 10.967,
+      "end": 13.467,
+      "text": "Here is where the sign video starts."
+    },
+    {
+      "key": "m5",
+      "start": 13.767,
+      "end": 17.733,
+      "text": "The storyteller chooses the appropriate words and decides what you can see."
+    }
+  ],
+  "edited": [
+    {
+      "key": "m1",
+      "sourceKeys": [
+        "m1"
+      ],
+      "start": 0.3,
+      "end": 3.333,
+      "text": "Hello. This is an avatar, not a person."
+    },
+    {
+      "key": "m2",
+      "sourceKeys": [
+        "m2"
+      ],
+      "start": 3.5,
+      "end": 6,
+      "text": "Story Bridge began as a place for written stories."
+    },
+    {
+      "key": "m3",
+      "sourceKeys": [
+        "m3"
+      ],
+      "start": 6.167,
+      "end": 10.667,
+      "text": "Then we asked why people who sign should not have the same place."
+    },
+    {
+      "key": "m4",
+      "sourceKeys": [
+        "m4"
+      ],
+      "start": 10.967,
+      "end": 13.467,
+      "text": "Here, the signed video is the original."
+    },
+    {
+      "key": "m5",
+      "sourceKeys": [
+        "m5"
+      ],
+      "start": 13.767,
+      "end": 17.733,
+      "text": "The storyteller corrects the words and decides who can see them."
+    }
+  ]
+}
