@@ -1,0 +1,18 @@
+/* Signing in, and the first questions to a new member. */
+.app .signin{width:min(100%,960px)}
+.signin-layout{display:grid;gap:var(--s4);align-items:center}
+.signin-intro p{color:var(--ink-soft)}
+.account-card{width:100%;max-width:440px;min-width:0;padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface)}
+.account-card h2{margin-bottom:var(--s2)}
+.account-card>.primary,.account-card>.secondary,.auth-form .primary{width:100%}
+.account-card .form{padding:0;border:0}
+.signin-reason{padding:var(--s1h) var(--s2);border-inline-start:4px solid var(--sun);border-radius:var(--r-s);background:var(--mist);font-weight:600}
+.auth-divider{display:flex;align-items:center;gap:var(--s1h);margin:var(--s2) 0;color:var(--ink-soft)}
+.auth-divider::before,.auth-divider::after{flex:1;height:1px;background:var(--line);content:""}
+.otp-digits{display:flex;gap:var(--s1)}
+.app .otp-digits input{flex:1 1 0;min-width:0;max-width:52px;padding:var(--s1) 0;font-size:var(--t-xl);text-align:center}
+.legal-links{margin:var(--s2) 0 0;color:var(--ink-soft)}
+.legal-links a{display:inline-flex;align-items:center;min-height:var(--tap)}
+/* On a phone the form comes first; the title stays for screen readers. */
+@media(max-width:899px){.signin-intro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.account-card{justify-self:center}}
+@media(min-width:900px){.signin-layout{grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:var(--s6)}}
