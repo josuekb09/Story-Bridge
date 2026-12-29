@@ -26,7 +26,7 @@ const reader = createSignedReader({ store, translations: true, translate: async 
 const service = createSignedService({ store, run: () => assert.fail('Sign-Speak forbidden in this offline test') });
 const app = createSignedApp(service, { reader });
 app.use(express.static(path.resolve('dist'), { index: false }));
-app.get(/^\/iris5(?:\/read\/[a-f0-9-]+)?\/?$/, (_req, res) => res.sendFile(path.resolve('dist/index.html')));
+app.get(/^\/iris5(?:\/read\/[a-f0-9-]+(?:\/[a-f0-9-]+)?)?\/?$/, (_req, res) => res.sendFile(path.resolve('dist/index.html')));
 const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const check = name => { checks.push(name); console.log(`PASS ${name}`); };
@@ -52,6 +52,11 @@ try {
   await author.getByRole('radio', { name: /^Video and my approved text/ }).check();
   await author.getByRole('button', { name: 'Make readable', exact: true }).click();
   await author.getByRole('link', { name: 'Open the reading page' }).waitFor();
+  // Each share has its own address; the address without a version stays unavailable.
+  const link = await author.locator('.iris-share-link code').textContent();
+  assert.match(link, new RegExp(`/iris5/read/${row.id}/[a-f0-9-]{36}$`));
+  await page.reload(); await page.getByText('This story is not available for reading.', { exact: false }).waitFor();
+  await page.goto(link);
   await page.locator('video').waitFor(); await page.locator('.iris-reader-passages li').first().waitFor();
   assert.equal(await page.locator('body').textContent().then(text => text.includes('PRIVATE_MACHINE')), false);
   assert.equal(await page.locator('.iris-reader-passages li').count(), 2);
@@ -111,11 +116,11 @@ try {
   await page.evaluate(() => { document.documentElement.style.zoom = ''; });
   check('french_360px_200_percent_keyboard_focus_reduced_motion');
 
-  const published = await reader.get(row.id);
+  const published = await reader.get(row.id, link.split('/').at(-1));
   await author.getByRole('button', { name: 'Withdraw from reading', exact: true }).click();
   await page.getByText('Cette histoire n’est pas disponible à la lecture.', { exact: false }).waitFor();
   assert.equal(await page.locator('video').count(), 0); assert.equal(await page.locator('.iris-reader-passages').count(), 0);
-  assert.equal((await outsider.request.get(`${origin}/api/iris5/reading/${row.id}/video?version=${published.version}`)).status(), 404);
+  assert.equal((await outsider.request.get(`${origin}/api/iris5/reading/${row.id}/${published.version}/video`)).status(), 404);
   await author.locator('textarea').first().fill('Corrected after withdrawal.');
   await author.getByRole('button', { name: 'Save my corrections', exact: true }).click();
   await author.getByText('Saved on this computer.', { exact: true }).waitFor();
@@ -124,6 +129,13 @@ try {
   assert.equal((await outsider.request.get(`${origin}/api/iris5/reading/${row.id}`)).status(), 404);
   await author.getByRole('radio', { name: /^Video and my approved text/ }).check();
   await author.getByRole('button', { name: 'Make readable', exact: true }).click();
+  // Shared again: the reader left open on the old address stays unavailable; the new address shows the new text.
+  const again = await author.locator('.iris-share-link code').textContent();
+  assert.notEqual(again, link);
+  await page.waitForTimeout(2000);
+  await page.getByText('Cette histoire n’est pas disponible à la lecture.', { exact: false }).waitFor();
+  assert.equal(await page.locator('video').count(), 0, 'the old address came back to life');
+  await page.goto(again);
   await page.getByText('Corrected after withdrawal.', { exact: true }).waitFor();
   await page.getByLabel('Langue du texte', { exact: true }).selectOption('fr');
   await page.getByText('SYNTHETIC fr: Corrected after withdrawal.', { exact: true }).waitFor();

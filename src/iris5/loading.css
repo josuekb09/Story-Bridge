@@ -1,0 +1,6 @@
+/* Waiting for the page's settings and language: a neutral sign, no text in the wrong language. */
+.iris-loading{min-height:60vh;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;font-family:Inter,Arial,sans-serif;color:#1F4D3A}
+.iris-spinner{width:32px;height:32px;border-radius:50%;border:4px solid #D9E6DF;border-top-color:#1F4D3A;animation:iris-spin 1s linear infinite}
+@keyframes iris-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.iris-spinner{animation:none}}
+.iris-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

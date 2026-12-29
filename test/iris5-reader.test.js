@@ -33,7 +33,7 @@ test('iris5 reader denies draft and merely approved story, text, translations an
   const s = await setup(t);
   for (const approved of [false, true]) {
     if (approved) await s.service.approve(s.id, readerOwner, 1);
-    for (const suffix of ['', '/video', '/video?version=guessed']) assert.equal((await s.call('GET', `/reading/${s.id}${suffix}`)).status, 404);
+    for (const suffix of ['', '/video', '/video?version=guessed', '/00000000-0000-4000-8000-000000000000', '/00000000-0000-4000-8000-000000000000/video']) assert.equal((await s.call('GET', `/reading/${s.id}${suffix}`)).status, 404);
     assert.equal((await s.call('POST', `/reading/${s.id}/translation`, { version: 'guessed', target: 'fr' })).status, 404);
   }
   assert.equal(s.calls.length, 0);
@@ -46,13 +46,16 @@ test('iris5 sharing needs the owner, current approval and explicit summary agree
   await s.service.approve(s.id, readerOwner, 1);
   assert.equal((await s.call('POST', `/drafts/${s.id}/share`, { ...body, confirm: false }, readerOwner)).status, 400);
   assert.equal((await s.call('POST', `/drafts/${s.id}/share`, { ...body, revision: 0 }, readerOwner)).status, 409);
-  assert.equal((await s.call('POST', `/drafts/${s.id}/share`, body, readerOwner)).status, 200);
-  const result = await s.call('GET', `/reading/${s.id}`);
+  const shared = await s.call('POST', `/drafts/${s.id}/share`, body, readerOwner);
+  assert.equal(shared.status, 200);
+  const result = await s.call('GET', `/reading/${s.id}/${shared.data.publication.version}`);
   assert.equal(result.status, 200); assert.equal(result.headers.get('cache-control'), 'private, no-store');
   assert.deepEqual(result.data.passages.map(x => x.text), s.row.edited.map(x => x.text));
   assert.ok(!JSON.stringify(result.data).includes('PRIVATE_MACHINE'));
   for (const key of ['machine', 'machineText', 'ownerHash', 'remote', 'sourceKeys']) assert.ok(!JSON.stringify(result.data).includes(key));
-  assert.equal((await s.call('GET', `/reading/${s.id}/video?version=${result.data.version}`)).status, 200);
+  assert.equal((await s.call('GET', `/reading/${s.id}/${result.data.version}/video`)).status, 200);
+  // Only the exact address of this share works: no version, or the old ?version= form, is not available.
+  for (const suffix of ['', `/video?version=${result.data.version}`]) assert.equal((await s.call('GET', `/reading/${s.id}${suffix}`)).status, 404);
   assert.equal((await s.call('GET', `/drafts/${s.id}`, null, 'd'.repeat(64))).status, 404);
 });
 test('iris5 withdrawal immediately denies direct text, video, cached translation and old links after sharing again', async t => {
@@ -60,19 +63,46 @@ test('iris5 withdrawal immediately denies direct text, video, cached translation
   await s.reader.translation(s.id, { version: publication.version, target: 'fr' });
   assert.equal((await s.call('POST', `/drafts/${s.id}/withdraw`, {}, 'd'.repeat(64))).status, 404);
   await s.reader.withdraw(s.id, readerOwner);
-  assert.equal((await s.call('GET', `/reading/${s.id}`)).status, 404);
-  assert.equal((await s.call('GET', `/reading/${s.id}/video?version=${publication.version}`)).status, 404);
+  assert.equal((await s.call('GET', `/reading/${s.id}/${publication.version}`)).status, 404);
+  assert.equal((await s.call('GET', `/reading/${s.id}/${publication.version}/video`)).status, 404);
   assert.equal((await s.call('POST', `/reading/${s.id}/translation`, { version: publication.version, target: 'fr' })).status, 404);
-  await s.share(); assert.equal((await s.call('GET', `/reading/${s.id}/video?version=${publication.version}`)).status, 404);
+  await s.share(); assert.equal((await s.call('GET', `/reading/${s.id}/${publication.version}/video`)).status, 404);
+});
+test('iris5 every share has its own address: share, withdraw, share again leaves the first link dead forever', async t => {
+  const s = await setup(t);
+  const first = (await s.share()).publication;
+  assert.equal((await s.call('GET', `/reading/${s.id}/${first.version}`)).status, 200);
+  assert.equal((await s.call('GET', `/reading/${s.id}/${first.version}/video`)).status, 200);
+  await s.reader.withdraw(s.id, readerOwner);
+  const second = (await s.share()).publication;
+  assert.notEqual(second.version, first.version);
+  // The first address stays dead: page data, video and still image (inside the data) all answer 404.
+  assert.equal((await s.call('GET', `/reading/${s.id}/${first.version}`)).status, 404);
+  assert.equal((await s.call('GET', `/reading/${s.id}/${first.version}/video`)).status, 404);
+  assert.equal((await s.call('POST', `/reading/${s.id}/translation`, { version: first.version, target: 'fr' })).status, 404);
+  // The new address works, and an address without a version never does.
+  const now = await s.call('GET', `/reading/${s.id}/${second.version}`);
+  assert.equal(now.status, 200); assert.equal(now.data.version, second.version);
+  assert.equal((await s.call('GET', `/reading/${s.id}/${second.version}/video`)).status, 200);
+  assert.equal((await s.call('GET', `/reading/${s.id}`)).status, 404);
+  // Withdrawn, then deleted: no address of this story works again.
+  await s.reader.withdraw(s.id, readerOwner);
+  assert.equal((await s.call('GET', `/reading/${s.id}/${second.version}`)).status, 404);
+  const third = (await s.share()).publication;
+  await s.service.remove(s.id, readerOwner); await s.service.idle();
+  for (const version of [first.version, second.version, third.version]) {
+    assert.equal((await s.call('GET', `/reading/${s.id}/${version}`)).status, 404);
+    assert.equal((await s.call('GET', `/reading/${s.id}/${version}/video`)).status, 404);
+  }
 });
 test('iris5 saved correction withdraws atomically, clears approval and cache, and needs both actions again', async t => {
   const s = await setup(t), { publication } = await s.share();
   await s.reader.translation(s.id, { version: publication.version, target: 'fr' });
   const changed = await s.service.edit(s.id, readerOwner, { revision: 1, segments: s.row.edited.map(p => ({ sourceKeys: p.sourceKeys, text: p.text + ' corrected' })) });
   assert.equal(changed.approvedAt, null); assert.equal(changed.publication, null); assert.deepEqual((await s.store.read(s.id)).readerTranslations, {});
-  await assert.rejects(s.reader.get(s.id), { code: 'NOT_FOUND' });
+  await assert.rejects(s.reader.get(s.id, publication.version), { code: 'NOT_FOUND' });
   await assert.rejects(s.reader.share(s.id, readerOwner, { revision: 2, displayName: '', confirm: true }), { code: 'REVISION_CONFLICT' });
-  await s.service.approve(s.id, readerOwner, 2); await assert.rejects(s.reader.get(s.id), { code: 'NOT_FOUND' });
+  await s.service.approve(s.id, readerOwner, 2); await assert.rejects(s.reader.get(s.id, publication.version), { code: 'NOT_FOUND' });
   const next = await s.share(); await s.reader.translation(s.id, { version: next.publication.version, target: 'fr' });
   assert.equal(s.calls.length, 4); assert.ok(s.calls[2].text.endsWith(' corrected'));
 });
@@ -115,14 +145,14 @@ test('iris5 withdrawal during translation suppresses late results and stops subs
 test('iris5 deletion revokes reader access and removes video locally', async t => {
   const s = await setup(t), { publication } = await s.share();
   await s.service.remove(s.id, readerOwner); await s.service.idle();
-  await assert.rejects(s.reader.get(s.id), { code: 'NOT_FOUND' });
+  await assert.rejects(s.reader.get(s.id, publication.version), { code: 'NOT_FOUND' });
   await assert.rejects(s.reader.video(s.id, publication.version), { code: 'NOT_FOUND' });
   await assert.rejects(fs.stat(s.store.videoPath(s.id)), { code: 'ENOENT' });
 });
 test('iris5 reader refuses a mismatched approval fingerprint even if publication data remains', async t => {
-  const s = await setup(t); await s.share();
+  const s = await setup(t), { publication } = await s.share();
   await s.store.update(s.id, row => ({ ...row, edited: row.edited.map(p => ({ ...p, text: 'changed outside editor' })) }));
-  await assert.rejects(s.reader.get(s.id), { code: 'NOT_FOUND' });
+  await assert.rejects(s.reader.get(s.id, publication.version), { code: 'NOT_FOUND' });
 });
 test('iris5 current passage uses exact bounds, gaps, seeking and safe timed subtitles', () => {
   const parts = [{ start: .3, end: 1, text: '<script> & first\nline' }, { start: 1.2, end: 2, text: 'second' }];
@@ -143,15 +173,15 @@ test('iris5 a shared story carries its still image inside the story only, gone a
   assert.equal(shared.status, 200); assert.equal(shared.data.publication.poster, true);
   // The author's own view says only that there is one; it never repeats the bytes.
   assert.equal((await s.call('GET', `/drafts/${s.id}`, null, readerOwner)).data.publication.poster, true);
-  const reading = await s.call('GET', `/reading/${s.id}`);
+  const reading = await s.call('GET', `/reading/${s.id}/${shared.data.publication.version}`);
   assert.equal(reading.data.poster, jpeg);
-  for (const suffix of ['/poster', `/poster?version=${reading.data.version}`]) assert.equal((await s.call('GET', `/reading/${s.id}${suffix}`)).status, 404);
+  for (const suffix of ['/poster', `/poster?version=${reading.data.version}`, `/${reading.data.version}/poster`]) assert.equal((await s.call('GET', `/reading/${s.id}${suffix}`)).status, 404);
   await s.call('POST', `/drafts/${s.id}/withdraw`, {}, readerOwner);
-  assert.equal((await s.call('GET', `/reading/${s.id}`)).status, 404);
+  assert.equal((await s.call('GET', `/reading/${s.id}/${reading.data.version}`)).status, 404);
   assert.equal((await s.store.read(s.id)).publication, null);
   // Shared again without an image: none is left over from before.
-  await s.call('POST', `/drafts/${s.id}/share`, body, readerOwner);
-  assert.equal((await s.call('GET', `/reading/${s.id}`)).data.poster, null);
+  const again = await s.call('POST', `/drafts/${s.id}/share`, body, readerOwner);
+  assert.equal((await s.call('GET', `/reading/${s.id}/${again.data.publication.version}`)).data.poster, null);
 });
 
 test('iris5 the stored example has a still image, and its spotlight speaks of text only', async t => {
@@ -162,4 +192,41 @@ test('iris5 the stored example has a still image, and its spotlight speaks of te
   assert.match(en['iris.reader.spotlight'], /no text is shared until the storyteller has checked it/);
   assert.doesNotMatch(en['iris.reader.spotlight'], /nothing is shared/);
   assert.match(fr['iris.reader.spotlight'], /aucun texte n’est partagé/);
+});
+
+test('iris5 a passage under half a second with more than 3 words is flagged, never removed; one time format everywhere', async () => {
+  const { doubtful, clock } = await import('../src/iris5/reader-timing.js');
+  assert.equal(doubtful({ start: 1, end: 1.4, text: 'one two three four' }), true);
+  assert.equal(doubtful({ start: 1, end: 1.4, text: 'one two three' }), false);
+  assert.equal(doubtful({ start: 1, end: 1.5, text: 'one two three four' }), false);
+  assert.equal(doubtful({ start: 1, end: 1.2, text: '  one   two  three   four  ' }), true);
+  assert.equal(`${clock(.3)} – ${clock(1.87)}`, '0:00.30 – 0:01.87');
+  assert.equal(clock(65.5), '1:05.50');
+  // The author and the reader write times the same way, and the flag only adds a note.
+  const review = await fs.readFile('src/iris5/SignedStoryReview.jsx', 'utf8'), reading = await fs.readFile('src/iris5/SignedStoryReader.jsx', 'utf8');
+  for (const source of [review, reading]) assert.ok(source.includes("from './reader-timing.js'") && source.includes('clock(part.start)'));
+  assert.ok(!reading.includes('toFixed(2)'));
+  assert.ok(review.includes("doubtful(part) && <p className=\"iris-flag\""));
+});
+
+test('iris5 one honest retention text, the same in the banner, the consent and the delete dialog, in English and French', async () => {
+  const en = JSON.parse(await fs.readFile('src/locales/en.json', 'utf8')), fr = JSON.parse(await fs.readFile('src/locales/fr.json', 'utf8'));
+  assert.equal(en['iris.trial.retention'], 'We delete your video, text and link from this site after 24 hours (a server restart can delete them sooner) and we ask Sign-Speak to delete its copy. Sign-Speak says copies may remain up to 14 days and results up to 30 days. Deleting cannot undo training already done.');
+  for (const [locale, facts] of [[en, ['24 hours', 'restart', '14 days', '30 days', 'training']], [fr, ['24 heures', 'redémarrage', '14 jours', '30 jours', 'entraînement']]]) {
+    for (const fact of facts) assert.ok(locale['iris.trial.retention'].includes(fact), fact);
+    for (const fact of facts.slice(2)) assert.ok(locale['iris.retention'].includes(fact), fact);
+    // Never a claim that Sign-Speak deleted anything: only that deletion was asked for.
+    for (const [key, value] of Object.entries(locale).filter(([key]) => key.startsWith('iris.'))) {
+      assert.ok(!/here and at Sign-Speak|deleted at Sign-Speak|Sign-Speak accepted|ici et chez Sign-Speak|supprimé(e)?s? chez Sign-Speak|Sign-Speak a accepté/i.test(value), `${key}: ${value}`);
+    }
+    assert.equal(locale['iris.trial.retentionNotice'], undefined);
+  }
+  assert.match(en['iris.trial.deletion.requested'], /Deletion requested at Sign-Speak/);
+  assert.match(fr['iris.trial.deletion.requested'], /Suppression demandée à Sign-Speak/);
+  // One source: the banner, the consent and the delete dialog all show iris.retention (iris.trial.retention on the trial site).
+  const page = await fs.readFile('src/iris5/SignedStoryPage.jsx', 'utf8');
+  assert.ok(page.includes(`data-testid="iris-retention">{t('iris.retention')}`));
+  assert.ok(page.includes(`id="iris-consent-retention" className="muted">{t('iris.retention')}`));
+  assert.ok(page.includes(`<p>{t('iris.deleteHelp')}</p><p>{t('iris.retention')}</p><div className="actions">`));
+  assert.ok((await fs.readFile('src/iris5/SignedStoryWelcome.jsx', 'utf8')).includes(`textFor(t, config)('iris.retention')`));
 });

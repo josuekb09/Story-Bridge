@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUiLanguage } from '../lib/i18n.js';
 import { LANGUAGES, findLanguage } from '../lib/languages.js';
-import { activePassage, captionsVtt } from './reader-timing.js';
+import { activePassage, captionsVtt, clock } from './reader-timing.js';
+import { takeEarly } from './early.js';
+import Loading from './Loading.jsx';
 import { diffWords } from './word-diff.js';
 import { posterUrl } from './poster.js';
 import SignedStoryHeader from './SignedStoryHeader.jsx';
@@ -9,8 +11,11 @@ import { useSignedConfig, textFor, fill } from './trial.js';
 import './signed-stories.css';
 import './signed-reader.css';
 
-async function request(id, suffix = '', body) {
-  const response = await fetch(id === 'example' ? `/api/iris5/example${suffix}` : `/api/iris5/reading/${id}${suffix}`, { cache: 'no-store', ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+// A shared story answers only at the address of the share that is live now: /api/iris5/reading/<id>/<version>.
+async function request(id, version, body) {
+  const url = id === 'example' ? '/api/iris5/example' : body ? `/api/iris5/reading/${id}/translation` : `/api/iris5/reading/${id}/${version}`;
+  if (id !== 'example' && !body && !version) throw new Error('READER_UNAVAILABLE');
+  const response = (!body && await takeEarly(url)) || await fetch(url, { cache: 'no-store', ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
   if (!response.ok) throw new Error('READER_UNAVAILABLE');
   return response.json();
 }
@@ -26,9 +31,9 @@ function Pair({ pair, t }) {
   </dl>;
 }
 
-export default function SignedStoryReader({ id: given, example = false }) {
+export default function SignedStoryReader({ id: given, version: address = null, example = false }) {
   const id = example ? 'example' : given;
-  const { lang, t: base, setLanguage } = useUiLanguage();
+  const { lang, t: base, setLanguage, ready } = useUiLanguage();
   const config = useSignedConfig(), t = textFor(base, config);
   const [story, setStory] = useState(null), [state, setState] = useState('loading');
   const [translation, setTranslation] = useState(null), [target, setTarget] = useState('en'), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
@@ -42,7 +47,7 @@ export default function SignedStoryReader({ id: given, example = false }) {
     async function check() {
       if (checking) return; checking = true;
       try {
-        const next = await request(id);
+        const next = await request(id, address);
         if (stopped) return;
         if (version.current !== next.version) {
           sequence.current++; version.current = next.version; setTranslation(null); setTarget('en'); setBusy(false); setFailed(false); setTime(0);
@@ -58,7 +63,7 @@ export default function SignedStoryReader({ id: given, example = false }) {
     const timer = setInterval(check, 1500);
     window.addEventListener('focus', check);
     return () => { stopped = true; sequence.current++; clearInterval(timer); window.removeEventListener('focus', check); };
-  }, [id, example]);
+  }, [id, address, example]);
   const parts = translation?.passages || story?.passages || [];
   const textLanguage = translation?.target || 'en', active = activePassage(parts, time);
   const pairs = new Map((story?.pairs || []).map(pair => [pair.key, pair]));
@@ -82,7 +87,7 @@ export default function SignedStoryReader({ id: given, example = false }) {
     if (next === 'en') { setBusy(false); return; }
     setBusy(true);
     try {
-      const result = await request(id, '/translation', { target: next, version: story.version });
+      const result = await request(id, story.version, { target: next, version: story.version });
       if (token !== sequence.current) return;
       if (result.failed) { setFailed(true); setTarget('en'); } else setTranslation(result);
     } catch { if (token === sequence.current) { setFailed(true); setTarget('en'); } }
@@ -93,9 +98,11 @@ export default function SignedStoryReader({ id: given, example = false }) {
     video.current.currentTime = parts[index].start; setTime(parts[index].start); setPlayError(false);
     video.current.play().catch(() => setPlayError(true));
   }
-  const videoSrc = example ? '/api/iris5/example/video' : `/api/iris5/reading/${id}/video?version=${story?.version}`;
+  const videoSrc = example ? '/api/iris5/example/video' : `/api/iris5/reading/${id}/${story?.version}/video`;
   const spotlight = story?.highlight && pairs.get(story.highlight);
   const spotlightIndex = story?.highlight ? parts.findIndex(part => part.key === story.highlight) : -1;
+  // Nothing in the wrong language or with the wrong site's words: wait for the settings and the language.
+  if (!config || !ready) return <Loading reading/>;
   return <div className="app iris-page iris-reader">
     <SignedStoryHeader t={t} lang={lang} setLanguage={setLanguage}/>
     <main><p className="eyebrow">{t('iris.prototype')}</p><h1>{example ? t('iris.reader.exampleTitle') : t('iris.reader.title')}</h1>
@@ -134,7 +141,7 @@ export default function SignedStoryReader({ id: given, example = false }) {
             {translation && <p className="notice">{t('iris.reader.machine')}</p>}
             <ol className="iris-reader-passages">{parts.map((part, index) => <li key={part.key} className="iris-passage" aria-current={index === active ? 'true' : undefined} onClick={event => { if (!event.target.closest('button')) play(index); }}>
               <div className="iris-passage-head">
-                <button className="link-button" onClick={() => play(index)} aria-label={`${t('iris.reader.playPassage')} ${index + 1}`}><span aria-hidden="true">▶ </span>{t('iris.passage')} {index + 1} · {part.start.toFixed(2)}–{part.end.toFixed(2)} s</button>
+                <button className="link-button" onClick={() => play(index)} aria-label={`${t('iris.reader.playPassage')} ${index + 1}`}><span aria-hidden="true">▶ </span>{t('iris.passage')} {index + 1} · {clock(part.start)} – {clock(part.end)}</button>
                 {index === active && <strong className="iris-current">{t('iris.reader.current')}</strong>}
               </div>
               {pairs.has(part.key) && !translation ? <Pair pair={pairs.get(part.key)} t={t}/> : <p lang={textLanguage} dir={findLanguage(textLanguage)?.dir || 'ltr'}>{part.text}</p>}

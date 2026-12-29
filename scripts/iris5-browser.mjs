@@ -123,7 +123,7 @@ try {
   check('mobile_french_keyboard_focus_video_controls');
   await page.getByRole('button', { name: 'Supprimer le brouillon et la vidéo locale', exact: true }).click();
   await page.getByRole('button', { name: 'Oui, supprimer ce brouillon', exact: true }).click();
-  await page.getByText('Brouillon et vidéo locale supprimés. Sign-Speak a accepté la demande de suppression du fichier.', { exact: true }).waitFor({ timeout: 90000 });
+  await page.getByText('Brouillon et vidéo locale supprimés. Suppression demandée à Sign-Speak.', { exact: true }).waitFor({ timeout: 90000 });
   await assert.rejects(fs.stat(store.videoPath(draft.id)), { code: 'ENOENT' });
   if (real) assert.equal(events.filter(event => event.operation === 'delete_file').length, 1);
   check('local_deletion_and_provider_deletion_request');

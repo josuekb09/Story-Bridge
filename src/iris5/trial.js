@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 
 // Server settings: trial site or local prototype, limits, reader translations. Fetched once per page.
-let pending;
+let pending, loaded = null;
+export function loadSignedConfig() {
+  pending ||= fetch('/api/iris5/config', { cache: 'no-store' }).then(response => response.ok ? response.json() : {}).catch(() => ({})).then(value => { loaded = value; return value; });
+  return pending;
+}
 export function useSignedConfig() {
-  const [config, setConfig] = useState(null);
+  const [config, setConfig] = useState(loaded);
   useEffect(() => {
-    pending ||= fetch('/api/iris5/config', { cache: 'no-store' }).then(response => response.ok ? response.json() : {}).catch(() => ({}));
-    let live = true; pending.then(value => { if (live) setConfig(value); });
+    let live = true; loadSignedConfig().then(value => { if (live) setConfig(value); });
     return () => { live = false; };
   }, []);
   return config;

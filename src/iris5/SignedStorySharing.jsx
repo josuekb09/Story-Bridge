@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { signedApi } from './api.js';
 import { firstFrame } from './poster.js';
+import { readAddress } from './route.js';
 
 // Two choices. A signed story is complete without English: "video only" needs no analysis or approval.
 export default function SignedStorySharing({ draft, dirty, busy, t, config, perform, update, src }) {
   const textReady = draft.phase === 'ready' && Boolean(draft.approvedAt) && !dirty;
   const [name, setName] = useState(''), [content, setContent] = useState(textReady ? 'video_text' : 'video');
   const choice = content === 'video_text' && !textReady ? 'video' : content;
-  const link = `${window.location.origin}/iris5/read/${draft.id}`;
+  // Each share has its own address; after a withdrawal it never works again, even if the story is shared once more.
+  const address = draft.publication ? readAddress(draft.id, draft.publication.version) : '', link = `${window.location.origin}${address}`;
   return <section className="panel iris-sharing" aria-labelledby="iris-sharing-title">
     <h2 id="iris-sharing-title">{t('iris.reader.shareTitle')}</h2>
     {/* Only a story that is shared right now can be watched by anyone with the link. */}
@@ -15,7 +17,7 @@ export default function SignedStorySharing({ draft, dirty, busy, t, config, perf
     {draft.publication ? <>
       <p role="status">{t('iris.reader.shared')} {t(draft.publication.content === 'video' ? 'iris.reader.sharedVideo' : 'iris.reader.sharedVideoText')}</p>
       <p>{t('iris.reader.displayName')}: {draft.publication.displayName || t('iris.reader.unnamed')}</p>
-      <p className="iris-share-link"><a href={`/iris5/read/${draft.id}`} target="_blank" rel="noreferrer">{t('iris.reader.open')}</a><br/><code>{link}</code></p>
+      <p className="iris-share-link"><a href={address} target="_blank" rel="noreferrer">{t('iris.reader.open')}</a><br/><code>{link}</code></p>
       <p>{t('iris.reader.editWithdraw')}</p>
       <button type="button" className="secondary" disabled={busy} onClick={() => perform(async () => {
         await signedApi(`/drafts/${draft.id}/withdraw`, { method: 'POST' });

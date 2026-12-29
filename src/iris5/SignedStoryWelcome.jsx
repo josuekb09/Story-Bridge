@@ -1,17 +1,20 @@
 import { useEffect } from 'react';
 import { useUiLanguage } from '../lib/i18n.js';
 import SignedStoryHeader from './SignedStoryHeader.jsx';
-import { useSignedConfig, fill } from './trial.js';
+import { useSignedConfig, fill, textFor } from './trial.js';
+import Loading from './Loading.jsx';
 import './signed-stories.css';
 import './signed-reader.css';
 
 // First page of the trial site: no account. The signed example is visible at once, with two choices.
 export default function SignedStoryWelcome() {
-  const { lang, t, setLanguage } = useUiLanguage();
+  const { lang, t, setLanguage, ready } = useUiLanguage();
   const config = useSignedConfig();
   useEffect(() => { document.title = 'IRIS 5 · Story Bridge'; }, []);
   useEffect(() => { if (!['en', 'fr'].includes(lang)) setLanguage('en'); }, [lang, setLanguage]);
   const trial = config?.trial;
+  // Nothing in the wrong language or with the wrong site's words.
+  if (!config || !ready) return <Loading/>;
   return <div className="app iris-page iris-welcome">
     <SignedStoryHeader t={t} lang={lang} setLanguage={setLanguage}/>
     <main>
@@ -27,7 +30,7 @@ export default function SignedStoryWelcome() {
           {trial && !trial.analysis && <p className="iris-nokey" data-testid="iris-nokey">{t('iris.trial.noKeyNotice')}</p>}
           {trial && <details className="iris-details">
             <summary>{fill(t('iris.start.line'), trial.limits)} <span className="iris-details-label">{t('iris.start.details')}</span></summary>
-            <p>{t('iris.trial.retentionNotice')}</p>
+            <p>{textFor(t, config)('iris.retention')}</p>
             <p>{fill(t('iris.start.limits'), trial.limits)}</p>
             <p>{t('iris.start.exampleHelp')}</p>
           </details>}

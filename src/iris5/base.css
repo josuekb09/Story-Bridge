@@ -1,0 +1,8 @@
+/* The same base styles as src/styles.css, as a file of its own: the IRIS 5 page (iris5.html) then shares no
+   stylesheet with Story Bridge's page, whose stylesheet order stays exactly as it was. */
+@import '../styles/fonts.css';
+@import '../styles/tokens.css';
+@import '../styles/base.css';
+@import '../styles/components/landing.css';
+@import '../styles/components/app.css';
+@import '../styles/components/culture.css';

@@ -5,6 +5,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { createDemo } from '../server/iris5/demo.js';
 
@@ -23,7 +24,7 @@ function fake() {
     if (task === 'upload') return { id: `file_synthetic_${calls.length}` };
     if (task === 'file') return { status: 'ready', duration_sec: 17.9, mime_type: 'video/mp4' };
     if (task === 'recognize') return { id: `job_synthetic_${calls.length}` };
-    if (task === 'translation') { await pause(1500); return structuredClone(synthetic); } // long enough to see the steps
+    if (task === 'translation') { await pause(4000); return structuredClone(synthetic); } // long enough to see the steps and reload during them
     if (task === 'remove') return { deleted: true };
     if (task === 'files') return { data: [], has_more: false };
     return {};
@@ -41,6 +42,13 @@ const words = {
   fr: { example: 'Voir un exemple', own: 'Essayer avec votre vidéo', checked: 'Texte vérifié par l’équipe Story Bridge', avatar: 'l’avatar de Sign-Speak, pas une personne', changed: /L’équipe Story Bridge a changé 5 des 5 passages/, spotlight: 'Pourquoi la personne qui raconte décide', read: 'IRIS 5 a lu', says: 'L’histoire dit', details: 'Détails', subtitles: 'Afficher les sous-titres' },
 };
 const heights = { 320: 568, 390: 844, 768: 1024, 1280: 800, 1920: 1080 };
+// Every text the page showed while it loaded (to catch English or "Local version" flashing on a French page).
+const recordTexts = context => context.addInitScript(() => {
+  window.__texts = [];
+  const note = () => { if (document.body) window.__texts.push(document.body.innerText); };
+  new MutationObserver(note).observe(document, { childList: true, subtree: true, characterData: true });
+});
+const fr = { retention: 'Nous supprimons votre vidéo, votre texte et votre lien de ce site après 24 heures (un redémarrage du serveur peut les supprimer plus tôt) et nous demandons à Sign-Speak de supprimer sa copie. Sign-Speak indique que des copies peuvent rester jusqu’à 14 jours et les résultats jusqu’à 30 jours. La suppression ne peut pas annuler un entraînement déjà fait.' };
 async function fits(page) { return page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1); }
 // Real Tab presses until the video has the focus, then on through its native controls. Chrome moves the focus inside
 // the player, where :focus-visible does not match: the outline must still be there (it uses :focus-within).
@@ -195,6 +203,8 @@ try {
     await page.waitForFunction(() => document.querySelector('video').currentTime > .5);
     await page.locator('li[aria-current=true]').getByText('Current passage', { exact: true }).waitFor();
     assert.ok((await page.locator('li[aria-current=true] .iris-passage-head').textContent()).includes('Passage 1'));
+    // Times are written as for the storyteller: 0:00.30 – 0:01.87.
+    assert.match(await page.locator('.iris-passage-head button').first().textContent(), /Passage 1 · 0:\d\d\.\d\d – 0:\d\d\.\d\d$/);
     await video.evaluate(node => node.pause());
     await page.locator('.iris-reader-passages li').nth(3).locator('.iris-pair').click();
     await page.waitForFunction(() => { const node = document.querySelector('video'); return node.currentTime >= 10.9 && node.currentTime < 13.5; });
@@ -210,8 +220,18 @@ try {
   // 1c. Author page (no key said before any upload) and a missing story, every width, both languages.
   for (const lang of ['en', 'fr']) for (const width of [320, 390, 768, 1280, 1920]) {
     const { page, context } = await newPage(lang, width);
+    await recordTexts(context);
     await page.goto(`${plain.origin}/iris5`);
     await page.locator('[data-testid=iris-nokey]').getByRole('link', { name: words[lang].example }).waitFor();
+    // Until its settings and language are known, the page shows no text in another language and no "local version".
+    const loading = await page.evaluate(() => window.__texts);
+    assert.ok(loading.length > 0, 'the page was watched while it loaded');
+    for (const text of loading) assert.ok(!/Version locale|Local version/.test(text) && (lang === 'en' || !/Choose a video|Your steps|Story Bridge…/.test(text)), `author page while loading, ${lang} ${width}: ${text.slice(0, 80)}`);
+    for (const address of ['/iris5/start', '/iris5/example']) {
+      await page.goto(`${plain.origin}${address}`);
+      await page.locator('main h1').waitFor();
+      for (const text of await page.evaluate(() => window.__texts)) assert.ok(!/Version locale|Local version/.test(text) && (lang === 'en' || !/See an example|IRIS 5 read|Story Bridge…/.test(text)), `${address} while loading, ${lang} ${width}: ${text.slice(0, 80)}`);
+    }
     assert.ok(await fits(page), `author page overflows at ${width}`);
     assert.deepEqual(await smallTargets(page), [], `small targets on the author page at ${width}`);
     assert.deepEqual(await lowContrast(page), [], `low contrast on the author page at ${width}`);
@@ -228,9 +248,27 @@ try {
   // withdrawal, then deletion that says nothing was sent.
   {
     const { page, context } = await newPage('fr', 390);
+    await recordTexts(context);
     await page.goto(`${plain.origin}/iris5`);
-    await page.locator('[data-testid=iris-retention]').getByText('supprimés après 24 heures', { exact: false }).waitFor();
-    await page.getByText('Un redémarrage du serveur les efface plus tôt.', { exact: false }).first().waitFor();
+    // One honest retention text: the banner, the consent and the delete dialog say exactly the same thing.
+    assert.equal((await page.locator('[data-testid=iris-retention]').textContent()).trim(), fr.retention);
+    assert.equal(await page.getByText('ici et chez Sign-Speak', { exact: false }).count(), 0);
+    // While loading, a French page never showed English or "Version locale".
+    for (const text of await page.evaluate(() => window.__texts)) assert.ok(!/Version locale|Local version|Choose a video|Your steps/.test(text), `loading showed: ${text.slice(0, 80)}`);
+    // The current step is marked.
+    assert.equal((await page.locator('.iris-steps li[aria-current=step]').textContent()).trim(), 'Choisir ou filmer');
+    // A refused file: only the alert. No preview, no "review your video", no consent.
+    const refusedFiles = [path.resolve('server/iris5/example/poster.jpg'), path.join(directory, 'not-a-video.mp4'), path.join(directory, 'too-long.mp4')];
+    await fs.copyFile(refusedFiles[0], refusedFiles[1]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=160x120:d=35', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', refusedFiles[2]]);
+    for (const [file, message] of [[refusedFiles[0], 'Choisissez une vidéo MP4 ou WebM'], [refusedFiles[1], 'Choisissez une vidéo MP4 ou WebM'], [refusedFiles[2], '30 secondes maximum']]) {
+      await page.getByLabel('Choisir un fichier vidéo').setInputFiles(file);
+      await page.getByRole('alert').getByText(message, { exact: false }).waitFor();
+      await page.waitForFunction(() => !document.querySelector('.iris-player'));
+      assert.equal(await page.getByRole('checkbox').count(), 0, `consent shown for a refused file ${path.basename(file)}`);
+      assert.equal(await page.getByText('Relisez votre vidéo avant de l’envoyer.', { exact: false }).count(), 0);
+      assert.equal((await page.locator('[data-testid=iris-state]').textContent()).trim(), '');
+    }
     const noKey = page.locator('[data-testid=iris-nokey]');
     await noKey.getByText('aucune vidéo n’est envoyée à Sign-Speak', { exact: false }).waitFor();
     await noKey.getByText('la partager en vidéo seule', { exact: false }).waitFor();
@@ -238,9 +276,19 @@ try {
     await page.getByLabel('Choisir un fichier vidéo').setInputFiles(clips[0]);
     await page.getByRole('checkbox').focus(); await page.keyboard.press('Space');
     await page.waitForFunction(() => !document.querySelector('.form .primary').disabled);
+    assert.equal(await page.getByRole('alert').count(), 0, 'a good file clears the refusal');
+    assert.equal((await page.locator('.iris-steps li[aria-current=step]').textContent()).trim(), 'Envoyer avec votre accord');
+    assert.equal((await page.locator('#iris-consent-retention').textContent()).trim(), fr.retention);
+    assert.equal(await page.locator('[data-testid=iris-left]').count(), 0, 'no analyses to count without a key');
     assert.equal((await page.locator('.form .primary').first().textContent()).trim(), 'Enregistrer ma vidéo');
     await page.locator('.form .primary').first().focus(); await page.keyboard.press('Enter');
     await page.getByRole('radio', { name: /^Vidéo seule/ }).waitFor();
+    // A reload reopens the same draft at once: it does not look lost, and nothing is sent again.
+    await page.reload();
+    await page.getByRole('radio', { name: /^Vidéo seule/ }).waitFor();
+    await page.locator('.iris-player video').waitFor();
+    assert.equal(await page.getByText('Choisissez une vidéo ou filmez-vous.', { exact: false }).count(), 0);
+    assert.equal((await plain.demo.store.list()).length, 1, 'the reload made no second draft');
     assert.equal(await page.getByRole('alert').count(), 0, 'nothing was attempted, so nothing failed');
     assert.equal(await page.locator('.iris-progress').count(), 0, 'no Sign-Speak steps without a key');
     assert.equal(await page.getByRole('button', { name: 'Réessayer ou reprendre l’analyse' }).count(), 0);
@@ -274,14 +322,40 @@ try {
     assert.equal(await outsider.page.locator('video').count(), 0);
     assert.ok(!(await outsider.page.locator('body').textContent()).includes('Toute personne qui a le lien peut regarder'), 'withdrawn: no "anyone can watch"');
     await outsider.page.screenshot({ path: path.join(directory, 'reader-withdrawn-fr-390.png'), fullPage: true });
+    // Shared again: a new address. The first one stays dead, the new one works.
+    await page.getByRole('button', { name: 'Rendre lisible', exact: true }).click();
+    const second = await page.locator('.iris-share-link code').textContent();
+    assert.notEqual(second, link);
+    assert.match(second, /\/iris5\/read\/[a-f0-9-]{36}\/[a-f0-9-]{36}$/);
+    await outsider.page.goto(link);
+    await outsider.page.getByText('Cette histoire n’est pas disponible.', { exact: false }).waitFor();
+    assert.equal(await outsider.page.locator('video').count(), 0, 'old link after sharing again');
+    await outsider.page.goto(link.replace(/\/[a-f0-9-]{36}$/, ''));
+    await outsider.page.getByText('Cette histoire n’est pas disponible.', { exact: false }).waitFor();
+    await outsider.page.goto(second);
+    await outsider.page.locator('video').waitFor();
+    await outsider.page.waitForFunction(() => document.querySelector('video')?.poster.startsWith('blob:'));
+    await outsider.page.goto(link);
+    await outsider.page.getByText('Cette histoire n’est pas disponible.', { exact: false }).waitFor();
     // Deleted: nothing had left for Sign-Speak, and the message says exactly that.
     await page.getByRole('button', { name: 'Supprimer le brouillon et la vidéo', exact: true }).click();
+    assert.equal((await page.locator('dialog p').nth(1).textContent()).trim(), fr.retention);
     await page.getByRole('button', { name: 'Oui, supprimer ce brouillon', exact: true }).click();
     await page.getByText('Rien n’a été envoyé à Sign-Speak.', { exact: false }).waitFor();
     assert.equal(await page.getByText('envoi incertain', { exact: false }).count(), 0);
-    await outsider.page.reload();
-    await outsider.page.getByText('Cette histoire n’est pas disponible.', { exact: false }).waitFor();
-    assert.ok(!(await outsider.page.locator('body').textContent()).includes('Toute personne qui a le lien peut regarder'), 'deleted: no "anyone can watch"');
+    for (const address of [link, second]) {
+      await outsider.page.goto(address);
+      await outsider.page.getByText('Cette histoire n’est pas disponible.', { exact: false }).waitFor();
+      assert.ok(!(await outsider.page.locator('body').textContent()).includes('Toute personne qui a le lien peut regarder'), 'deleted: no "anyone can watch"');
+    }
+    // A new draft clears the "deleted" message.
+    await page.getByLabel('Choisir un fichier vidéo').setInputFiles(clips[0]);
+    await page.locator('.iris-player video').waitFor();
+    assert.equal(await page.getByText('Rien n’a été envoyé à Sign-Speak.', { exact: false }).count(), 0);
+    // After the deletion, a reload does not try to reopen the deleted draft.
+    await page.reload();
+    await page.getByLabel('Choisir un fichier vidéo').waitFor();
+    assert.equal(await page.getByRole('alert').count(), 0);
     await outsider.context.close(); await context.close();
   }
   check('no_key_said_before_upload_offers_example_video_only_still_image_withdraw_delete_nothing_sent_fr_390');
@@ -299,11 +373,21 @@ try {
     await page.getByLabel('Choose a video file').setInputFiles(clips[0]);
     await page.getByRole('checkbox').focus(); await page.keyboard.press('Space');
     await page.waitForFunction(() => !document.querySelector('.form .primary').disabled);
+    // Before Send: the analyses left, for this visitor today and for the site.
+    assert.equal((await page.locator('[data-testid=iris-left]').textContent()).trim(), 'Analyses left: 1 for you today, 80 for this trial site in total.');
+    assert.equal((await page.locator('#iris-consent-retention').textContent()).trim(), 'We delete your video, text and link from this site after 24 hours (a server restart can delete them sooner) and we ask Sign-Speak to delete its copy. Sign-Speak says copies may remain up to 14 days and results up to 30 days. Deleting cannot undo training already done.');
     await page.locator('.form .primary').first().focus(); await page.keyboard.press('Enter');
     await page.getByRole('heading', { name: 'Your video is being analysed', exact: true }).waitFor();
-    await page.getByText('This can take about a minute.', { exact: false }).waitFor();
+    await page.getByText('This usually takes about 30 seconds.', { exact: false }).waitFor();
     await page.locator('.iris-progress li[aria-current=step]').waitFor();
+    assert.equal((await page.locator('.iris-steps li[aria-current=step]').textContent()).trim(), 'Send with consent');
+    // Reloaded during the analysis: the same draft comes back with its status; the video is not sent again.
+    await page.reload();
+    await page.getByRole('heading', { name: 'Your video is being analysed', exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Correct your text', exact: true }).waitFor({ timeout: 30000 });
+    assert.equal(provider.calls.filter(task => task === 'upload').length, 1, 'the reload sent nothing again');
+    assert.equal(provider.calls.filter(task => task === 'recognize').length, 1);
+    assert.equal((await page.locator('.iris-steps li[aria-current=step]').textContent()).trim(), 'Correct and approve');
     assert.equal(await page.locator('.iris-progress').count(), 0);
     await page.locator('textarea').first().fill('My own first passage.');
     await page.getByRole('button', { name: 'Save my corrections', exact: true }).click();
@@ -360,6 +444,17 @@ try {
     await list.getByText('Not analysed', { exact: false }).waitFor();
     await list.getByText('Ready to check', { exact: false }).waitFor();
     assert.equal(await list.getByText('failed', { exact: false }).count(), 0);
+    // The last draft cannot be reopened after a reload (its video does not come): the list comes first, with a note.
+    const last = (await limited.demo.store.list()).find(row => row.phase === 'ready');
+    await page.evaluate(id => localStorage.setItem('iris5-last-draft', id), last.id);
+    await page.route('**/api/iris5/drafts/*/video', route => route.abort());
+    await page.reload();
+    const saved = page.getByText('Your draft is saved. Open it here.', { exact: true });
+    await saved.waitFor();
+    assert.ok(await saved.evaluate(node => { const add = document.getElementById('iris-add-video'); return Boolean(add && (node.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING)); }), 'the list is shown above the video chooser');
+    await page.unroute('**/api/iris5/drafts/*/video');
+    await page.locator('[data-testid=iris-drafts]').getByRole('button', { name: /Ready to check/ }).click();
+    await page.getByRole('heading', { name: 'Correct your text', exact: true }).waitFor();
     await context.close();
   }
   check('fake_provider_steps_keyboard_correction_text_share_change_count_no_machine_text_for_readers_visitor_limit_cause_first_draft_list_en_1280');

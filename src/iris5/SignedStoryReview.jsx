@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-const clock = value => `${Math.floor(value / 60)}:${(value % 60).toFixed(2).padStart(5, '0')}`;
+import { clock, doubtful } from './reader-timing.js';
 export default function SignedStoryReview({ t, draft, segments, change, dirty, busy, save, approve, seek }) {
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, [draft.id]);
@@ -15,6 +15,7 @@ export default function SignedStoryReview({ t, draft, segments, change, dirty, b
     {segments.map((part, index) => <fieldset key={part.key} className="iris-passage" disabled={busy || Boolean(draft.publication)}>
       <legend>{t('iris.passage')} {index + 1}</legend>
       <button type="button" className="text-button" onClick={() => seek(part.start)} aria-label={`${t('iris.playAt')} ${clock(part.start)}`}>{clock(part.start)} – {clock(part.end)}</button>
+      {doubtful(part) && <p className="iris-flag" data-testid="iris-doubtful">{t('iris.flagShort')}</p>}
       <label htmlFor={`iris-passage-${index}`}>{t('iris.yourText')} {index + 1}</label>
       <textarea id={`iris-passage-${index}`} lang="en" rows={3} maxLength={12000} value={part.text} onChange={event => update(segments.map((item, at) => at === index ? { ...item, text: event.target.value } : item))}/>
       <div className="actions"><button type="button" className="secondary" disabled={index === segments.length - 1} onClick={() => { const next = [...segments], right = next[index + 1]; next.splice(index, 2, { ...part, sourceKeys: [...part.sourceKeys, ...right.sourceKeys], end: right.end, text: `${part.text.trim()} ${right.text.trim()}`.trim() }); update(next, index); }}>{t('iris.merge')}</button><button type="button" className="danger" onClick={() => update(segments.filter((_, at) => at !== index), Math.max(0, index - 1))}>{t('iris.removePassage')}</button></div>

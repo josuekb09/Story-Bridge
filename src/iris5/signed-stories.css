@@ -18,3 +18,7 @@
 .iris-page dialog{width:min(95%,600px);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);padding:24px}
 .iris-page dialog::backdrop{background:rgb(0 0 0 / .5)}
 @media(max-width:720px){.iris-page .iris-review{grid-template-columns:1fr}.iris-page .iris-player{position:static}.iris-page .iris-language{width:100%;margin-left:0}.iris-page .iris-video{max-height:55vh}}
+/* Where the storyteller is in the three steps. */
+.iris-page .iris-steps li{padding:4px 10px;border-radius:999px}
+.iris-page .iris-steps li.iris-step-current{font-weight:700;color:var(--forest-deep);background:#FFF3C4;box-shadow:inset 0 0 0 2px var(--accent)}
+.iris-page .iris-flag{margin:4px 0;padding:6px 10px;border-left:4px solid var(--accent);background:#FFF8E1;color:var(--ink)}

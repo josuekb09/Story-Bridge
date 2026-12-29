@@ -56,6 +56,9 @@ export async function setUiLanguage(code) {
   listeners.forEach(listener => listener(current));
 }
 
+// The interface language chosen so far (stored choice, else the browser's), known before any text has loaded.
+export function uiLanguage() { return current; }
+
 export function translate(code, key) {
   return cache[code]?.[key] ?? en[key] ?? key;
 }
@@ -75,5 +78,7 @@ export function useUiLanguage() {
     t: key => translate(lang, key),
     setLanguage: setUiLanguage,
     status: findLanguage(lang)?.uiStatus || 'reviewed',
+    // False while the chosen language's text is still loading (English is always there).
+    ready: Boolean(cache[lang]),
   };
 }
