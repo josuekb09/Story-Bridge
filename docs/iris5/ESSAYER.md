@@ -44,3 +44,12 @@ node scripts/iris5-browser.mjs
 ```
 
 Le second contrôle utilise des réponses synthétiques marquées comme telles et la caméra synthétique de Chrome. Il ne prouve aucune précision linguistique. Le script requiert le build et Chrome déjà installé. L’option `--real-avatar` est réservée à l’unique essai réel de cette étape ; un témoin persistant empêche de le relancer accidentellement. Ne pas supprimer ce témoin pour contourner cette limite.
+
+## Site d’essai (jury)
+
+```powershell
+npm run build
+$env:PORT='10000'; node scripts/iris5-demo.mjs
+```
+
+Ouvrir `http://127.0.0.1:10000/`. Sans `SIGN_SPEAK_API_KEY` dans l’environnement, l’exemple et le partage « vidéo seule » marchent, l’analyse est annoncée comme désactivée. Ce serveur accepte les visiteurs du réseau ; ses données (`data/iris5-demo/`, ignoré) sont effacées à chaque démarrage. Réglages en ligne : [EN-LIGNE.md](EN-LIGNE.md). Contrôles hors ligne : `node --test test/iris5-demo.test.js` et `node scripts/iris5-demo-browser.mjs`.

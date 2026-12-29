@@ -98,3 +98,16 @@ Le premier passage de la suite générale a détecté une attente de clés IRIS 
 Les seuls derniers ajustements après l’essai réel concernent la reprise de consultation après une coupure, l’ordre des styles, le contrôle linguistique et des garde-fous de fichiers/logs. Une réponse distante 404 n’est pas présentée comme preuve de suppression, car elle peut aussi désigner un fichier invisible avec la clé actuelle. Ces cas ont été vérifiés sans nouvel appel réel. Les logs et preuves locales sont dans `_tmp/iris5/visible/`.
 
 Commande utilisateur : `node scripts/iris5-dev.mjs`, puis `http://127.0.0.1:5175/iris5`. Le [guide](ESSAYER.md) décrit les gestes et les limites. Pas de publication, de traduction lecteur ni de validation par une personne signante à cette étape. Téléphone testé par émulation Chrome ; aucun appareil physique ni vidéo humaine utilisé. Commit local uniquement, sans `.env` ni vidéo.
+
+## Partage, lecteur et site d’essai — 29 décembre 2026 (UTC+2)
+
+Reprise d’un autre agent. Le lecteur, le partage et l’essai de traductions, écrits mais non enregistrés, ont été relus, testés (39/39) puis committés fichier par fichier.
+
+- **Partage** : deux choix, « vidéo seule » ou « vidéo et mon texte approuvé ». La vidéo seule ne demande ni analyse ni approbation, y compris après un échec ou une limite. Le texte exige l’approbation de la révision en cours ; toute correction enregistrée retire le partage.
+- **Lecteur** : vidéo d’abord et grande ; puis « Text checked by the storyteller » et le nombre de passages changés par rapport à la proposition IRIS 5 (un passage gardé seul avec un texte identique compte comme inchangé ; fusion et suppression comptent comme changements).
+- **Traductions lecteur** : désactivées par défaut, côté serveur (`translations: false`, route 404) et dans la page. Les tests qui les vérifient les activent explicitement ; aucune assertion retirée.
+- **Site d’essai** : `server/iris5/demo.js` et `scripts/iris5-demo.mjs`. Exposition `public` réservée à ce script ; `iris5-dev.mjs` reste local. Limites par variables d’environnement, vérifiées avant tout envoi à Sign-Speak ; visiteur = empreinte salée de l’IP. Fichier Sign-Speak supprimé dès le texte reçu ; balayage horaire des brouillons et fichiers distants de plus de 24 h ; effacement local au démarrage, après demande de suppression distante. `noindex`, `/healthz` avec le commit.
+- **Exemple** : une génération et une reconnaissance réelles, détail dans [exemple-long.md](exemple-long.md). Vidéo compressée à 1,4 Mo dans `server/iris5/example/`.
+- Affichage du code d’erreur d’un brouillon échoué : il n’était jamais montré, ce qui empêchait de dire qu’une limite était atteinte.
+
+Vérifications : `npm run build` réussi ; `npm test` **377 tests, 376 réussis, 0 échec, 1 ignoré** (intégration Nebius réelle) ; `npm run check:dist-secrets` réussi ; `npm run test:browser` réussi ; `iris5-demo-browser` (320, 390, 768, 1280, 1920 px, anglais et français, clavier, sans clé, faux fournisseur, limite, redémarrage), `iris5-reader-browser`, `iris5-browser` et `iris5-local-smoke` réussis. Lanceur réel démarré sans clé : `/healthz`, redirection, exemple et accès depuis l’adresse du réseau local vérifiés. Aucun déploiement.
