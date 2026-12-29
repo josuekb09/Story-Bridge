@@ -36,6 +36,19 @@ export function mountReactions(app, { store, onChange = () => {}, readableIds, l
   };
   const profileName = async id => safeName((await store.profilesByUserIds([id])).find(row => row.user_id === id)?.display_name);
 
+  // How many comments each story shows: accepted, and a reply only with the comment it answers. A story
+  // whose author turned comments off is left out, and its card has no number. {} when it cannot be read.
+  async function commentCounts(ids) {
+    if (!tables || !ids.length) return {};
+    try {
+      const [off, rows] = await Promise.all([tables.find('messages_off', { story_id: { in: ids } }), tables.find('comments', { post_id: { in: ids }, state: 'accepted' })]);
+      const closed = new Set(off.map(row => row.story_id)), shown = new Set(rows.filter(row => !row.parent_id).map(row => row.id));
+      const counts = Object.fromEntries(ids.filter(id => !closed.has(id)).map(id => [id, 0]));
+      for (const row of rows) if (Object.hasOwn(counts, row.post_id) && (!row.parent_id || shown.has(row.parent_id))) counts[row.post_id]++;
+      return counts;
+    } catch { return {}; }
+  }
+
   app.get('/api/reactions', guards.read, guards.identify, async (req, res) => {
     const ids = typeof req.query.ids === 'string' ? [...new Set(req.query.ids.split(','))] : [];
     if (!ids.length || ids.length > MAX_STORIES || !ids.every(validId)) return res.status(400).json({ error: `Name 1 to ${MAX_STORIES} stories.` });
@@ -44,8 +57,8 @@ export function mountReactions(app, { store, onChange = () => {}, readableIds, l
     if (!store.listReactions || req.authUnavailable) return off(res);
     try {
       const allowed = await readableIds(req, ids);
-      const [rows, names] = await Promise.all([allowed.length ? store.listReactions(allowed) : [], named()]);
-      return rows ? res.json({ available: true, ...(names ? { named: true } : {}), reactions: summarize(allowed, rows, req.account?.id, names ? NAMED_KINDS : REACTION_KINDS) }) : off(res);
+      const [rows, names, comments] = await Promise.all([allowed.length ? store.listReactions(allowed) : [], named(), commentCounts(allowed)]);
+      return rows ? res.json({ available: true, ...(names ? { named: true } : {}), reactions: summarize(allowed, rows, req.account?.id, names ? NAMED_KINDS : REACTION_KINDS), comments }) : off(res);
     } catch { return off(res); }
   });
 

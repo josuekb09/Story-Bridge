@@ -34,7 +34,7 @@ const counts = (thanks = 0, learned = 0, my_culture = 0) => ({ thanks, learned, 
 test('reactions are counted once for each kind and person, and can be undone', async t => {
   const { add, read, react } = await site(t);
   add('one');
-  assert.deepEqual((await read('one')).body, { available: true, reactions: { one: { counts: counts(), mine: [] } } });
+  assert.deepEqual((await read('one')).body, { available: true, reactions: { one: { counts: counts(), mine: [] } }, comments: {} });
   for (const [kind, user] of [['thanks', 'ana'], ['thanks', 'ana'], ['my_culture', 'ana'], ['thanks', 'ben']]) assert.equal((await react('one', kind, user)).status, 204);
   assert.deepEqual((await read('one', 'ana')).body.reactions.one, { counts: counts(2, 0, 1), mine: ['thanks', 'my_culture'] });
   assert.deepEqual((await read('one')).body.reactions.one, { counts: counts(2, 0, 1), mine: [] }, 'counts need no account');
