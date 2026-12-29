@@ -1,0 +1,11 @@
+.iris-reader .iris-reader-player{max-width:900px;margin:24px auto}
+.iris-reader .iris-reader-passages{padding-left:24px;display:grid;gap:16px}
+.iris-reader .iris-reader-passages p{white-space:pre-wrap;overflow-wrap:anywhere}
+.iris-reader .iris-passage[aria-current=true]{border:3px solid var(--clay)}
+.iris-reader .iris-current{display:block;margin-top:8px}
+.iris-reader .actions{flex-wrap:wrap}
+.iris-reader .actions select{max-width:100%}
+.iris-reader button:focus-visible,.iris-reader a:focus-visible,.iris-reader input:focus-visible,.iris-reader select:focus-visible{outline:3px solid var(--clay);outline-offset:4px}
+.iris-reader .actions>label{min-width:0;max-width:100%}
+@media(max-width:400px){.iris-reader main{padding-left:16px;padding-right:16px}.iris-reader .iris-reader-passages{padding-left:18px}.iris-reader .iris-passage{padding:10px}.iris-reader .actions{align-items:stretch}}
+@media(prefers-reduced-motion:reduce){.iris-page *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}

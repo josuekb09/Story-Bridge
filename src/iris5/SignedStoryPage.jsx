@@ -5,6 +5,7 @@ import { signedApi } from './api.js';
 import SignedStoryCapture from './SignedStoryCapture.jsx';
 import SignedStoryPlayer from './SignedStoryPlayer.jsx';
 import SignedStoryReview from './SignedStoryReview.jsx';
+import SignedStorySharing from './SignedStorySharing.jsx';
 import './signed-stories.css';
 import { Wordmark } from '../Brand.jsx';
 
@@ -96,6 +97,7 @@ export default function SignedStoryPage() {
         {src && <SignedStoryPlayer t={t} videoRef={video} src={src} expanded={expanded} setExpanded={setExpanded} onMetadata={metadata} onError={setError}/>}
         {draft?.phase === 'ready' && <SignedStoryReview t={t} draft={draft} segments={segments} change={next => { setSegments(next); setDirty(true); }} dirty={dirty} busy={busy} save={() => perform(saveEdits)} approve={() => perform(async () => { const current = await saveEdits(); setDraft(await signedApi(`/drafts/${current.id}/approve`, { method: 'POST', body: JSON.stringify({ revision: current.revision }) })); await refresh(); })} seek={time => { if (video.current) { video.current.currentTime = time; video.current.play().catch(() => setError('PLAYBACK')); } }}/>}
       </div>
+      {draft?.phase === 'ready' && <SignedStorySharing key={draft.id} draft={draft} dirty={dirty} busy={busy} t={t} perform={perform} update={setDraft}/>}
       {((file && !draft) || draft && draft.phase !== 'ready') && <section className="form">
         <label className="check"><input type="checkbox" checked={consent} disabled={busy || Boolean(draft?.active)} onChange={event => setConsent(event.target.checked)}/><span>{t('iris.consent')}</span></label>
         <div className="actions"><button type="button" className="primary" disabled={busy || !consent || (!draft && !duration) || Boolean(draft?.active)} onClick={start}>{draft ? t('iris.retry') : t('iris.analyze')}</button>{!draft && <button type="button" className="secondary" disabled={busy} onClick={() => { setFile(null); setDuration(null); setConsent(false); setSource(''); }}>{t('iris.restart')}</button>}</div>

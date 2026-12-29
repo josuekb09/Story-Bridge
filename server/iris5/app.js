@@ -3,8 +3,9 @@ import multer from 'multer';
 import { contentSecurityPolicy } from '../csp.js';
 import { CONSENT_VERSION } from './service.js';
 import { MAX_BYTES, MAX_SECONDS, problem } from './media.js';
+import { createSignedReader, mountSignedReader } from './reader.js';
 
-export function createSignedApp(service) {
+export function createSignedApp(service, { reader = createSignedReader({ store: service.store }) } = {}) {
   const app = express(); app.disable('x-powered-by');
   app.use((req, res, next) => {
     res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
@@ -32,6 +33,7 @@ export function createSignedApp(service) {
   app.post('/api/iris5/drafts/:id/approve', limit, safe(async (req, res) => res.json(await service.approve(req.params.id, req.owner, req.body.revision))));
   app.delete('/api/iris5/drafts/:id', limit, safe(async (req, res) => res.status(202).json(await service.remove(req.params.id, req.owner))));
   app.get('/api/iris5/drafts/:id/deletion', safe(async (req, res) => res.json(await service.deletion(req.params.id, req.owner))));
+  mountSignedReader(app, { reader, store: service.store, owner, limit, safe });
   app.use('/api', (_req, res) => res.sendStatus(404));
   app.use((error, _req, res, _next) => {
     const code = error.code === 'LIMIT_FILE_SIZE' ? 'VIDEO_SIZE' : error instanceof multer.MulterError ? 'VIDEO_FORMAT' : /^[A-Z_]+$/.test(error.code || '') ? error.code : 'LOCAL_ERROR';

@@ -1,0 +1,70 @@
+{
+  "realTranslation": true,
+  "newSignSpeakCalls": 0,
+  "source": "Hello, I want to share my story.",
+  "sourceEvidence": "essai-auteur-reel.json",
+  "startedAt": "2026-12-28T10:48:07.045Z",
+  "keyRequired": false,
+  "languages": [
+    {
+      "target": "fr",
+      "succeeded": true,
+      "elapsedMs": 8592,
+      "passages": [
+        {
+          "key": "0",
+          "start": 0.3,
+          "end": 2,
+          "text": "Bonjour, je souhaite partager mon histoire."
+        }
+      ],
+      "automatic": true
+    },
+    {
+      "target": "sw",
+      "succeeded": true,
+      "elapsedMs": 3581,
+      "passages": [
+        {
+          "key": "0",
+          "start": 0.3,
+          "end": 2,
+          "text": "Habari, ningependa kusimulia kisa changu."
+        }
+      ],
+      "automatic": true
+    }
+  ],
+  "requests": [
+    {
+      "host": "translate.googleapis.com",
+      "elapsedMs": 1231,
+      "status": null
+    },
+    {
+      "host": "clients5.google.com",
+      "elapsedMs": 3971,
+      "status": null
+    },
+    {
+      "host": "api.mymemory.translated.net",
+      "elapsedMs": 3348,
+      "status": 200
+    },
+    {
+      "host": "translate.googleapis.com",
+      "elapsedMs": 270,
+      "status": null
+    },
+    {
+      "host": "clients5.google.com",
+      "elapsedMs": 2255,
+      "status": null
+    },
+    {
+      "host": "api.mymemory.translated.net",
+      "elapsedMs": 1036,
+      "status": 200
+    }
+  ]
+}

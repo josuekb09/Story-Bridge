@@ -14,9 +14,9 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24 
     return row;
   }
   function view(row) {
-    return { id: row.id, createdAt: row.createdAt, phase: row.phase, visibility: 'private', video: row.video,
+    return { id: row.id, createdAt: row.createdAt, phase: row.phase, visibility: row.publication ? 'local' : 'private', video: row.video,
       machine: row.machine, machineText: row.machineText, edited: row.edited, revision: row.revision,
-      approvedAt: row.approvedAt, errorCode: row.errorCode, active: running.has(row.id) };
+      approvedAt: row.approvedAt, publication: row.publication || null, errorCode: row.errorCode, active: running.has(row.id) };
   }
   async function cleanup(id) {
     let row = await store.read(id);
@@ -130,7 +130,7 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24 
         });
         if (length > 12000) throw problem('INVALID_PASSAGES');
         const comparable = parts => parts.map(({ key, sourceKeys, start, end, text }) => ({ key, sourceKeys, start, end, text }));
-        return JSON.stringify(comparable(edited)) === JSON.stringify(comparable(current.edited)) ? current : { ...current, edited, revision: current.revision + 1, approvedAt: null };
+        return JSON.stringify(comparable(edited)) === JSON.stringify(comparable(current.edited)) ? current : { ...current, edited, revision: current.revision + 1, approvedAt: null, publication: null, readerTranslations: {} };
       });
       return view(row);
     },

@@ -10,8 +10,9 @@ export default function SignedStoryReview({ t, draft, segments, change, dirty, b
   return <section className="form iris-editor" aria-labelledby="iris-correct-heading">
     <h2 id="iris-correct-heading" ref={heading} tabIndex={-1}>{t('iris.correct')}</h2>
     <p>{t('iris.authorDecides')}</p>
-    <p className="notice" role="status">{draft.approvedAt && !dirty ? t('iris.approved') : t('iris.needsApproval')}</p>
-    {segments.map((part, index) => <fieldset key={part.key} className="iris-passage" disabled={busy}>
+    <p className="notice" role="status">{draft.publication ? t('iris.reader.shared') : draft.approvedAt && !dirty ? t('iris.approved') : t('iris.needsApproval')}</p>
+    {draft.publication && <p>{t('iris.reader.editWithdraw')}</p>}
+    {segments.map((part, index) => <fieldset key={part.key} className="iris-passage" disabled={busy || Boolean(draft.publication)}>
       <legend>{t('iris.passage')} {index + 1}</legend>
       <button type="button" className="text-button" onClick={() => seek(part.start)} aria-label={`${t('iris.playAt')} ${clock(part.start)}`}>{clock(part.start)} – {clock(part.end)}</button>
       <label htmlFor={`iris-passage-${index}`}>{t('iris.yourText')} {index + 1}</label>
