@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import DirectWords from '../components/DirectWords.jsx';
@@ -42,7 +43,7 @@ function Conversation({ id, onBack, onOpenStory, onReported, onRead }) {
   }, [load]);
   const last = data?.messages.at(-1)?.id;
   useEffect(() => { if (last) end.current?.scrollIntoView?.({ block: 'nearest' }); }, [last]);
-  const back = <button type="button" className="back" onClick={onBack}>{t('dm.back')}</button>;
+  const back = <button type="button" className="back" onClick={onBack}><AppIcon name="back"/>{t('dm.back')}</button>;
   if (gone) return <main className="notifications-page">{back}<h1>{t('dm.gone')}</h1></main>;
   if (!data) return <main className="notifications-page">{back}<p role={error ? 'alert' : 'status'}>{t(error || 'dm.loading')}</p></main>;
   const name = data.name || t('messages.member');
@@ -56,7 +57,7 @@ function Conversation({ id, onBack, onOpenStory, onReported, onRead }) {
   return <main className="notifications-page conversation">{back}
     <h1 ref={title} tabIndex={-1} dir="auto">{name}</h1>
     {data.story && <p className="muted">{t('dm.about')} <a href={`/stories/${encodeURIComponent(data.story.id)}`} dir="auto" onClick={event => { event.preventDefault(); onOpenStory({ id: data.story.id }); }}>{data.story.title || t('contact.untitled')}</a></p>}
-    <ol className="conversation-list" aria-live="polite" aria-label={t('dm.with').replace('{name}', () => name)}>{data.messages.map(message => <li key={message.id} className={message.mine ? 'is-mine' : undefined}><b className="author-links-hidden">{message.mine ? t('dm.you') : name}</b><p dir="auto">{message.text}</p><time dateTime={message.at}>{when(message.at, lang)}</time></li>)}</ol><span ref={end}/>
+    <ol className="conversation-list" aria-live="polite" aria-label={t('dm.with').replace('{name}', () => name)}>{data.messages.map(message => <li key={message.id} className={message.mine ? 'is-mine' : undefined}><b className="visually-hidden">{message.mine ? t('dm.you') : name}</b><p dir="auto">{message.text}</p><time dateTime={message.at}>{when(message.at, lang)}</time></li>)}</ol><span ref={end}/>
     {data.toAnswer && <section className="panel conversation-answer"><p>{t('dm.answerHelp').replace('{name}', () => name)}</p><div className="messages-actions"><button type="button" className="primary" disabled={busy} onClick={() => run(() => post(`${url}/accept`), 'dm.accepted')}>{t('dm.accept')}</button><button type="button" className="secondary" disabled={busy} onClick={() => run(() => post(`${url}/decline`), '', true)}>{t('dm.decline')}</button></div></section>}
     {state && <p role="status">{t(state)}</p>}
     {notice && <p className="success" role="status">{t(notice)}</p>}

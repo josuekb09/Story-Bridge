@@ -1,0 +1,34 @@
+/* A person's own page: who they are, their stories, what they saved, and their settings. */
+.profile-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s2);align-items:center;margin-bottom:var(--s2)}
+.profile-avatar-wrap{position:relative;width:96px;height:96px}
+.profile-avatar-lg{display:grid;place-items:center;width:96px;height:96px;border-radius:var(--r-full);background:var(--mist);color:var(--green);font-size:var(--t-2xl);font-weight:700;object-fit:cover}
+.avatar-edit{position:absolute;right:-8px;bottom:-8px;display:grid;place-items:center;width:var(--tap);height:var(--tap);padding:0;border:2px solid var(--surface);border-radius:var(--r-full);background:var(--green);color:var(--surface)}
+.profile-meta{margin:0;color:var(--ink-soft)}
+.profile-langs{display:flex;flex-wrap:wrap;gap:var(--s-half);margin:var(--s1) 0 0;padding:0;list-style:none}
+.profile-langs li{padding:2px var(--s1);border-radius:var(--r-full);background:var(--mist);font-size:var(--t-s)}
+.profile-actions{display:flex;flex-wrap:wrap;gap:var(--s1);margin:var(--s2) 0}
+.profile-tabs{margin:var(--s3) 0 var(--s2)}
+.profile-account{margin:var(--s4) 0;padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface)}
+.profile-account>summary{font-weight:600}
+.profile-account[open]{padding-bottom:var(--s2)}
+.profile-account h2,.danger-zone h2{font-size:var(--t-l)}
+.danger-zone{margin-top:var(--s4);padding:var(--s2);border:1px solid var(--danger);border-radius:var(--r-m);background:var(--surface)}
+.danger-zone p{margin:var(--s1) 0 var(--s2)}
+.delete-account-confirm label{display:grid;gap:var(--s-half);max-width:320px;font-weight:600}
+
+.cards{display:grid;gap:var(--s2);margin-top:var(--s2)}
+.mine-card{display:grid;gap:var(--s1);min-width:0;padding:var(--s2);border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface);overflow-wrap:anywhere}
+.mine-card>*{min-width:0;margin:0}
+.mine-card h2{font-size:var(--t-l)}
+.mine-author{display:flex;align-items:center;gap:var(--s1)}
+.mine-author-avatar{width:40px;height:40px}
+.mine-audience,.trust-label{color:var(--ink-soft);font-size:var(--t-s)}
+.status-chip{display:inline-block;padding:2px var(--s1);border-radius:var(--r-full);background:var(--mist);font-size:var(--t-s)}
+.status-chip.status-public{background:var(--green);color:var(--surface)}
+.status-chip.status-withdrawn{background:var(--danger-mist);color:var(--danger)}
+.moderator-note{padding:var(--s1h);border-radius:var(--r-s);background:var(--danger-mist)}
+.workspace-summary{margin:var(--s3) 0}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--s1);margin-top:var(--s1)}
+.summary-grid button{display:flex;align-items:center;justify-content:space-between;padding:var(--s1) var(--s2);border:1px solid var(--line-strong);border-radius:var(--r-s);background:var(--surface)}
+.section-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s1)}
+.profile-privacy{margin:var(--s3) 0}

@@ -21,7 +21,7 @@ export default function AdminChecked() {
     {data && <>
       {!data.waiting.length && <p className="admin-empty">No translations are waiting.</p>}
       <ul className="admin-post-list">{data.waiting.map(row => <li key={row.id}><article className="admin-post">
-        <div className="admin-post-heading"><div><h2><a href={`/stories/${encodeURIComponent(row.storyId)}`}>{row.title || 'Untitled post'}</a></h2><p>{row.originalLanguage} → {name(row.target)} · sent by {row.name || 'Community member'}</p></div></div>
+        <div className="admin-post-heading"><div><h2><a href={`/stories/${encodeURIComponent(row.storyId)}`}>{row.title || 'Untitled post'}</a></h2><p>{row.originalLanguage} / {name(row.target)} · sent by {row.name || 'Community member'}</p></div></div>
         <h3>Original</h3><p className="admin-checked-text" dir="auto">{row.original}</p>
         <h3>Their version</h3><p className="admin-checked-text" lang={row.target} dir={findLanguage(row.target)?.dir || 'auto'}>{row.translation}</p>
         <KeptCount kept={row.kept}/>
