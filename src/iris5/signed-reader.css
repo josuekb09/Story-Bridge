@@ -9,3 +9,13 @@
 .iris-reader .actions>label{min-width:0;max-width:100%}
 @media(max-width:400px){.iris-reader main{padding-left:16px;padding-right:16px}.iris-reader .iris-reader-passages{padding-left:18px}.iris-reader .iris-passage{padding:10px}.iris-reader .actions{align-items:stretch}}
 @media(prefers-reduced-motion:reduce){.iris-page *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+.iris-reader .iris-reader-player{max-width:1120px;margin:16px auto 24px}
+.iris-reader .iris-reader-player .iris-video{max-height:78vh;min-height:min(56vw,420px)}
+.iris-reader .iris-avatar-label{margin:8px 0}
+.app.iris-page a.primary,.app.iris-page a.secondary{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.iris-page .iris-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px;margin:24px 0}
+.iris-page .iris-choices .panel{margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;border:1px solid var(--line);border-radius:12px}
+.iris-page .iris-choices .panel h2{margin:0}
+.iris-page .iris-choices .panel p{flex:1}
+.iris-page .audience-choice{margin:12px 0}
+.iris-page .iris-share-link{overflow-wrap:anywhere}

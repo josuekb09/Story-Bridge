@@ -16,7 +16,8 @@ const directory = await fs.mkdtemp(path.join(parent, 'browser-'));
 const avatar = await fs.readFile('_tmp/iris5/2026-12-28T08-30-13-186Z-3b3ab7ba/avatar.mp4');
 const store = createSignedStore({ data: path.join(directory, 'data'), videos: path.join(directory, 'videos') });
 const row = await seedReader(store, avatar), calls = [], checks = [], errors = [];
-const reader = createSignedReader({ store, translate: async payload => {
+// Translations are off by default on every server; this script turns them on to check that optional path.
+const reader = createSignedReader({ store, translations: true, translate: async payload => {
   calls.push(payload);
   if (payload.target === 'ar') throw new Error('SYNTHETIC_FAILURE');
   await new Promise(resolve => setTimeout(resolve, 80));
@@ -38,7 +39,9 @@ try {
   await author.goto(`${origin}/iris5`);
   await author.locator('.panel .link-button').click();
   await author.getByRole('heading', { name: 'Correct your text', exact: true }).waitFor();
-  assert.ok(await author.getByRole('button', { name: 'Make readable', exact: true }).isDisabled());
+  // Before approval only "Video only" can be chosen; the text choice is locked.
+  assert.ok(await author.getByRole('radio', { name: /^Video and my approved text/ }).isDisabled());
+  assert.ok(await author.getByRole('radio', { name: /^Video only/ }).isChecked());
   const outsider = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
   const page = await outsider.newPage(); page.on('pageerror', () => errors.push('READER_ERROR'));
   await page.goto(`${origin}/iris5/read/${row.id}`);
@@ -46,6 +49,7 @@ try {
   await author.getByRole('button', { name: 'I approve this text', exact: true }).click();
   assert.equal((await outsider.request.get(`${origin}/api/iris5/reading/${row.id}`)).status(), 404);
   await author.getByLabel('Displayed name', { exact: true }).fill('Avatar demonstration');
+  await author.getByRole('radio', { name: /^Video and my approved text/ }).check();
   await author.getByRole('button', { name: 'Make readable', exact: true }).click();
   await author.getByRole('link', { name: 'Open the reading page' }).waitFor();
   await page.locator('video').waitFor(); await page.locator('.iris-reader-passages li').first().waitFor();
@@ -115,9 +119,10 @@ try {
   await author.locator('textarea').first().fill('Corrected after withdrawal.');
   await author.getByRole('button', { name: 'Save my corrections', exact: true }).click();
   await author.getByText('Saved on this computer.', { exact: true }).waitFor();
-  assert.ok(await author.getByRole('button', { name: 'Make readable', exact: true }).isDisabled());
+  assert.ok(await author.getByRole('radio', { name: /^Video and my approved text/ }).isDisabled());
   await author.getByRole('button', { name: 'I approve this text', exact: true }).click();
   assert.equal((await outsider.request.get(`${origin}/api/iris5/reading/${row.id}`)).status(), 404);
+  await author.getByRole('radio', { name: /^Video and my approved text/ }).check();
   await author.getByRole('button', { name: 'Make readable', exact: true }).click();
   await page.getByText('Corrected after withdrawal.', { exact: true }).waitFor();
   await page.getByLabel('Langue du texte', { exact: true }).selectOption('fr');

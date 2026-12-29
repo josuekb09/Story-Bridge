@@ -6,7 +6,8 @@ import { inspectVideo, problem, MAX_SECONDS } from './media.js';
 export const CONSENT_VERSION = 'asl-training-v1';
 const remoteId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(value);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-export function createSignedService({ store, run, sleep = pause, pollLimit = 24 } = {}) {
+// deleteRemoteAfterAnalysis: the trial site asks Sign-Speak to delete the uploaded file as soon as the text is back.
+export function createSignedService({ store, run, sleep = pause, pollLimit = 24, deleteRemoteAfterAnalysis = false } = {}) {
   const running = new Map(), deleting = new Map();
   async function owner(id, token, includeDeleted = false) {
     const row = await store.read(id);
@@ -25,11 +26,12 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24 
     if (row.remote.jobId && !row.remote.terminal) {
       try { await run('cancel', { id: row.remote.jobId }); } catch (error) { if (error.code !== 'PROVIDER_CONFLICT') ok = false; }
     }
-    if (row.remote.fileId) {
+    if (row.remote.fileId && !row.remote.fileDeleted) {
       try { const result = await run('remove', { id: row.remote.fileId }); if (result.deleted !== true) ok = false; }
       catch { ok = false; }
     }
     await store.update(id, current => ({ ...current, remoteDeletion: !ok ? 'failed' : current.remote.uploadUnknown ? 'partial' : current.remote.fileId ? 'requested' : 'not_sent' }));
+    return ok;
   }
   async function process(id) {
     const update = mutate => store.update(id, mutate);
@@ -53,7 +55,7 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24 
       if (!Number.isFinite(file.duration_sec) || file.duration_sec <= 0 || file.duration_sec > MAX_SECONDS || !['video/mp4', 'video/webm'].includes(file.mime_type)) throw problem('VIDEO_REJECTED', 400);
       row = await alive();
       if (!row.remote.jobId) {
-        await store.reserve(row.remote.idempotency);
+        await store.reserve(row.remote.idempotency, row.visitor);
         await update(current => ({ ...current, phase: current.deleted ? current.phase : 'analyzing', remote: { ...current.remote, createSent: true } }));
         const job = await run('recognize', { fileId: row.remote.fileId, idempotency: row.remote.idempotency, marker: id });
         if (!remoteId(job.id)) throw problem('PROVIDER_RESPONSE', 502);
@@ -82,6 +84,11 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24 
       await update(current => current.deleted ? current : ({ ...current, phase: 'ready', machineText: result.text, machine,
         edited: machine.map(segment => ({ ...segment, sourceKeys: [segment.key] })), revision: 1, approvedAt: null, errorCode: null,
         remote: { ...current.remote, terminal: true } }));
+      if (deleteRemoteAfterAnalysis) {
+        let outcome = 'failed';
+        try { outcome = (await run('remove', { id: row.remote.fileId })).deleted === true ? 'requested' : 'failed'; } catch { /* the sweep retries */ }
+        await update(current => current.deleted ? current : ({ ...current, remote: { ...current.remote, fileDeleted: outcome === 'requested' } }));
+      }
     } catch (error) {
       await store.update(id, current => current.deleted ? current : ({ ...current, phase: 'failed', errorCode: /^[A-Z_]+$/.test(error.code || '') ? error.code : 'ANALYSIS_FAILED',
         remote: { ...current.remote, uploadUnknown: current.remote.uploadUnknown || Boolean(current.remote.uploadSent && !current.remote.fileId) } }));
@@ -107,9 +114,18 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24 
     async list(token) { return (await store.list()).filter(row => !row.deleted && owns(row, token)).map(view); },
     async get(id, token) { return view(await owner(id, token)); },
     async video(id, token) { return owner(id, token); },
-    async start(id, token) {
+    async start(id, token, visitor) {
       let row = await owner(id, token);
       if (row.phase === 'ready' || running.has(id)) return view(row);
+      if (visitor && row.visitor !== visitor) row = await store.update(id, current => ({ ...current, visitor }));
+      // A limit already reached stops here: nothing is sent to Sign-Speak.
+      if (!row.remote.jobId) {
+        try { await store.check(row.visitor); }
+        catch (error) {
+          if (!/_LIMIT$/.test(error.code || '')) throw error;
+          return view(await store.update(id, current => ({ ...current, phase: 'failed', errorCode: error.code })));
+        }
+      }
       if (row.remote.failed) row = await store.update(id, current => ({ ...current, remote: { ...current.remote, jobId: null, failed: false, terminal: false, idempotency: crypto.randomUUID() } }));
       await store.update(id, current => ({ ...current, phase: current.remote.fileId ? 'analyzing' : 'uploading', errorCode: null }));
       launch(id); return view(await store.read(id));
@@ -145,7 +161,7 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24 
     },
     async remove(id, token) {
       await owner(id, token, true);
-      await store.update(id, current => ({ id: current.id, ownerHash: current.ownerHash, deleted: true, phase: 'deleted', remoteDeletion: 'pending', remote: current.remote }));
+      await store.update(id, current => ({ id: current.id, ownerHash: current.ownerHash, createdAt: current.createdAt, deleted: true, phase: 'deleted', remoteDeletion: 'pending', remote: current.remote }));
       await store.removeVideo(id);
       if (!running.has(id) && !deleting.has(id)) {
         const work = cleanup(id).finally(() => deleting.delete(id)); deleting.set(id, work); work.catch(() => {});
@@ -153,6 +169,20 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24 
       return { localDeleted: true, remoteDeletion: 'pending' };
     },
     async deletion(id, token) { const row = await owner(id, token, true); if (!row.deleted) throw problem('NOT_FOUND', 404); return { localDeleted: true, remoteDeletion: row.remoteDeletion }; },
+    // Trial site: everything older than maxAge is deleted here and at Sign-Speak, then purged.
+    async sweep(maxAge, now = Date.now()) {
+      for (const row of await store.list()) {
+        const age = now - Date.parse(row.createdAt || row.deletedAt || 0);
+        if (!row.deleted) {
+          if (!(age > maxAge) || running.has(row.id)) continue;
+          await store.update(row.id, current => ({ id: current.id, ownerHash: current.ownerHash, createdAt: current.createdAt, deleted: true, phase: 'deleted', remoteDeletion: 'pending', remote: current.remote }));
+          await store.removeVideo(row.id);
+        } else if (running.has(row.id) || deleting.has(row.id)) continue;
+        const ok = await cleanup(row.id).catch(() => false);
+        // Keep a failed remote deletion for the next sweep, at most one more day.
+        if (ok || age > 2 * maxAge) await store.purge(row.id);
+      }
+    },
     async idle() { await Promise.allSettled([...running.values(), ...deleting.values()]); },
   };
 }

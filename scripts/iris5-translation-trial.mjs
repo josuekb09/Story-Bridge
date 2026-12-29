@@ -35,7 +35,7 @@ const parts = prior.machinePassages.map((part, i) => ({ ...part, key: String(i),
 const row = await seedReader(store, Buffer.from('NO_VIDEO_SENT_IN_TRANSLATION_TRIAL'), parts);
 await store.update(row.id, current => ({ ...current, machine: parts, machineText: prior.machineText }));
 const service = createSignedService({ store, run: () => assert.fail('No Sign-Speak allowed') });
-const reader = createSignedReader({ store, translate: payload => ai.complete('translate', payload) });
+const reader = createSignedReader({ store, translations: true, translate: payload => ai.complete('translate', payload) });
 await service.approve(row.id, readerOwner, row.revision);
 const { publication } = await reader.share(row.id, readerOwner, { revision: row.revision, displayName: 'Avatar translation test', confirm: true });
 for (const target of ['fr', 'sw']) {

@@ -1,17 +1,36 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createAi } from '../ai/index.js';
 import { LANGUAGES } from '../../src/lib/languages.js';
 import { digest, owns } from './store.js';
 import { problem } from './media.js';
 
 const fingerprint = row => digest(JSON.stringify({ revision: row.revision, passages: row.edited }));
-const readable = row => row && !row.deleted && row.phase === 'ready' && row.approvedAt &&
-  row.publication?.revision === row.revision && row.publication.hash === fingerprint(row);
+const withText = publication => publication?.content !== 'video';
+const readable = row => row && !row.deleted && row.publication && (!withText(row.publication) || (row.phase === 'ready' && row.approvedAt &&
+  row.publication.revision === row.revision && row.publication.hash === fingerprint(row)));
 const passages = row => row.edited.map(({ key, start, end, text }) => ({ key, start, end, text }));
+// How many machine passages the storyteller changed: kept alone with the exact same text counts as unchanged.
+export function changedPassages(row) {
+  const unchanged = row.machine.filter(part => row.edited.some(edit => edit.sourceKeys?.length === 1 && edit.sourceKeys[0] === part.key && edit.text === part.text)).length;
+  return { changed: row.machine.length - unchanged, proposed: row.machine.length };
+}
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const EXAMPLE_VIDEO = path.join(here, 'example', 'avatar.mp4');
+let example;
+export function exampleStory() {
+  if (!example) {
+    const data = JSON.parse(fs.readFileSync(path.join(here, 'example', 'example.json'), 'utf8'));
+    example = { id: 'example', version: 'example', example: true, signer: 'avatar', displayName: '', withText: true, signedLanguage: 'asl', source: 'en',
+      translations: false, passages: passages(data), ...changedPassages(data) };
+  }
+  return example;
+}
 
-// Reuse the existing free reader translation chain through the shared AI entry.
-// Deliberately isolated from all .env AI/database settings; no new key or paid provider.
-export function createSignedReader({ store, translate = payload => createAi({ env: { AI_PROVIDER: 'legacy' } }).complete('translate', payload) }) {
+// Reader translations are off unless the caller turns them on: they are not part of the IRIS 5 entry.
+export function createSignedReader({ store, translations = false, translate = payload => createAi({ env: { AI_PROVIDER: 'legacy' } }).complete('translate', payload) }) {
   const running = new Map();
   let windowStart = 0, calls = 0;
   function reserve() {
@@ -24,17 +43,22 @@ export function createSignedReader({ store, translate = payload => createAi({ en
     return row;
   }
   function view(row) {
-    return { id: row.id, version: row.publication.version, displayName: row.publication.displayName,
-      approvedAt: row.approvedAt, localOnly: true, source: 'en', signedLanguage: 'asl', passages: passages(row) };
+    const text = withText(row.publication);
+    return { id: row.id, version: row.publication.version, displayName: row.publication.displayName, signedLanguage: 'asl', withText: text,
+      ...(text ? { approvedAt: row.approvedAt, source: 'en', translations, passages: passages(row), ...changedPassages(row) } : { translations: false, passages: [] }) };
   }
   return {
+    translations,
     async share(id, token, body = {}) {
       const row = await store.update(id, current => {
         if (!owns(current, token) || current.deleted) throw problem('NOT_FOUND', 404);
-        if (!current.approvedAt || current.phase !== 'ready' || body.revision !== current.revision) throw problem('REVISION_CONFLICT', 409);
+        const content = body.content ?? 'video_text';
+        if (!['video', 'video_text'].includes(content)) throw problem('INVALID_INPUT');
+        // A signed story is complete without English: video only needs no approved text.
+        if (content === 'video_text' && (!current.approvedAt || current.phase !== 'ready' || body.revision !== current.revision)) throw problem('REVISION_CONFLICT', 409);
         if (body.confirm !== true || typeof body.displayName !== 'string' || body.displayName.trim().length > 80 || /[\x00-\x1f\x7f]/.test(body.displayName)) throw problem('INVALID_INPUT');
         if (current.publication) throw problem('REVISION_CONFLICT', 409);
-        return { ...current, publication: { version: crypto.randomUUID(), revision: current.revision, hash: fingerprint(current),
+        return { ...current, publication: { version: crypto.randomUUID(), content, revision: current.revision, hash: fingerprint(current),
           displayName: body.displayName.trim(), at: new Date().toISOString() }, readerTranslations: {} };
       });
       return { publication: row.publication };
@@ -49,8 +73,10 @@ export function createSignedReader({ store, translate = payload => createAi({ en
     async get(id) { return view(await load(id)); },
     async video(id, version) { if (typeof version !== 'string') throw problem('NOT_FOUND', 404); return load(id, version); },
     async translation(id, body = {}) {
+      if (!translations) throw problem('NOT_FOUND', 404);
       if (Object.keys(body).some(key => !['target', 'version'].includes(key)) || typeof body.version !== 'string' || !LANGUAGES.some(item => item.code === body.target)) throw problem('INVALID_INPUT');
       const row = await load(id, body.version), target = body.target;
+      if (!withText(row.publication)) throw problem('NOT_FOUND', 404);
       const original = { version: row.publication.version, target: 'en', passages: passages(row), automatic: false };
       if (target === 'en') return original;
       const cached = row.readerTranslations?.[target];
@@ -90,6 +116,9 @@ export function createSignedReader({ store, translate = payload => createAi({ en
 export function mountSignedReader(app, { reader, store, owner, limit, safe }) {
   app.post('/api/iris5/drafts/:id/share', owner, limit, safe(async (req, res) => res.json(await reader.share(req.params.id, req.owner, req.body))));
   app.post('/api/iris5/drafts/:id/withdraw', owner, limit, safe(async (req, res) => res.json(await reader.withdraw(req.params.id, req.owner))));
+  // The stored example: public, read-only, works without a key and after a restart.
+  app.get('/api/iris5/example', (_req, res) => res.json(exampleStory()));
+  app.get('/api/iris5/example/video', (_req, res) => { res.set('Cache-Control', 'public, max-age=86400'); res.type('video/mp4').sendFile(EXAMPLE_VIDEO); });
   app.get('/api/iris5/reading/:id', safe(async (req, res) => res.json(await reader.get(req.params.id))));
   app.get('/api/iris5/reading/:id/video', safe(async (req, res) => {
     const row = await reader.video(req.params.id, req.query.version);

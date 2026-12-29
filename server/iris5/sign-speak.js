@@ -34,5 +34,6 @@ export function createSignSpeak({ key = '', fetchImpl = fetch, observe = () => {
     translation: ({ id }) => request('GET', `/sign/translations/${remoteId(id)}`),
     cancel: ({ id }) => request('POST', `/sign/translations/${remoteId(id)}/cancel`, {}),
     remove: ({ id }) => request('DELETE', `/files/${remoteId(id)}`),
+    files: ({ after } = {}) => request('GET', `/files?limit=100${after ? `&after=${remoteId(after)}` : ''}`),
   };
 }

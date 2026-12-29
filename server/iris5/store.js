@@ -10,7 +10,10 @@ export const owns = (record, token) => {
   return crypto.timingSafeEqual(Buffer.from(digest(token)), Buffer.from(record.ownerHash));
 };
 
-export function createSignedStore({ data, videos }) {
+// Dev defaults: 3 analyses a day for the whole installation, 10 drafts. The trial site passes its own limits.
+export const LOCAL_LIMITS = Object.freeze({ drafts: 10, draftsPerOwner: 10, daily: 3, total: Infinity, visitorDaily: Infinity });
+export function createSignedStore({ data, videos, limits = LOCAL_LIMITS }) {
+  limits = { ...LOCAL_LIMITS, ...limits };
   let queue = Promise.resolve();
   const serial = operation => { const work = queue.then(operation); queue = work.catch(() => {}); return work; };
   const filename = id => { if (!validId(id)) throw problem('NOT_FOUND', 404); return path.join(data, `${id}.json`); };
@@ -26,6 +29,21 @@ export function createSignedStore({ data, videos }) {
     }
     return record;
   }
+  async function budget() {
+    await fs.mkdir(data, { recursive: true });
+    const day = new Date().toISOString().slice(0, 10);
+    let current;
+    try { current = JSON.parse(await fs.readFile(path.join(data, 'budget.json'), 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    const total = current?.total ?? current?.keys?.length ?? 0;
+    if (!current || current.day !== day) current = { day, keys: [], visitors: {}, total };
+    current.visitors ||= {}; current.total = total;
+    return current;
+  }
+  function verdict(current, visitor) {
+    if (current.total >= limits.total) throw problem('TOTAL_LIMIT', 429);
+    if (current.keys.length >= limits.daily) throw problem('DAILY_LIMIT', 429);
+    if (visitor && (current.visitors[visitor] || 0) >= limits.visitorDaily) throw problem('VISITOR_LIMIT', 429);
+  }
   async function list() {
     await fs.mkdir(data, { recursive: true });
     const names = (await fs.readdir(data)).filter(name => /^[0-9a-f-]{36}\.json$/.test(name));
@@ -38,23 +56,25 @@ export function createSignedStore({ data, videos }) {
       const records = await list();
       const same = records.find(row => !row.deleted && row.ownerHash === record.ownerHash && row.videoHash === record.videoHash);
       if (same) return same;
-      if (records.filter(row => !row.deleted).length >= 10) throw problem('LOCAL_LIMIT', 429);
+      const live = records.filter(row => !row.deleted);
+      if (live.length >= limits.drafts || live.filter(row => row.ownerHash === record.ownerHash).length >= limits.draftsPerOwner) throw problem('LOCAL_LIMIT', 429);
       await fs.mkdir(videos, { recursive: true });
       await fs.writeFile(videoPath(record.id), bytes, { flag: 'wx' });
       return write(record);
     }),
     removeVideo: async id => { await fs.unlink(videoPath(id)).catch(error => { if (error.code !== 'ENOENT') throw error; }); },
-    reserve: key => serial(async () => {
-      await fs.mkdir(data, { recursive: true });
-      const file = path.join(data, 'budget.json'), day = new Date().toISOString().slice(0, 10);
-      let budget;
-      try { budget = JSON.parse(await fs.readFile(file, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-      if (!budget || budget.day !== day) budget = { day, keys: [] };
-      if (budget.keys.includes(key)) return;
-      if (budget.keys.length >= 3) throw problem('DAILY_LIMIT', 429);
-      budget.keys.push(key);
-      const temporary = `${file}.${crypto.randomUUID()}.tmp`;
-      await fs.writeFile(temporary, JSON.stringify(budget), { flag: 'wx' }); await fs.rename(temporary, file);
+    // Throws the limit code that a new analysis would hit, without counting it.
+    check: visitor => serial(async () => { verdict(await budget(), visitor); }),
+    reserve: (key, visitor) => serial(async () => {
+      const current = await budget();
+      if (current.keys.includes(key)) return;
+      verdict(current, visitor);
+      current.keys.push(key); current.total = (current.total || 0) + 1;
+      if (visitor) current.visitors[visitor] = (current.visitors[visitor] || 0) + 1;
+      const file = path.join(data, 'budget.json'), temporary = `${file}.${crypto.randomUUID()}.tmp`;
+      await fs.writeFile(temporary, JSON.stringify(current), { flag: 'wx' }); await fs.rename(temporary, file);
     }),
+    // Removes every local trace of a record (trial site, after its remote deletion was settled).
+    purge: id => serial(async () => { await fs.unlink(videoPath(id)).catch(() => {}); await fs.unlink(filename(id)).catch(error => { if (error.code !== 'ENOENT') throw error; }); }),
   };
 }

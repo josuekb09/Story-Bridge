@@ -15,7 +15,7 @@ async function setup(t, translate) {
   const store = createSignedStore({ data: path.join(dir, 'data'), videos: path.join(dir, 'videos') });
   const service = createSignedService({ store, run: () => assert.fail('No Sign-Speak call allowed') });
   const calls = [], run = async payload => { calls.push(payload); return translate ? translate(payload) : { translation: `SYNTHETIC_${payload.target} ${payload.text}` }; };
-  const reader = createSignedReader({ store, translate: run });
+  const reader = createSignedReader({ store, translations: true, translate: run });
   const server = createSignedApp(service, { reader }).listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
   t.after(async () => { await new Promise(resolve => server.close(resolve)); await fs.rm(dir, { recursive: true, force: true }); });
   const row = await seedReader(store), id = row.id;
@@ -82,7 +82,7 @@ test('iris5 translation preserves approved times, is cached durably and deduplic
   assert.deepEqual(a, b); assert.equal(s.calls.length, 2); assert.equal(a.automatic, true);
   assert.deepEqual(a.passages.map(({ start, end }) => [start, end]), [[.3, 1], [1, 2]]);
   assert.ok(s.calls.every(p => p.source === 'en' && !p.text.includes('PRIVATE_MACHINE')));
-  const restarted = createSignedReader({ store: s.store, translate: () => assert.fail('Cache must survive restart') });
+  const restarted = createSignedReader({ store: s.store, translations: true, translate: () => assert.fail('Cache must survive restart') });
   assert.deepEqual(await restarted.translation(s.id, body), a);
 });
 test('iris5 translation rejects visitor text, unsupported languages and stale versions without calls', async t => {

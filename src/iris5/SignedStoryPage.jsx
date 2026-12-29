@@ -6,11 +6,14 @@ import SignedStoryCapture from './SignedStoryCapture.jsx';
 import SignedStoryPlayer from './SignedStoryPlayer.jsx';
 import SignedStoryReview from './SignedStoryReview.jsx';
 import SignedStorySharing from './SignedStorySharing.jsx';
+import SignedStoryHeader from './SignedStoryHeader.jsx';
+import { useSignedConfig, textFor } from './trial.js';
 import './signed-stories.css';
-import { Wordmark } from '../Brand.jsx';
+import './signed-reader.css';
 
 export default function SignedStoryPage() {
-  const { lang, t, setLanguage } = useUiLanguage();
+  const { lang, t: base, setLanguage } = useUiLanguage();
+  const config = useSignedConfig(), t = textFor(base, config);
   const [file, setFile] = useState(null), [src, setSrc] = useState(''), [duration, setDuration] = useState(null), [consent, setConsent] = useState(false);
   const [draft, setDraft] = useState(null), [drafts, setDrafts] = useState([]), [segments, setSegments] = useState([]), [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false), [stage, setStage] = useState(''), [error, setError] = useState(''), [expanded, setExpanded] = useState(false), [deletion, setDeletion] = useState(null);
@@ -84,20 +87,24 @@ export default function SignedStoryPage() {
   }
   function reset() { selection.current++; setDraft(null); setFile(null); setDirty(false); setConsent(false); setDuration(null); setSource(''); setError(''); refresh(); }
   const phase = stage || draft?.phase || (src ? 'preview' : 'choose');
-  const errorKey = `iris.error.${error}`;
+  const shown = error || (draft?.phase === 'failed' && !busy ? draft.errorCode || '' : '');
+  const errorKey = `iris.error.${shown}`;
+  // A limit, or no key: the trial can still show the example, and the video can still be shared without text.
+  const offerExample = code => /_LIMIT$|^KEY_MISSING$|^BUSY$/.test(code || '');
   return <div className="app iris-page">
-    <header><a className="header-link" href="/iris5"><Wordmark light/></a><span>IRIS 5 · ASL</span><label className="iris-language">{t('iris.language')}<select aria-label={t('iris.language')} value={lang === 'fr' ? 'fr' : 'en'} onChange={event => setLanguage(event.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></header>
+    <SignedStoryHeader t={t} lang={lang} setLanguage={setLanguage}/>
     <main><p className="eyebrow">{t('iris.prototype')}</p><h1>{t('iris.title')}</h1><p className="intro">{t('iris.intro')}</p><p className="notice">{t('iris.private')}</p>
+      {config?.trial && <p className="notice" data-testid="iris-retention">{t('iris.trial.retentionNotice')}</p>}
       <ol className="iris-steps" aria-label={t('iris.steps')}><li>{t('iris.stepVideo')}</li><li>{t('iris.stepAnalysis')}</li><li>{t('iris.stepReview')}</li></ol>
       <p role="status" aria-live="polite" aria-atomic="true" data-testid="iris-state">{t(`iris.state.${phase}`)}</p>
-      {error && <div className="notice" role="alert"><p>{t(errorKey) === errorKey ? t('iris.error.LOCAL_ERROR') : t(errorKey)}</p>{draft && draft.phase !== 'ready' && <button className="secondary" disabled={busy} onClick={() => perform(async () => setDraft(await signedApi(`/drafts/${draft.id}`)))}>{t('iris.checkStatus')}</button>}</div>}
+      {shown && <div className="notice" role="alert"><p>{t(errorKey) === errorKey ? t('iris.error.LOCAL_ERROR') : t(errorKey)}</p>{offerExample(shown) && <p>{t('iris.limitOffer')} <a href="/iris5/example">{t('iris.start.example')}</a></p>}{draft && draft.phase !== 'ready' && <button className="secondary" disabled={busy} onClick={() => perform(async () => setDraft(await signedApi(`/drafts/${draft.id}`)))}>{t('iris.checkStatus')}</button>}</div>}
       {deletion && <section className="notice" aria-live="polite"><p>{t(`iris.deletion.${deletion.remoteDeletion}`)}</p><p>{t('iris.retention')}</p>{['failed', 'partial'].includes(deletion.remoteDeletion) && <button className="secondary" disabled={busy} onClick={() => perform(async () => { const result = await signedApi(`/drafts/${deletion.id}`, { method: 'DELETE' }); setDeletion({ id: deletion.id, ...result }); })}>{t('iris.retryDeletion')}</button>}</section>}
       {!draft && <SignedStoryCapture t={t} onFile={choose} onError={setError} disabled={busy}/>}
       <div className={`iris-review${expanded ? ' iris-expanded' : ''}`}>
         {src && <SignedStoryPlayer t={t} videoRef={video} src={src} expanded={expanded} setExpanded={setExpanded} onMetadata={metadata} onError={setError}/>}
         {draft?.phase === 'ready' && <SignedStoryReview t={t} draft={draft} segments={segments} change={next => { setSegments(next); setDirty(true); }} dirty={dirty} busy={busy} save={() => perform(saveEdits)} approve={() => perform(async () => { const current = await saveEdits(); setDraft(await signedApi(`/drafts/${current.id}/approve`, { method: 'POST', body: JSON.stringify({ revision: current.revision }) })); await refresh(); })} seek={time => { if (video.current) { video.current.currentTime = time; video.current.play().catch(() => setError('PLAYBACK')); } }}/>}
       </div>
-      {draft?.phase === 'ready' && <SignedStorySharing key={draft.id} draft={draft} dirty={dirty} busy={busy} t={t} perform={perform} update={setDraft}/>}
+      {draft && !draft.active && !['uploading', 'analyzing'].includes(draft.phase) && <SignedStorySharing key={draft.id} draft={draft} dirty={dirty} busy={busy} t={t} config={config} perform={perform} update={setDraft}/>}
       {((file && !draft) || draft && draft.phase !== 'ready') && <section className="form">
         <label className="check"><input type="checkbox" checked={consent} disabled={busy || Boolean(draft?.active)} onChange={event => setConsent(event.target.checked)}/><span>{t('iris.consent')}</span></label>
         <div className="actions"><button type="button" className="primary" disabled={busy || !consent || (!draft && !duration) || Boolean(draft?.active)} onClick={start}>{draft ? t('iris.retry') : t('iris.analyze')}</button>{!draft && <button type="button" className="secondary" disabled={busy} onClick={() => { setFile(null); setDuration(null); setConsent(false); setSource(''); }}>{t('iris.restart')}</button>}</div>
