@@ -1,8 +1,7 @@
 // Search (/search?q=…). Owner: Claude (see docs/COLLAB.md).
 // Client-side search over public stories and the culture showcase; no API change needed.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import AuthorAvatar, { authorName } from '../components/AuthorAvatar.jsx';
-import PostImage from '../components/PostImage.jsx';
+import { StoryLinks } from '../components/StoryLinks.jsx';
 import { SHOWCASE } from '../data/showcase.js';
 import AFRICA_IMAGES from '../data/africa-images.json';
 import { cultureHref } from './CulturesPage.jsx';
@@ -22,14 +21,6 @@ const readQuery = () => new URLSearchParams(window.location.search).get('q') || 
 function matches(terms, fields) {
   const haystack = normalise(fields.filter(Boolean).join(' '));
   return terms.every(term => haystack.includes(term));
-}
-
-function StoryList({ stories, showStory }) {
-  return <ul className="culture-stories">{stories.map(story => <li key={story.id}><button type="button" onClick={() => showStory(story)}>
-        {story.images?.[0]?.url && <PostImage className="culture-story-thumb" image={story.images[0]} story={story} variant="thumbnail" sizes="56px"/>}<span className="culture-story-author"><AuthorAvatar story={story} size="small"/><span>{authorName(story)}</span></span><span className="culture-story-lang">{story.originalLanguage}</span>
-        <span className="culture-story-title">{story.title || String(story.text || '').slice(0, 90)}</span>
-        {story.region && <small>{story.region}</small>}
-      </button></li>)}</ul>;
 }
 
 // Search by meaning. It runs only when the visitor asks, because it sends their words to Nebius.
@@ -55,7 +46,7 @@ function MeaningSearch({ query, showStory }) {
     <button type="button" className="secondary" disabled={state.step === 'busy'} onClick={search}>{state.step === 'busy' ? t('nebius.search.searching') : t('nebius.search.button')}</button>
     <p className="muted">{t('nebius.search.consent')}</p>
     <div role="status">{state.step === 'done' && !state.results.length && <p>{t('nebius.search.none')}</p>}{state.step === 'error' && <p className="field-error">{state.message}</p>}</div>
-    {state.results.length > 0 && <StoryList stories={state.results} showStory={showStory}/>}
+    {state.results.length > 0 && <StoryLinks stories={state.results} onOpen={showStory}/>}
   </section>;
 }
 
@@ -67,7 +58,7 @@ export default function SearchPage({ stories: loaded = [], showStory = () => {} 
   const stories = useMemo(() => { const ids = new Set((all || []).map(story => story.id)); return [...(all || []), ...loaded.filter(story => !ids.has(story.id))]; }, [all, loaded]);
   const [query, setQuery] = useState(readQuery);
   const input = useRef(null);
-  useEffect(() => { input.current?.focus(); document.title = 'Search — Story Bridge'; }, []);
+  useEffect(() => { input.current?.focus(); }, []);
   useEffect(() => {
     const url = query.trim() ? `/search?q=${encodeURIComponent(query.trim())}` : '/search';
     window.history.replaceState({ ...(window.history.state || {}), storyBridgePage: 'search', searchQuery: query.trim() }, '', url);
@@ -92,7 +83,7 @@ export default function SearchPage({ stories: loaded = [], showStory = () => {} 
 
     {!terms.length && <div className="search-hints">
       <p className="muted">{t('visit.searchTry')}</p>
-      <div className="cultures-chips">{['Ndebele', 'Kasai', 'Ethiopia', 'Ghana', 'Morocco', 'Zanzibar'].map(hint => <button type="button" key={hint} onClick={() => setQuery(hint)}>{hint}</button>)}</div>
+      <div className="chips">{['Ndebele', 'Kasai', 'Ethiopia', 'Ghana', 'Morocco', 'Zanzibar'].map(hint => <button type="button" key={hint} onClick={() => setQuery(hint)}>{hint}</button>)}</div>
     </div>}
 
     {terms.length > 0 && <p className="muted" role="status" aria-live="polite">{all === null && total === 0 ? t('visit.searching') : total === 0 ? t('visit.noResults').replace('{query}', () => query.trim()) : t(total === 1 ? 'visit.oneResult' : 'visit.results').replace('{count}', String(total))}</p>}
@@ -107,7 +98,7 @@ export default function SearchPage({ stories: loaded = [], showStory = () => {} 
 
     {results.stories.length > 0 && <section aria-labelledby="search-stories" className="culture-section">
       <h2 id="search-stories">{t('visit.stories')}</h2>
-      <StoryList stories={results.stories} showStory={showStory}/>
+      <StoryLinks stories={results.stories} onOpen={showStory}/>
     </section>}
     <MeaningSearch query={query.trim()} showStory={showStory}/>
   </main>;

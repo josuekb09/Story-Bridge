@@ -1,75 +1,32 @@
-/* Cultures directory, culture page and search. Owner: Claude (see docs/COLLAB.md). */
-.cultures-main{width:min(100%,1080px)}
-.cultures-head h1{font-size:clamp(1.9rem,4.5vw,2.8rem);margin:.15em 0 .3em}
-.culture-meta{margin:0;font-size:.76rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--clay-text)}
-.cultures-chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
-.cultures-chips button{border:1px solid var(--line);background:#fff;color:var(--forest);padding:9px 16px;min-height:44px;border-radius:999px;font-weight:600;cursor:pointer}
-.cultures-chips button[aria-pressed="true"]{background:var(--forest);border-color:var(--forest);color:#fff}
-.culture-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
-.culture-grid-small{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
-.culture-card a{display:flex;flex-direction:column;height:100%;border-radius:18px;overflow:hidden;background:#fff;border:1px solid var(--line);color:inherit;text-decoration:none;transition:transform .2s ease,box-shadow .2s ease}
-.culture-card a:hover{transform:translateY(-3px);box-shadow:0 16px 36px rgba(29,43,36,.13)}
-.culture-card a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-.culture-card-media{aspect-ratio:4/3;background:var(--sand);overflow:hidden}
-.culture-card-media img{width:100%;height:100%;object-fit:cover;display:block}
-.culture-card-media.is-empty,.culture-hero.is-empty{display:grid;place-items:center;background:var(--forest)}
-.culture-card-media.is-empty[data-region="West Africa"]{background:var(--clay)}
-.culture-card-media.is-empty[data-region="East Africa"]{background:var(--moss)}
-.culture-card-media.is-empty span{font-family:Fraunces,Georgia,serif;font-size:3.6rem;color:var(--gold)}
-.culture-card-body{padding:14px 16px 18px}
-.culture-card-body h2{font-size:1.25rem;margin:4px 0 2px;color:var(--forest-deep)}
-.culture-card-body p:last-child{margin:0;color:var(--ink-soft)}
-.cultures-foot{margin-top:24px}
-
-.culture-detail .back{margin-bottom:12px}
-.culture-hero{position:relative;border-radius:22px;overflow:hidden;min-height:320px;display:flex;align-items:flex-end;color:#fff;background:var(--forest-deep)}
-.culture-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.culture-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,28,22,0) 30%,rgba(16,28,22,.85) 100%)}
-.culture-hero-text{position:relative;z-index:1;padding:24px}
-.culture-hero-text .culture-meta{color:var(--gold)}
-.culture-hero-text h1{color:#fff;font-size:clamp(2rem,5vw,3.2rem);margin:.1em 0 .1em}
-.culture-hero-text p:last-child{margin:0;opacity:.92}
-.culture-credit{font-size:.8rem;color:var(--ink-soft);margin:8px 2px 0}
-.culture-credit a{color:inherit}
-.culture-section{margin-top:28px}
-.culture-section h2{font-size:1.3rem;display:flex;align-items:center;gap:8px}
-.culture-count{font-size:.8rem;background:var(--sand);color:var(--forest);padding:2px 9px;border-radius:999px}
-.culture-undocumented{background:#fff;border:1px dashed var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
-.culture-stories{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.culture-stories button{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-height:44px;cursor:pointer;color:inherit}
-.culture-stories button:hover{border-color:var(--moss)}
-.culture-story-lang{background:var(--sand);color:var(--forest);font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:999px}
-.culture-story-title{font-weight:700;flex:1;min-width:0}
-.culture-stories small{color:var(--ink-soft)}
-
-.search-main h1{margin:.2em 0 .4em}
-.search-form input{width:100%;font-size:1.1rem;padding:14px 18px;border-radius:999px;border:1px solid var(--line);background:#fff;min-height:48px}
-.search-form input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.search-hints{margin-top:14px}
-.search-cultures{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
-.search-cultures a{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:14px;background:#fff;color:inherit;text-decoration:none;min-height:44px}
-.search-cultures img,.search-culture-letter{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none}
-.search-culture-letter{display:grid;place-items:center;background:var(--forest);color:var(--gold);font-family:Fraunces,Georgia,serif;font-size:1.6rem}
-.search-cultures span{display:flex;flex-direction:column}
+/* The cultures and one culture. */
+.app .cultures-main{width:min(100%,1040px)}
+.cultures-head{margin-bottom:var(--s2)}
+.cultures-head p{margin:var(--s1) 0 0}
+.culture-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:var(--s2);margin:var(--s2) 0;padding:0;list-style:none}
+.culture-card a{display:block;height:100%;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface);color:var(--ink);text-decoration:none;transition:border-color var(--move)}
+.culture-card a:hover{border-color:var(--green)}
+.culture-card-media{aspect-ratio:4/3;background:var(--mist)}
+.culture-card-media img{display:block;width:100%;height:100%;object-fit:cover}
+.culture-card-media.is-empty,.search-culture-letter{display:grid;place-items:center;color:var(--green);font-size:var(--t-2xl);font-weight:700}
+.culture-card-body{padding:var(--s1h) var(--s2) var(--s2)}
+.culture-card-body h2{font-size:var(--t-l)}
+.culture-card-body p{margin:0}
+.culture-meta{margin:0;color:var(--ink-soft);font-size:var(--t-s)}
+.culture-hero{position:relative;overflow:hidden;border-radius:var(--r-m);background:var(--green)}
+.culture-hero img{display:block;width:100%;height:auto;max-height:480px;object-fit:cover}
+.culture-hero-text{padding:var(--s3);color:var(--surface)}
+.culture-hero-text p{margin:0;color:inherit}
+.culture-hero img+.culture-hero-text{position:absolute;inset:auto 0 0;padding-top:var(--s8);background:var(--photo-shade)}
+@media(max-width:599px){.culture-hero img+.culture-hero-text{position:static;padding:var(--s2);background:none}}
+.culture-credit{margin:var(--s1) 0 0;color:var(--ink-soft);font-size:var(--t-s)}
+.culture-section{margin-top:var(--s4)}
+.culture-section h2{margin-bottom:var(--s1h)}
+.culture-count{color:var(--ink-soft);font-weight:400}
+.cultures-foot{margin-top:var(--s3)}
+.search-cultures{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:var(--s1);margin:0;padding:0;list-style:none}
+.search-cultures a{display:flex;align-items:center;gap:var(--s1h);padding:var(--s1);border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface);color:var(--ink);text-decoration:none}
+.search-cultures a:hover{border-color:var(--green)}
+.search-cultures img,.search-culture-letter{flex:none;width:56px;height:56px;border-radius:var(--r-s);object-fit:cover}
+.search-culture-letter{background:var(--mist)}
+.search-cultures b,.search-cultures small{display:block;overflow-wrap:anywhere}
 .search-cultures small{color:var(--ink-soft)}
-[dir="rtl"] .culture-stories button{text-align:right}
-@media (prefers-reduced-motion:reduce){.culture-card a{transition:none}}
-
-/* Read in my language (reader-side machine translation) */
-.read-in-language{margin-top:8px}
-.read-in-language-output{background:var(--sand);border-radius:12px;padding:10px 14px;margin-top:6px}
-.read-in-language-output p{margin:0 0 6px;white-space:pre-wrap}
-.read-in-language a{color:var(--forest);font-weight:600}
-
-.culture-story-thumb{width:56px;height:56px;aspect-ratio:1 / 1;border-radius:12px;object-fit:cover;flex:none}
-.culture-story-thumb>.post-image-content{object-fit:cover}
-.culture-languages a{border:1px solid var(--line);background:#fff;color:var(--forest);padding:9px 16px;min-height:44px;display:inline-flex;align-items:center;border-radius:999px;font-weight:600;text-decoration:none}
-.culture-languages a:hover{border-color:var(--moss);background:var(--sand)}
-
-/* Read in my language (Claude) */
-.read-in-language-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
-.read-in-language-button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--forest);background:var(--forest);color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;min-height:36px}
-.read-in-language-button:hover{filter:brightness(1.1)}
-.read-in-language-button:disabled{opacity:.7;cursor:progress}
-.read-in-language-select{border:1px solid var(--line,#d9d2c3);background:var(--paper,#fff);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:.88rem;min-height:36px;max-width:100%}
-.read-in-language-fallback{margin-top:6px;font-size:.88rem}

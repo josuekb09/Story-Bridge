@@ -4,8 +4,9 @@
 // Text here is limited to place, country, region and the photo's subject; nothing about
 // beliefs or meanings is invented. Community stories carry that knowledge.
 import { useEffect, useMemo, useState } from 'react';
-import AuthorAvatar, { authorName } from '../components/AuthorAvatar.jsx';
-import PostImage from '../components/PostImage.jsx';
+import AppIcon from '../components/AppIcon.jsx';
+import { StoryLinks } from '../components/StoryLinks.jsx';
+import { useUiLanguage } from '../lib/i18n.js';
 import { SHOWCASE, REGIONS } from '../data/showcase.js';
 import AFRICA_IMAGES from '../data/africa-images.json';
 import { COUNTRY_LANGUAGES } from '../data/country-languages.js';
@@ -63,12 +64,12 @@ function CultureCard({ item, open }) {
 }
 
 function CultureDetail({ item, stories, showStory, navigate, back }) {
-  const image = imageFor(item);
+  const { t } = useUiLanguage(), image = imageFor(item);
   const related = useMemo(() => storiesForCulture(item, stories), [item, stories]);
   const neighbours = SHOWCASE.filter(other => other.region === item.region && other.id !== item.id).slice(0, 4);
   useEffect(() => { document.title = `${item.culture} — Story Bridge`; }, [item]);
   return <article className="culture-detail" aria-labelledby="culture-title">
-    <button type="button" className="back" onClick={back}>← All cultures</button>
+    <button type="button" className="back" onClick={back}><AppIcon name="back"/>{t('nav.cultures')}</button>
     <header className={`culture-hero${image ? '' : ' is-empty'}`}>
       {image && <img src={image.src} srcSet={image.srcset || undefined} sizes="100vw" width={image.width} height={image.height} alt={`${item.subject}, ${item.country}`} decoding="async" fetchPriority="high"/>}
       <div className="culture-hero-text">
@@ -88,18 +89,14 @@ function CultureDetail({ item, stories, showStory, navigate, back }) {
     {(COUNTRY_LANGUAGES[item.countryCode] || []).length > 0 && <section className="culture-section" aria-labelledby="culture-languages">
       <h2 id="culture-languages">Languages of {item.country}</h2>
       <p className="muted">Stories can be told in any of these. Tap one to look for stories in that language.</p>
-      <div className="cultures-chips culture-languages">{COUNTRY_LANGUAGES[item.countryCode].map(findLanguage).filter(Boolean).map(language => <a key={language.code} href={`/search?q=${encodeURIComponent(language.name)}`} lang={language.code}>{language.nativeName}</a>)}</div>
+      <div className="chips">{COUNTRY_LANGUAGES[item.countryCode].map(findLanguage).filter(Boolean).map(language => <a key={language.code} href={`/search?q=${encodeURIComponent(language.name)}`} lang={language.code}>{language.nativeName}</a>)}</div>
     </section>}
 
     <section className="culture-section" aria-labelledby="culture-stories">
       <h2 id="culture-stories">Stories {related.length > 0 && <span className="culture-count">{related.length}</span>}</h2>
       {related.length === 0
         ? <p className="muted">No public story mentions {item.culture} yet. Yours could be the first.</p>
-        : <ul className="culture-stories">{related.map(story => <li key={story.id}><button type="button" onClick={() => showStory(story)}>
-            {story.images?.[0]?.url && <PostImage className="culture-story-thumb" image={story.images[0]} story={story} variant="thumbnail" sizes="56px"/>}<span className="culture-story-author"><AuthorAvatar story={story} size="small"/><span>{authorName(story)}</span></span><span className="culture-story-lang">{story.originalLanguage}</span>
-            <span className="culture-story-title">{story.title || String(story.text || '').slice(0, 90)}</span>
-            {story.region && <small>{story.region}</small>}
-          </button></li>)}</ul>}
+        : <StoryLinks stories={related} onOpen={showStory}/>}
     </section>
 
     {neighbours.length > 0 && <section className="culture-section" aria-labelledby="culture-more">
@@ -110,6 +107,7 @@ function CultureDetail({ item, stories, showStory, navigate, back }) {
 }
 
 export default function CulturesPage({ stories = [], showStory = () => {}, navigate = () => {} }) {
+  const { t } = useUiLanguage();
   const [selectedId, setSelectedId] = useState(idFromPath);
   const [region, setRegion] = useState('all');
   const selected = SHOWCASE.find(item => item.id === selectedId) || null;
@@ -139,11 +137,10 @@ export default function CulturesPage({ stories = [], showStory = () => {}, navig
   return <main className="cultures-main">
     {selectedId && !selected && <p className="panel" role="alert">This culture page does not exist yet. Here are the cultures we have so far.</p>}
     <header className="cultures-head">
-      <p className="culture-meta">Cultures of Africa</p>
-      <h1>Every country holds many cultures</h1>
+      <h1>{t('cultures.title')}</h1>
       <p className="muted">Open a culture to see the stories people have shared about it — or be the first to add one.</p>
     </header>
-    <div className="cultures-chips" role="group" aria-label="Filter by region">
+    <div className="chips" role="group" aria-label="Filter by region">
       <button type="button" aria-pressed={region === 'all'} onClick={() => setRegion('all')}>All of Africa</button>
       {REGIONS.map(name => <button type="button" key={name} aria-pressed={region === name} onClick={() => setRegion(name)}>{name}</button>)}
     </div>
