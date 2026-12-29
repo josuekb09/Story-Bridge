@@ -8,7 +8,8 @@ Service **séparé** et gratuit, pour le jury. Il ne remplace pas `story-bridge.
 
 - Première page `/iris5/start` : « See an example » et « Try with your own video ». Aucun compte.
 - Exemple `/iris5/example` : enregistré dans `server/iris5/example/`, il fonctionne sans clé et après redémarrage. L’étiquette indique que la personne qui signe est l’avatar de Sign-Speak.
-- Vidéo personnelle : même accord qu’en local, brouillon privé au navigateur. Une histoire partagée s’ouvre seulement par son lien ; aucune liste publique. Tout est supprimé après 24 heures, ici et chez Sign-Speak ; un redémarrage efface plus tôt.
+- Vidéo personnelle : même accord qu’en local, brouillon privé au navigateur. Une histoire partagée s’ouvre seulement par son lien ; aucune liste publique. Son image fixe (première image, faite par le navigateur de l’auteur) voyage dans la réponse de l’histoire, sans adresse propre : elle disparaît au retrait. Tout est supprimé après 24 heures, ici et chez Sign-Speak ; un redémarrage efface plus tôt.
+- Sans clé : la page le dit avant tout envoi. Le visiteur peut enregistrer sa vidéo, la partager en vidéo seule ou voir l’exemple ; rien ne part chez Sign-Speak et la suppression le dit.
 - `GET /healthz` renvoie `{ ok, commit, analysis }` (`analysis: "no_key"` si la clé manque). En-tête `X-Robots-Tag: noindex, nofollow`, balise `robots` dans la page et `robots.txt` qui interdit tout.
 - Traductions pour les lecteurs : désactivées, côté serveur aussi.
 

@@ -118,3 +118,16 @@ Vérifications : `npm run build` réussi ; `npm test` **377 tests, 376 réussis,
 - **Adresse du visiteur** : `CF-Connecting-IP` sur Render seulement, jamais `X-Forwarded-For` ; voir [EN-LIGNE.md](EN-LIGNE.md). Le contrôle d’origine compare l’hôte et ne dépend plus de `trust proxy`.
 - **Apparence des pages IRIS 5 seulement** : blanc, vert existant, accent `#FFC83D`, Inter partout, logo inchangé. Accueil : vidéo dans le premier écran, « See an example » en bouton principal, une ligne avec « Details ». Exemple : vidéo grande, passages à côté (≥ 1001 px) ou dessous, passage courant surligné, tap pour lire, sous-titres actifs quand le texte est partagé. Étapes et « environ une minute » pendant l’analyse. Aucun fichier de style des autres pages modifié.
 - Vérifié : `npm run build` ; `npm test` **381 tests, 380 réussis, 0 échec, 1 ignoré** (Nebius réel) ; `check:dist-secrets` ; `test:browser` ; `iris5-demo-browser` (premier écran, côte à côte/dessous, 44 px, contraste AA calculé, focus, mouvement réduit, 320 à 1920 px, anglais et français), `iris5-reader-browser`, `iris5-browser`, `iris5-local-smoke`. Captures finales dans `_tmp/iris5/final/`. Aucun nouvel appel Sign-Speak.
+
+## Corrections après un essai réel du site — 29 décembre 2026 (UTC+2)
+
+Petites corrections, sans nouvelle fonction ni appel Sign-Speak.
+
+- **Clavier sur les vidéos** : les contrôles natifs gardent leurs arrêts de tabulation. Chrome place le focus à l’intérieur du lecteur, où `:focus-visible` ne s’applique pas ; le même contour s’affiche avec `:focus` et `:focus-within`. Vérifié par de vraies touches Tab dans Chrome (accueil, exemple, page auteur, histoire partagée), y compris dans les contrôles.
+- **Sans clé** : le refus a lieu avant tout appel réseau ; l’envoi n’est plus marqué comme parti et la suppression dit « Rien n’a été envoyé à Sign-Speak ». Un envoi qui a pu partir garde le message incertain. Sur le site d’essai sans clé, l’analyse est refusée par le serveur avant tout envoi, la page le dit avant le choix de la vidéo et propose « vidéo seule » et l’exemple.
+- **Échec d’analyse** : la vraie cause d’abord, une seule fois, sans phrase vague avant ; la liste des brouillons affiche un état court et neutre (« Non analysé »).
+- **Histoire retirée ou supprimée** : plus de « Toute personne qui a le lien peut regarder ». Avant un partage, la page dit « Non partagé » et ce qui se passerait.
+- **Image fixe** : `poster.jpg` de l’exemple (1,2 s, 9 Ko, tirée de la vidéo enregistrée) pour l’accueil et l’exemple. Pour une histoire partagée, le navigateur de l’auteur fait une image de la première seconde (JPEG ≤ 40 Ko, vérifié par le serveur) ; elle est rendue dans la réponse de lecture, jamais à une adresse propre, et disparaît au retrait.
+- **Phrase de l’exemple** : « aucun texte n’est partagé avant que la personne qui raconte l’ait vérifié », car une vidéo peut être partagée seule.
+
+Vérifié : `npm run build` ; `npm test` **387 tests, 386 réussis, 0 échec, 1 ignoré** (Nebius réel) ; `check:dist-secrets` ; `test:browser` ; `iris5-demo-browser` (320 à 1920 px, anglais et français), `iris5-reader-browser`, `iris5-browser`, `iris5-local-smoke`.
