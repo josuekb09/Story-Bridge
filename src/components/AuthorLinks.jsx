@@ -6,7 +6,7 @@ import '../styles/components/author-links.css';
 
 export function LinkList({ links }) {
   const { t } = useUiLanguage();
-  return <ul className="author-links">{LINK_KINDS.filter(kind => links[kind]).map(kind => <li key={kind}><a href={links[kind]} target="_blank" rel="nofollow ugc noopener noreferrer">{LINK_NAMES[kind] || t('contact.website')} <span className="author-links-hidden">{t('contact.newTab')}</span></a></li>)}</ul>;
+  return <ul className="author-links">{LINK_KINDS.filter(kind => links[kind]).map(kind => <li key={kind}><a href={links[kind]} target="_blank" rel="nofollow ugc noopener noreferrer">{LINK_NAMES[kind] || t('contact.website')} <span className="visually-hidden">{t('contact.newTab')}</span></a></li>)}</ul>;
 }
 
 // The links of the person who tells this story. Only for signed-in people, and nothing at all when
