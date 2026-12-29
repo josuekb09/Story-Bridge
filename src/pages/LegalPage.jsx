@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon.jsx';
 // Terms (/terms), Privacy (/privacy) and Community guidelines (/guidelines).
 // Owner: Claude (see docs/COLLAB.md). Plain-language texts that describe what the app really does.
 // They are not legal advice; have them reviewed before a public launch beyond the hackathon.
@@ -113,7 +114,7 @@ function Privacy() {
       <li><b>Reading in your language:</b> when you choose a language under "Read in", your browser sends the post text to Google Translate; if that fails, our server sends it to Google Translate or MyMemory instead. No account details are sent with it. The result is machine output and is labelled as such. A translation made by Nebius is saved with the story, so the same text is not sent again; it is replaced when the story changes and removed when the story is deleted.</li>
     </ul>
     <h2>On your device</h2>
-    <p>We use your browser's storage to keep you signed in, remember your interface language, keep unsaved text of a post you are writing, and remember which site first brought you here (for example "tiktok"). No cookies, advertising or third-party analytics.</p>
+    <p>We use your browser's storage to keep you signed in, remember your interface language, keep unsaved text of a post you are writing, keep the list of stories you save (it stays on this device and we never receive it), and remember which site first brought you here (for example "tiktok"). No cookies, advertising or third-party analytics.</p>
     <h2>Visit counts</h2>
     <p>To know whether people find Story Bridge, we count visits, page views and sign-ups per day, grouped by the site or campaign that sent the visitor (such as TikTok or Instagram) and by page (such as "stories"). Only these totals are stored: no network address, account, device identifier or cookie is attached to them. If your browser sends "Do Not Track" or "Global Privacy Control", nothing is counted.</p>
     <h2>Your rights</h2>
@@ -139,7 +140,7 @@ export default function LegalPage({ type, onBack }) {
   const page = PAGES[type] || PAGES.terms;
   const { Body } = page;
   return <main className="legal-page">
-    <button type="button" className="back" onClick={onBack}>← Story Bridge</button>
+    <button type="button" className="back" onClick={onBack}><AppIcon name="back"/>Story Bridge</button>
     <h1>{page.title}</h1>
     <p className="legal-updated">Last updated {UPDATED}</p>
     <nav className="legal-tabs" aria-label="Policies">
