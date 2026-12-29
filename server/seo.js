@@ -117,7 +117,8 @@ export function metaForPath(pathname, { findPost = () => null, images = {} } = {
   return { status: 404, meta: { title: 'Page not found — Story Bridge', noindex: true } };
 }
 
-const replaceTag = (html, pattern, replacement) => pattern.test(html) ? html.replace(pattern, replacement) : html;
+// The replacement is a function: in a plain string, "$&" or "$'" in someone's title would copy parts of the page.
+const replaceTag = (html, pattern, replacement) => html.replace(pattern, () => replacement);
 
 export function renderShell(shell, meta = {}) {
   let html = shell;
@@ -152,5 +153,5 @@ export function renderShell(shell, meta = {}) {
   }
   if (meta.noindex) extra.push('<meta name="robots" content="noindex" />');
   if (meta.jsonLd) extra.push(`<script type="application/ld+json">${jsonForHtml(meta.jsonLd)}</script>`);
-  return extra.length ? html.replace('</head>', `${extra.join('')}</head>`) : html;
+  return extra.length ? html.replace('</head>', () => `${extra.join('')}</head>`) : html;
 }

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { clientIp, countLinks, createRateLimit, createAccountRateLimits, DAILY_POST_LIMIT } from '../server/rate-limit.js';
 import { sniffAudio } from '../server/post-content.js';
@@ -120,4 +121,17 @@ test('saving a profile is rate limited, and opening pages does not use up that l
   const statuses = [];
   for (let i = 0; i < 31; i++) statuses.push((await save()).status);
   assert.deepEqual([statuses[0], statuses[29], statuses[30]], [200, 200, 429]);
+});
+
+test('every address that changes something refuses a visitor who is not signed in', async t => {
+  // These work without an account on purpose. Each has its own limit and changes nothing that belongs to a member,
+  // except the link in our emails, which is signed.
+  const OPEN = ['POST /api/collect', 'POST /api/read-translate', 'POST /api/email/unsubscribe', 'POST /api/search/meaning', 'POST /api/try', 'POST /api/client-error'];
+  const files = fs.readdirSync('server').filter(name => name.endsWith('.js') && name !== 'index.js');
+  const routes = files.flatMap(name => [...fs.readFileSync(`server/${name}`, 'utf8').matchAll(/app\.(post|put|delete)\('(\/api\/[^']+)'/g)].map(([, method, url]) => `${method.toUpperCase()} ${url}`)).filter(route => !OPEN.includes(route));
+  assert.ok(routes.length >= 50, `found ${routes.length}`);
+  const { base, server } = await serverFor(fixtureStore(), { routeOptions: { ai: {} } }); // a stand-in: no route may reach it
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const answers = await Promise.all(routes.map(async route => { const [method, url] = route.split(' '); const { status } = await fetch(base + url.replace(/:\w+/g, 'some-id'), { method, headers: { 'content-type': 'application/json' }, body: '{}' }); return `${route} ${status}`; }));
+  assert.deepEqual(answers.filter(answer => !/ 401$/.test(answer)), []);
 });

@@ -85,3 +85,12 @@ test('sitemap lists cultures, about and start', () => {
   const xml = createSitemapXml(['p1']);
   for (const route of ['/cultures/za-zulu-beadwork', '/about', '/start', '/stories/p1']) assert.ok(xml.includes(`https://story-bridge.onrender.com${route}</loc>`), route);
 });
+
+test('a title with "$" signs, quotes or tags cannot change the page around it', () => {
+  const shell = '<html><head><title>Story Bridge</title><meta property="og:title" content="Story Bridge" /></head><body>END</body></html>';
+  const title = `$' $& $\` $1 "><script>alert(1)</script>`;
+  const html = renderShell(shell, { title, jsonLd: { name: title } });
+  assert.equal(html.split('END').length, 2, 'no part of the page was copied');
+  assert.ok(!html.includes('<script>alert'));
+  assert.ok(html.includes("$' $&amp; $` $1 &quot;&gt;&lt;script&gt;"));
+});
