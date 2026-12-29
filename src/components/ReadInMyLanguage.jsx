@@ -4,7 +4,7 @@
 // Google only if the server has no answer. With legacy, the browser goes first, then the server. Output is always labelled as
 // machine translation and never replaces the original. The server keeps Nebius answers so the same
 // text is not paid for twice.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { findLanguage, LANGUAGES } from '../lib/languages.js';
 import { languageCode } from '../lib/language-code.js';
 import { api } from '../lib/api.js';
@@ -13,9 +13,10 @@ import { getAiStatus, usesNebius } from '../lib/ai-status.js';
 import { checkKept, keepsInText } from '../lib/keeps.js';
 import { nebiusStatus } from '../lib/nebius-languages.js';
 import { authorName } from './AuthorAvatar.jsx';
-import CheckTranslation from './CheckTranslation.jsx';
+import AppIcon from './AppIcon.jsx';
 import KeptText, { KeptCount } from './KeptText.jsx';
 
+const CheckTranslation = lazy(() => import('./CheckTranslation.jsx'));
 const MAX_CHARS = 5000;
 
 // Translate in the reader's own browser first (Google's public endpoint; works from home and
@@ -137,8 +138,8 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
 
   return <div className={`read-in-language ${className}`.trim()}>
     <div className="read-in-language-bar">
-      {off && state === 'unchecked' ? <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)} ↗</a> : <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput(null)) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
-        🌐 {state === 'done' ? tr('showOriginal', 'Hide translation') : state === 'translating' ? tr('translating', 'Translating…') : tr('readIn', 'Read in')}
+      {off && state === 'unchecked' ? <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)}<AppIcon name="external"/></a> : <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput(null)) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
+        <AppIcon name="languages"/>{state === 'done' ? tr('showOriginal', 'Hide translation') : state === 'translating' ? tr('translating', 'Translating…') : tr('ui.readIn', 'Read in')}
       </button>}
       {picker}
     </div>
@@ -149,10 +150,10 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
       <KeptCount kept={output.kept}/>
     </div>}
     {state === 'error' && <p className="muted read-in-language-fallback" role="status">
-      {tr('translationUnavailable', 'Translation is not available right now.')}{' '}
-      <button type="button" className="text-button" onClick={() => translate()}>{tr('tryAgain', 'Try again')}</button>
-      {' · '}<a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)} ↗</a>
+      {tr('translationUnavailable', 'Translation is not available right now.')} {t('ui.translationHelp')}{' '}
+      <button type="button" className="text-button" onClick={() => translate()}>{t('ui.retry')}</button>{' '}
+      <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)}<AppIcon name="external"/></a>
     </p>}
-    {checker?.offers && checker.languages.includes(lang.code) && !isPrivate && field === 'text' && <CheckTranslation story={story} language={lang} draft={state === 'done' ? output.translation : ''} onSaved={() => translate()}/>}
+    {checker?.offers && checker.languages.includes(lang.code) && !isPrivate && field === 'text' && <Suspense fallback={null}><CheckTranslation story={story} language={lang} draft={state === 'done' ? output.translation : ''} onSaved={() => translate()}/></Suspense>}
   </div>;
 }
