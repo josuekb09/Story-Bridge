@@ -63,6 +63,13 @@ export function createSignedStore({ data, videos, limits = LOCAL_LIMITS }) {
       return write(record);
     }),
     removeVideo: async id => { await fs.unlink(videoPath(id)).catch(error => { if (error.code !== 'ENOENT') throw error; }); },
+    // Analyses still possible: for this visitor today (also within the site's limits), and for the site in total.
+    // Only two numbers: nothing about who the visitor is.
+    left: visitor => serial(async () => {
+      const current = await budget(), count = value => Number.isFinite(value) ? Math.max(0, value) : null;
+      const site = count(limits.total - current.total), today = count(limits.daily - current.keys.length), own = visitor ? count(limits.visitorDaily - (current.visitors[visitor] || 0)) : null;
+      return { you: Math.min(...[site, today, own].filter(value => value !== null)), site };
+    }),
     // Throws the limit code that a new analysis would hit, without counting it.
     check: visitor => serial(async () => { verdict(await budget(), visitor); }),
     reserve: (key, visitor) => serial(async () => {

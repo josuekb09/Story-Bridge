@@ -81,17 +81,23 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24,
         throw problem('ANALYSIS_FAILED', 502);
       }
       if (result?.status !== 'completed') throw problem('WAIT_TIMEOUT', 502);
-      if (!Array.isArray(result.segments) || !result.segments.length || result.segments.length > 300 || typeof result.text !== 'string' || result.text.length > 12000) throw problem('NO_TIMED_PASSAGES', 502);
-      let previousEnd = 0, length = 0;
-      const machine = result.segments.map(segment => {
-        if (!Number.isFinite(segment.start) || !Number.isFinite(segment.end) || segment.start < 0 || segment.end <= segment.start || segment.start < previousEnd - .1 || segment.end > MAX_SECONDS + 1 || typeof segment.text !== 'string' || !segment.text.trim()) throw problem('NO_TIMED_PASSAGES', 502);
-        length += segment.text.length; previousEnd = segment.end;
-        return { key: crypto.randomUUID(), start: segment.start, end: segment.end, text: segment.text };
-      });
-      if (length > 12000) throw problem('NO_TIMED_PASSAGES', 502);
-      await update(current => current.deleted ? current : ({ ...current, phase: 'ready', machineText: result.text, machine,
-        edited: machine.map(segment => ({ ...segment, sourceKeys: [segment.key] })), revision: 1, approvedAt: null, errorCode: null,
+      // Finished, and nothing was found (a black video, nobody signing): a result of its own, not a failure. No text is invented.
+      const empty = Array.isArray(result.segments) && !result.segments.length && typeof result.text === 'string' && !result.text.trim();
+      if (empty) await update(current => current.deleted ? current : ({ ...current, phase: 'empty', machineText: '', machine: [], edited: [], revision: 0, approvedAt: null, errorCode: null,
         remote: { ...current.remote, terminal: true } }));
+      else {
+        if (!Array.isArray(result.segments) || !result.segments.length || result.segments.length > 300 || typeof result.text !== 'string' || result.text.length > 12000) throw problem('NO_TIMED_PASSAGES', 502);
+        let previousEnd = 0, length = 0;
+        const machine = result.segments.map(segment => {
+          if (!Number.isFinite(segment.start) || !Number.isFinite(segment.end) || segment.start < 0 || segment.end <= segment.start || segment.start < previousEnd - .1 || segment.end > MAX_SECONDS + 1 || typeof segment.text !== 'string' || !segment.text.trim()) throw problem('NO_TIMED_PASSAGES', 502);
+          length += segment.text.length; previousEnd = segment.end;
+          return { key: crypto.randomUUID(), start: segment.start, end: segment.end, text: segment.text };
+        });
+        if (length > 12000) throw problem('NO_TIMED_PASSAGES', 502);
+        await update(current => current.deleted ? current : ({ ...current, phase: 'ready', machineText: result.text, machine,
+          edited: machine.map(segment => ({ ...segment, sourceKeys: [segment.key] })), revision: 1, approvedAt: null, errorCode: null,
+          remote: { ...current.remote, terminal: true } }));
+      }
       if (deleteRemoteAfterAnalysis) {
         let outcome = 'failed';
         try { outcome = (await run('remove', { id: row.remote.fileId })).deleted === true ? 'requested' : 'failed'; } catch { /* the sweep retries */ }
@@ -124,7 +130,7 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24,
     async video(id, token) { return owner(id, token); },
     async start(id, token, visitor) {
       let row = await owner(id, token);
-      if (row.phase === 'ready' || running.has(id)) return view(row);
+      if (['ready', 'empty'].includes(row.phase) || running.has(id)) return view(row);
       if (visitor && row.visitor !== visitor) row = await store.update(id, current => ({ ...current, visitor }));
       // No key, or a limit already reached: it stops here and nothing is sent to Sign-Speak.
       if (!analysis) return view(await store.update(id, current => ({ ...current, phase: 'failed', errorCode: 'KEY_MISSING' })));

@@ -30,13 +30,16 @@ export function createSignedApp(service, { reader = createSignedReader({ store: 
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1, fields: 0, parts: 1 } }).single('video');
   const writes = new Map();
   const limit = (req, _res, next) => { const now = Date.now(); for (const [key, item] of writes) if (item.until < now) writes.delete(key); const item = writes.get(req.owner) || { until: now + 60000, count: 0 }; if (++item.count > 30) return next(problem('LOCAL_LIMIT', 429)); writes.set(req.owner, item); next(); };
-  app.get('/api/iris5/config', (_req, res) => res.json({ localOnly: exposure !== 'public', trial, translations: reader.translations === true, maxBytes: MAX_BYTES, maxSeconds: MAX_SECONDS, consentVersion: CONSENT_VERSION }));
+  // Trial site: how many analyses are left (for this visitor today, and for the site), with the settings and every draft answer.
+  const left = async req => trial ? { left: await service.store.left(visitor(req)) } : {};
+  const withLeft = async (req, value) => ({ ...value, ...await left(req) });
+  app.get('/api/iris5/config', safe(async (req, res) => res.json({ localOnly: exposure !== 'public', trial, translations: reader.translations === true, maxBytes: MAX_BYTES, maxSeconds: MAX_SECONDS, consentVersion: CONSENT_VERSION, ...await left(req) })));
   app.use('/api/iris5/drafts', owner);
   app.get('/api/iris5/drafts', safe(async (req, res) => res.json(await service.list(req.owner))));
-  app.post('/api/iris5/drafts', limit, consent, upload, safe(async (req, res) => { if (!req.file) throw problem('VIDEO_FORMAT'); res.status(201).json(await service.create(req.owner, req.file.buffer)); }));
-  app.get('/api/iris5/drafts/:id', safe(async (req, res) => res.json(await service.get(req.params.id, req.owner))));
+  app.post('/api/iris5/drafts', limit, consent, upload, safe(async (req, res) => { if (!req.file) throw problem('VIDEO_FORMAT'); res.status(201).json(await withLeft(req, await service.create(req.owner, req.file.buffer))); }));
+  app.get('/api/iris5/drafts/:id', safe(async (req, res) => res.json(await withLeft(req, await service.get(req.params.id, req.owner)))));
   app.get('/api/iris5/drafts/:id/video', safe(async (req, res) => { const row = await service.video(req.params.id, req.owner); res.type(row.video.mime).sendFile(service.store.videoPath(row.id)); }));
-  app.post('/api/iris5/drafts/:id/analyze', limit, consent, safe(async (req, res) => { if (Object.keys(req.body || {}).length) throw problem('INVALID_INPUT'); res.status(202).json(await service.start(req.params.id, req.owner, visitor(req))); }));
+  app.post('/api/iris5/drafts/:id/analyze', limit, consent, safe(async (req, res) => { if (Object.keys(req.body || {}).length) throw problem('INVALID_INPUT'); res.status(202).json(await withLeft(req, await service.start(req.params.id, req.owner, visitor(req)))); }));
   app.patch('/api/iris5/drafts/:id', limit, safe(async (req, res) => res.json(await service.edit(req.params.id, req.owner, req.body))));
   app.post('/api/iris5/drafts/:id/approve', limit, safe(async (req, res) => res.json(await service.approve(req.params.id, req.owner, req.body.revision))));
   app.delete('/api/iris5/drafts/:id', limit, safe(async (req, res) => res.status(202).json(await service.remove(req.params.id, req.owner))));

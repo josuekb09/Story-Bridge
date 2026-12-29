@@ -44,6 +44,7 @@ async function site(t, { env = {}, run, dir, now } = {}) {
   if (!dir) { dir = await folder(); const created = dir; t.after(() => fs.rm(created, { recursive: true, force: true })); }
   const dist = path.join(dir, 'dist'); await fs.mkdir(path.join(dist, 'assets'), { recursive: true });
   await fs.writeFile(path.join(dist, 'index.html'), '<!doctype html><html><head><title>t</title></head><body><div id="root"></div></body></html>');
+  await fs.writeFile(path.join(dist, 'iris5.html'), '<!doctype html><html><head><title>t</title></head><body><div id="root"></div></body></html>');
   await fs.writeFile(path.join(dist, 'assets', 'app.js'), 'console.log(1)');
   // As on Render unless a test says otherwise: RENDER=true is set by Render at runtime.
   env = { RENDER: 'true', ...env };
@@ -84,7 +85,7 @@ test('iris5 reader translations are off by default, on the server and in the con
   await service.approve(row.id, readerOwner, 1);
   const { publication } = await reader.share(row.id, readerOwner, { revision: 1, confirm: true, displayName: '', content: 'video_text' });
   await assert.rejects(reader.translation(row.id, { target: 'fr', version: publication.version }), { code: 'NOT_FOUND' });
-  assert.equal((await reader.get(row.id)).translations, false);
+  assert.equal((await reader.get(row.id, publication.version)).translations, false);
   const server = createSignedApp(service, { reader }).listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = `http://127.0.0.1:${server.address().port}/api/iris5`;
@@ -104,12 +105,12 @@ test('iris5 video-only sharing needs no English, shows no text and survives a fa
   await assert.rejects(reader.share(row.id, readerOwner, { confirm: false, displayName: '', content: 'video' }), { code: 'INVALID_INPUT' });
   await assert.rejects(reader.share(row.id, 'd'.repeat(64), { confirm: true, displayName: '', content: 'video' }), { code: 'NOT_FOUND' });
   const { publication } = await reader.share(row.id, readerOwner, { confirm: true, displayName: 'Signer', content: 'video' });
-  const view = await reader.get(row.id);
+  const view = await reader.get(row.id, publication.version);
   assert.equal(view.withText, false); assert.deepEqual(view.passages, []); assert.equal(view.changed, undefined);
   assert.ok(!JSON.stringify(view).includes('PRIVATE_MACHINE'));
   assert.equal((await reader.video(row.id, publication.version)).id, row.id);
   await reader.withdraw(row.id, readerOwner);
-  await assert.rejects(reader.get(row.id), { code: 'NOT_FOUND' });
+  await assert.rejects(reader.get(row.id, publication.version), { code: 'NOT_FOUND' });
 });
 
 test('iris5 video-only sharing of an approved story still never exposes the text', async t => {
@@ -119,7 +120,7 @@ test('iris5 video-only sharing of an approved story still never exposes the text
   await service.approve(row.id, readerOwner, 1);
   const reader = createSignedReader({ store, translations: true, translate: () => assert.fail('no translation of a video-only story') });
   const { publication } = await reader.share(row.id, readerOwner, { revision: 1, confirm: true, displayName: '', content: 'video' });
-  const view = await reader.get(row.id);
+  const view = await reader.get(row.id, publication.version);
   assert.equal(view.withText, false); assert.deepEqual(view.passages, []);
   for (const text of ['Hello.', 'I want to share', 'PRIVATE_MACHINE']) assert.ok(!JSON.stringify(view).includes(text));
   await assert.rejects(reader.translation(row.id, { target: 'fr', version: publication.version }), { code: 'NOT_FOUND' });
@@ -134,8 +135,8 @@ test('iris5 reader counts the passages the storyteller changed from the machine 
   const store = createSignedStore({ data: path.join(dir, 'data'), videos: path.join(dir, 'videos') });
   const row = await seedReader(store), service = createSignedService({ store, run: () => assert.fail('no provider') }), reader = createSignedReader({ store });
   await service.approve(row.id, readerOwner, 1);
-  await reader.share(row.id, readerOwner, { revision: 1, confirm: true, displayName: '', content: 'video_text' });
-  const view = await reader.get(row.id);
+  const { publication } = await reader.share(row.id, readerOwner, { revision: 1, confirm: true, displayName: '', content: 'video_text' });
+  const view = await reader.get(row.id, publication.version);
   assert.equal(view.withText, true); assert.equal(view.changed, 2); assert.equal(view.proposed, 2);
   assert.deepEqual(view.passages.map(part => part.text), ['Hello.', 'I want to share my story.']);
 });
@@ -188,9 +189,10 @@ test('iris5 trial site without a key: start page, noindex, health, example, vide
   const shared = await s.call('POST', `/api/iris5/drafts/${draft.id}/share`, { owner, body: { confirm: true, displayName: '', content: 'video' } });
   assert.equal(shared.status, 200);
   // Anyone with the link reads it, from any address; there is no public list.
-  const reading = await s.call('GET', `/api/iris5/reading/${draft.id}`, { ip: '198.51.100.9' });
+  const reading = await s.call('GET', `/api/iris5/reading/${draft.id}/${shared.data.publication.version}`, { ip: '198.51.100.9' });
   assert.equal(reading.status, 200); assert.equal(reading.data.withText, false);
-  assert.equal((await s.call('GET', `/api/iris5/reading/${draft.id}/video?version=${reading.data.version}`)).status, 200);
+  assert.equal((await s.call('GET', `/api/iris5/reading/${draft.id}/${reading.data.version}/video`)).status, 200);
+  assert.equal((await s.call('GET', `/api/iris5/reading/${draft.id}`)).status, 404);
   assert.equal((await s.call('GET', '/api/iris5/reading')).status, 404);
   assert.deepEqual((await s.call('GET', '/api/iris5/drafts', { owner: token('someone else') })).data, []);
   assert.equal((await s.call('GET', `/api/iris5/drafts/${draft.id}`, { owner: token('someone else') })).status, 404);
@@ -223,7 +225,7 @@ test('iris5 trial site with a fake provider: analysis, approval, text sharing, a
   assert.equal((await s.call('POST', `/api/iris5/drafts/${draft.id}/approve`, { owner, body: { revision: row.revision } })).status, 200);
   const shared = await s.call('POST', `/api/iris5/drafts/${draft.id}/share`, { owner, body: { revision: row.revision, confirm: true, displayName: '', content: 'video_text' } });
   assert.equal(shared.status, 200);
-  const reading = (await s.call('GET', `/api/iris5/reading/${draft.id}`)).data;
+  const reading = (await s.call('GET', `/api/iris5/reading/${draft.id}/${shared.data.publication.version}`)).data;
   assert.equal(reading.withText, true); assert.equal(reading.changed, 0); assert.equal(reading.proposed, 2); assert.equal(reading.translations, false);
   // Deleting the draft later does not ask Sign-Speak to delete the same file twice.
   await s.call('DELETE', `/api/iris5/drafts/${draft.id}`, { owner }); await s.demo.service.idle();
@@ -245,6 +247,30 @@ test('iris5 trial site stops at 3 analyses a day per visitor, whatever the brows
   // Another visitor still can.
   const other = token('other'), draft = await s.draft(other, 'x', '198.51.100.20');
   assert.equal((await s.analyze(other, draft.id, '198.51.100.20')).row.phase, 'ready');
+});
+
+test('iris5 trial site tells how many analyses are left, for this visitor today and for the site, and nothing else', async t => {
+  const provider = fakeProvider();
+  const s = await site(t, { env: { IRIS5_VISITOR_DAILY: '2', IRIS5_DAILY: '5', IRIS5_TOTAL: '9' }, run: provider.run });
+  const ip = '203.0.113.50';
+  const config = (await s.call('GET', '/api/iris5/config', { ip })).data;
+  assert.deepEqual(config.left, { you: 2, site: 9 });
+  const owner = token('left'), draft = await s.draft(owner, 'left', ip);
+  assert.deepEqual(draft.left, { you: 2, site: 9 });
+  await s.call('POST', `/api/iris5/drafts/${draft.id}/analyze`, { owner, headers: consent, ip }); await s.demo.service.idle();
+  const after = (await s.call('GET', `/api/iris5/drafts/${draft.id}`, { owner, ip })).data;
+  assert.equal(after.phase, 'ready'); assert.deepEqual(after.left, { you: 1, site: 8 });
+  // Another visitor has their own count; the site's total is shared.
+  assert.deepEqual((await s.call('GET', '/api/iris5/config', { ip: '203.0.113.51' })).data.left, { you: 2, site: 8 });
+  // Only two numbers: no address, no hash, nothing that identifies the visitor.
+  assert.deepEqual(Object.keys(after.left).sort(), ['site', 'you']);
+  assert.ok(Object.values(after.left).every(Number.isInteger));
+  for (const value of [JSON.stringify(config), JSON.stringify(after)]) {
+    for (const secret of [ip, '203.0.113']) assert.ok(!value.includes(secret), secret);
+    assert.doesNotMatch(value, /[a-f0-9]{32}/, 'no visitor hash');
+  }
+  // The local prototype says nothing about this.
+  assert.equal(config.trial.analysis, true);
 });
 
 test('iris5 trial site daily and total limits come from the environment', async t => {
@@ -269,20 +295,20 @@ test('iris5 trial site deletes everything after 24 hours, here and at Sign-Speak
   const s = await site(t, { env: {}, run: provider.run, now: () => clock });
   assert.deepEqual(provider.counts.removed, ['file_orphan']);
   const owner = token('day'), draft = await s.draft(owner, 'day');
-  await s.call('POST', `/api/iris5/drafts/${draft.id}/share`, { owner, body: { confirm: true, displayName: '', content: 'video' } });
-  const reading = (await s.call('GET', `/api/iris5/reading/${draft.id}`)).data;
+  const shared = await s.call('POST', `/api/iris5/drafts/${draft.id}/share`, { owner, body: { confirm: true, displayName: '', content: 'video' } });
+  const reading = (await s.call('GET', `/api/iris5/reading/${draft.id}/${shared.data.publication.version}`)).data;
   const record = path.join(s.dir, 'state', 'data', `${draft.id}.json`), clip = path.join(s.dir, 'state', 'videos', `${draft.id}.video`);
   await fs.stat(record); await fs.stat(clip);
   // As after a failed analysis: the Sign-Speak file is kept for a retry until the 24-hour sweep.
   await s.demo.store.update(draft.id, current => ({ ...current, remote: { ...current.remote, fileId: 'file_kept' } }));
   await s.demo.sweep();
-  assert.equal((await s.call('GET', `/api/iris5/reading/${draft.id}`)).status, 200, 'not yet 24 hours');
+  assert.equal((await s.call('GET', `/api/iris5/reading/${draft.id}/${reading.version}`)).status, 200, 'not yet 24 hours');
   clock += DAY + 1000;
   await s.demo.sweep();
   assert.ok(provider.counts.removed.includes('file_kept'));
   await assert.rejects(fs.stat(record), { code: 'ENOENT' }); await assert.rejects(fs.stat(clip), { code: 'ENOENT' });
-  assert.equal((await s.call('GET', `/api/iris5/reading/${draft.id}`)).status, 404);
-  assert.equal((await s.call('GET', `/api/iris5/reading/${draft.id}/video?version=${reading.version}`)).status, 404);
+  assert.equal((await s.call('GET', `/api/iris5/reading/${draft.id}/${reading.version}`)).status, 404);
+  assert.equal((await s.call('GET', `/api/iris5/reading/${draft.id}/${reading.version}/video`)).status, 404);
   assert.deepEqual((await s.call('GET', '/api/iris5/drafts', { owner })).data, []);
 });
 
@@ -292,7 +318,7 @@ test('iris5 trial site restart erases visitor data and counters, asks Sign-Speak
   const first = await site(t, { env: { IRIS5_VISITOR_DAILY: '1' }, run: provider.run, dir });
   const owner = token('restart'), draft = await first.draft(owner, 'r');
   await first.demo.store.update(draft.id, current => ({ ...current, remote: { ...current.remote, fileId: 'file_before_restart' } }));
-  await first.call('POST', `/api/iris5/drafts/${draft.id}/share`, { owner, body: { confirm: true, displayName: '', content: 'video' } });
+  const shared = (await first.call('POST', `/api/iris5/drafts/${draft.id}/share`, { owner, body: { confirm: true, displayName: '', content: 'video' } })).data;
   const other = await first.draft(token('other'), 'o');
   assert.equal((await first.analyze(token('other'), other.id)).row.phase, 'ready');
   assert.equal((await first.analyze(owner, draft.id)).row.errorCode, 'VISITOR_LIMIT');
@@ -301,7 +327,7 @@ test('iris5 trial site restart erases visitor data and counters, asks Sign-Speak
   assert.ok(provider.counts.removed.includes('file_before_restart'));
   assert.deepEqual(await fs.readdir(path.join(dir, 'state', 'data')), []);
   assert.deepEqual(await fs.readdir(path.join(dir, 'state', 'videos')), []);
-  assert.equal((await second.call('GET', `/api/iris5/reading/${draft.id}`)).status, 404);
+  assert.equal((await second.call('GET', `/api/iris5/reading/${draft.id}/${shared.publication.version}`)).status, 404);
   assert.equal((await second.call('GET', '/api/iris5/example')).status, 200);
   const again = await second.draft(owner, 'after');
   assert.equal((await second.analyze(owner, again.id)).row.phase, 'ready', 'counters restart with the disk');
@@ -383,8 +409,8 @@ test('iris5 example pairs show what IRIS 5 read; a visitor story never exposes m
   const store = createSignedStore({ data: path.join(dir, 'data'), videos: path.join(dir, 'videos') });
   const row = await seedReader(store), service = createSignedService({ store, run: () => assert.fail('no provider') }), reader = createSignedReader({ store });
   await service.approve(row.id, readerOwner, 1);
-  await reader.share(row.id, readerOwner, { revision: 1, confirm: true, displayName: '', content: 'video_text' });
-  const view = await reader.get(row.id);
+  const { publication } = await reader.share(row.id, readerOwner, { revision: 1, confirm: true, displayName: '', content: 'video_text' });
+  const view = await reader.get(row.id, publication.version);
   for (const key of ['pairs', 'highlight', 'checkedBy', 'machine', 'machineText']) assert.equal(view[key], undefined, key);
   assert.ok(!JSON.stringify(view).includes('PRIVATE_MACHINE'));
   // The author still has both.

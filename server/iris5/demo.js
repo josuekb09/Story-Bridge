@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import net from 'node:net';
 import express from 'express';
+import compression from 'compression';
 import { createSignedStore } from './store.js';
 import { createSignedService } from './service.js';
 import { createSignedReader } from './reader.js';
@@ -48,6 +49,8 @@ export function createDemo({ env = process.env, dist, dataDir, run, commit = 'un
   const address = clientAddress(env);
   const visitor = req => crypto.createHash('sha256').update(salt).update(address(req)).digest('hex').slice(0, 32);
   const app = express();
+  // Compressed page code, styles and data (never video or images): the reader opens faster on a phone.
+  app.use(compression({ threshold: 1024, filter: (req, res) => !/^(image|audio|video|font)\//.test(String(res.getHeader('Content-Type') || '')) && compression.filter(req, res) }));
   app.use((_req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
   app.get('/robots.txt', (_req, res) => res.type('text/plain').set('Cache-Control', 'no-store').send('User-agent: *\nDisallow: /\n'));
   app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').json({ ok: true, commit, analysis: provider ? 'available' : 'no_key' }));
@@ -64,16 +67,16 @@ export function createDemo({ env = process.env, dist, dataDir, run, commit = 'un
   const trial = { retentionHours: settings.retentionHours, analysis: provider, limits: { visitorDaily: settings.visitorDaily, daily: settings.daily, total: settings.total } };
   createSignedApp(service, { reader, exposure: 'public', trial, visitor, app });
 
-  // The built page. Story Bridge's own screens are not served here: every other address leads to the start page.
+  // The built IRIS 5 page (iris5.html): Story Bridge's own screens are not even in its code. Every other address leads to the start page.
   let html;
   const page = async (_req, res) => {
-    try { html ||= (await fs.readFile(path.join(dist, 'index.html'), 'utf8')).replace('<head>', '<head>\n    <meta name="robots" content="noindex, nofollow" />'); }
+    try { html ||= (await fs.readFile(path.join(dist, 'iris5.html'), 'utf8')).replace('<head>', '<head>\n    <meta name="robots" content="noindex, nofollow" />'); }
     catch { return res.status(503).json({ code: 'BUILD_MISSING' }); }
     res.set('Cache-Control', 'no-cache').type('html').send(html);
   };
   app.use('/assets', express.static(path.join(dist, 'assets'), { index: false, immutable: true, maxAge: '365d' }), (_req, res) => res.sendStatus(404));
   app.get('/manifest.webmanifest', (_req, res, next) => res.sendFile(path.join(dist, 'manifest.webmanifest'), error => error && next()));
-  app.get(/^\/iris5(?:\/start|\/example|\/read\/[a-f0-9-]{36})?\/?$/, page);
+  app.get(/^\/iris5(?:\/start|\/example|\/read\/[a-f0-9-]{36}(?:\/[a-f0-9-]{36})?)?\/?$/, page);
   app.use((req, res) => req.method === 'GET' || req.method === 'HEAD' ? res.redirect(302, '/iris5/start') : res.sendStatus(404));
 
   // Sign-Speak keeps no name for files, so input files older than a day on this key are deleted too:

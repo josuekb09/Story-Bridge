@@ -230,3 +230,24 @@ test('iris5 a service told there is no key refuses analysis without any provider
   await service.remove(draft.id, alice); await service.idle();
   assert.equal((await service.deletion(draft.id, alice)).remoteDeletion, 'not_sent');
 });
+
+test('iris5 an analysis that finds no signing is a result of its own: no text invented, no failure, no retry', async t => {
+  const site = await setup(t, { translation: () => ({ status: 'completed', text: '', segments: [] }) });
+  const draft = await site.ready();
+  assert.equal(draft.phase, 'empty'); assert.equal(draft.errorCode, null);
+  assert.deepEqual(draft.machine, []); assert.deepEqual(draft.edited, []); assert.equal(draft.machineText, '');
+  assert.deepEqual((await site.call('GET', '/drafts')).data.map(row => row.phase), ['empty']);
+  // Asking again starts nothing: the analysis is finished.
+  const again = await site.call('POST', `/drafts/${draft.id}/analyze`, null, alice, consentHeaders); await site.service.idle();
+  assert.equal(again.data.phase, 'empty'); assert.equal(site.counts.recognize, 1); assert.equal(site.counts.upload, 1);
+  // The video can still be shared on its own; text cannot, since there is none.
+  const reader = (await import('../server/iris5/reader.js')).createSignedReader({ store: site.store });
+  await assert.rejects(reader.share(draft.id, alice, { confirm: true, displayName: '', content: 'video_text', revision: 0 }), { code: 'REVISION_CONFLICT' });
+  assert.equal((await reader.share(draft.id, alice, { confirm: true, displayName: '', content: 'video' })).publication.content, 'video');
+});
+
+test('iris5 a real provider failure still fails, and still offers a retry', async t => {
+  const site = await setup(t, { translation: () => ({ status: 'failed' }) });
+  const draft = await site.ready();
+  assert.equal(draft.phase, 'failed'); assert.equal(draft.errorCode, 'ANALYSIS_FAILED');
+});

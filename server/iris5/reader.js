@@ -49,9 +49,12 @@ export function createSignedReader({ store, translations = false, translate = pa
     if (Date.now() - windowStart >= 600000) { windowStart = Date.now(); calls = 0; }
     if (++calls > 80) throw problem('TRANSLATION_LIMIT', 429);
   }
+  // Every share has its own address: /iris5/read/<id>/<version>. An address without the exact live version
+  // (an older share, a withdrawn or deleted one, or no version at all) is never readable again.
   async function load(id, version) {
+    if (typeof version !== 'string' || !/^[0-9a-f-]{36}$/.test(version)) throw problem('NOT_FOUND', 404);
     const row = await store.read(id);
-    if (!readable(row) || (version !== undefined && row.publication.version !== version)) throw problem('NOT_FOUND', 404);
+    if (!readable(row) || row.publication.version !== version) throw problem('NOT_FOUND', 404);
     return row;
   }
   function view(row) {
@@ -85,8 +88,8 @@ export function createSignedReader({ store, translations = false, translate = pa
       });
       return { publication: null };
     },
-    async get(id) { return view(await load(id)); },
-    async video(id, version) { if (typeof version !== 'string') throw problem('NOT_FOUND', 404); return load(id, version); },
+    async get(id, version) { return view(await load(id, version)); },
+    async video(id, version) { return load(id, version); },
     async translation(id, body = {}) {
       if (!translations) throw problem('NOT_FOUND', 404);
       if (Object.keys(body).some(key => !['target', 'version'].includes(key)) || typeof body.version !== 'string' || !LANGUAGES.some(item => item.code === body.target)) throw problem('INVALID_INPUT');
@@ -135,9 +138,10 @@ export function mountSignedReader(app, { reader, store, owner, limit, safe }) {
   app.get('/api/iris5/example', (_req, res) => res.json(exampleStory()));
   app.get('/api/iris5/example/video', (_req, res) => { res.set('Cache-Control', 'public, max-age=86400'); res.type('video/mp4').sendFile(EXAMPLE_VIDEO); });
   app.get('/api/iris5/example/poster', (_req, res) => { res.set('Cache-Control', 'public, max-age=86400'); res.type('image/jpeg').sendFile(EXAMPLE_POSTER); });
-  app.get('/api/iris5/reading/:id', safe(async (req, res) => res.json(await reader.get(req.params.id))));
-  app.get('/api/iris5/reading/:id/video', safe(async (req, res) => {
-    const row = await reader.video(req.params.id, req.query.version);
+  // The story, its video and its still image answer only at the address of the share that is live now.
+  app.get('/api/iris5/reading/:id/:version', safe(async (req, res) => res.json(await reader.get(req.params.id, req.params.version))));
+  app.get('/api/iris5/reading/:id/:version/video', safe(async (req, res) => {
+    const row = await reader.video(req.params.id, req.params.version);
     res.type(row.video.mime).sendFile(store.videoPath(row.id));
   }));
   app.post('/api/iris5/reading/:id/translation', safe(async (req, res) => res.json(await reader.translation(req.params.id, req.body))));
