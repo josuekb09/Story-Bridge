@@ -1,4 +1,4 @@
-const CACHE_NAME = 'story-bridge-shell-v3';
+const CACHE_NAME = 'story-bridge-shell-v4';
 const FEED_CACHE = 'story-bridge-feed-v1';
 const STATIC_FILES = [
   '/',
@@ -8,16 +8,8 @@ const STATIC_FILES = [
   '/assets/icons/app-512.png',
   '/assets/icons/app-maskable-512.png',
   '/assets/icons/apple-touch-icon.png',
-  '/assets/icons/discover.svg',
-  '/assets/icons/cultures.svg',
-  '/assets/icons/share-story.svg',
-  '/assets/icons/profile.svg',
-  '/assets/icons/search.svg',
-  '/assets/icons/bell.svg',
-  '/assets/icons/bookmark.svg',
-  '/assets/logo/story-bridge-mark.svg',
-  '/assets/fonts/inter-latin-3100e775.woff2',
-  '/assets/fonts/fraunces-latin-7234ed86.woff2',
+  '/assets/icons/favicon-32.png',
+  '/assets/logo/favicon.svg',
 ];
 
 self.addEventListener('install', event => {
