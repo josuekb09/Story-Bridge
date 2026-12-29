@@ -312,7 +312,7 @@ export function mountAccountRoutes(app, config, { store = createSupabaseStore(co
   app.get('/api/account/config', (_req, res) => res.json({ account: true, url: config.url, publishableKey: config.publishableKey, google: config.google, email: config.email, emailCodeLength: config.emailCodeLength, brand: 'Story Bridge' }));
   app.post('/api/translation-draft', session, rateLimit, limits.translate, translationDraftHandler(draftTranslation));
   app.get('/api/account/profile', session, async (req, res) => { try { const profile=await store.profile(req.account.id)||{display_name:'',country:'',languages:[]};const {avatar_key,...safe}=profile;res.json({...safe,avatar_url:avatar_key?'/api/account/profile/avatar':''}); } catch { res.status(503).json({ error: 'Profile storage is unavailable.' }); } });
-  app.put('/api/account/profile', session, async (req, res) => {
+  app.put('/api/account/profile', session, limits.profile, async (req, res) => {
     const name = typeof req.body?.displayName === 'string' ? req.body.displayName.trim() : '';
     if (name.length > 80) return res.status(400).json({ error: 'Display name must be 80 characters or fewer.' });
     const country=typeof req.body?.country==='string'?req.body.country.trim():'';

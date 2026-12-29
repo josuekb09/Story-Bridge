@@ -62,6 +62,8 @@ export function createAccountRateLimits(options = {}) {
     link: createRateLimit('link', { ip: [60, HOUR] }, options),
     admin: createRateLimit('admin', { ip: [300, 10 * MINUTE], account: [300, 10 * MINUTE] }, options),
     account: createRateLimit('account', { ip: [60, 10 * MINUTE], account: [30, 10 * MINUTE] }, options),
+    // Apart from "account", which every page load uses once: a busy reader must still be able to save.
+    profile: createRateLimit('profile', { ip: [120, HOUR], account: [30, HOUR] }, { ...options, message: 'Too many profile changes in a short time.' }),
     publicRead: createRateLimit('public_read', { ip: [600, 10 * MINUTE] }, options),
   };
 }

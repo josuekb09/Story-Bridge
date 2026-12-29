@@ -111,3 +111,13 @@ test('admin APIs accept every listed admin and refuse everyone else', async t =>
     assert.equal((await fetch(`${base}${path}`)).status, 401, path);
   }
 });
+
+test('saving a profile is rate limited, and opening pages does not use up that limit', async t => {
+  const { base, server } = await serverFor(fixtureStore());
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const save = () => fetch(`${base}/api/account/profile`, { method: 'PUT', headers: { ...auth('busy-member'), 'content-type': 'application/json' }, body: JSON.stringify({ displayName: 'Busy Member' }) });
+  for (let i = 0; i < 31; i++) await fetch(`${base}/api/account/claim`, { method: 'POST', headers: auth('busy-member') });
+  const statuses = [];
+  for (let i = 0; i < 31; i++) statuses.push((await save()).status);
+  assert.deepEqual([statuses[0], statuses[29], statuses[30]], [200, 200, 429]);
+});
