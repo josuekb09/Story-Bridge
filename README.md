@@ -1,6 +1,6 @@
 # Story Bridge
 
-<p align="center"><img src="public/assets/logo/story-bridge-lockup-horizontal.svg" alt="Story Bridge wordmark and bridge icon" width="340"></p>
+<p align="center"><img src="public/assets/logo/story-bridge-mark.svg" alt="Story Bridge logo: a bridge with a small sun" width="160"></p>
 
 <p align="center"><strong>Share your culture. Learn from every other.</strong><br>
 A social network where people share stories from their cultures in their own language, with context, credit and control.</p>
