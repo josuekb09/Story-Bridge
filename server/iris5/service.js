@@ -7,7 +7,8 @@ export const CONSENT_VERSION = 'asl-training-v1';
 const remoteId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(value);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 // deleteRemoteAfterAnalysis: the trial site asks Sign-Speak to delete the uploaded file as soon as the text is back.
-export function createSignedService({ store, run, sleep = pause, pollLimit = 24, deleteRemoteAfterAnalysis = false } = {}) {
+// analysis: false when the server has no Sign-Speak key; analysis is then refused before anything is sent.
+export function createSignedService({ store, run, sleep = pause, pollLimit = 24, deleteRemoteAfterAnalysis = false, analysis = true } = {}) {
   const running = new Map(), deleting = new Map();
   async function owner(id, token, includeDeleted = false) {
     const row = await store.read(id);
@@ -17,7 +18,7 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24,
   function view(row) {
     return { id: row.id, createdAt: row.createdAt, phase: row.phase, visibility: row.publication ? 'local' : 'private', video: row.video,
       machine: row.machine, machineText: row.machineText, edited: row.edited, revision: row.revision,
-      approvedAt: row.approvedAt, publication: row.publication || null, errorCode: row.errorCode, active: running.has(row.id) };
+      approvedAt: row.approvedAt, publication: row.publication ? { ...row.publication, poster: Boolean(row.publication.poster) } : null, errorCode: row.errorCode, active: running.has(row.id) };
   }
   async function cleanup(id) {
     let row = await store.read(id);
@@ -39,8 +40,15 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24,
     try {
       let row = await alive();
       if (!row.remote.fileId) {
+        const bytes = await fs.readFile(store.videoPath(id));
         await update(current => ({ ...current, phase: current.deleted ? current.phase : 'uploading', remote: { ...current.remote, uploadSent: true } }));
-        const uploaded = await run('upload', { bytes: await fs.readFile(store.videoPath(id)), mime: row.video.mime, marker: `iris5-${id}` });
+        let uploaded;
+        try { uploaded = await run('upload', { bytes, mime: row.video.mime, marker: `iris5-${id}` }); }
+        catch (error) {
+          // A refusal before any network call (no key): the upload did not leave, so it is not uncertain.
+          if (error.notSent) await update(current => ({ ...current, remote: { ...current.remote, uploadSent: false } }));
+          throw error;
+        }
         if (!remoteId(uploaded.id)) throw problem('PROVIDER_RESPONSE', 502);
         row = await update(current => ({ ...current, remote: { ...current.remote, fileId: uploaded.id } }));
       }
@@ -118,7 +126,8 @@ export function createSignedService({ store, run, sleep = pause, pollLimit = 24,
       let row = await owner(id, token);
       if (row.phase === 'ready' || running.has(id)) return view(row);
       if (visitor && row.visitor !== visitor) row = await store.update(id, current => ({ ...current, visitor }));
-      // A limit already reached stops here: nothing is sent to Sign-Speak.
+      // No key, or a limit already reached: it stops here and nothing is sent to Sign-Speak.
+      if (!analysis) return view(await store.update(id, current => ({ ...current, phase: 'failed', errorCode: 'KEY_MISSING' })));
       if (!row.remote.jobId) {
         try { await store.check(row.visitor); }
         catch (error) {

@@ -391,3 +391,16 @@ test('iris5 example pairs show what IRIS 5 read; a visitor story never exposes m
   const own = await service.get(row.id, readerOwner);
   assert.ok(own.machine.every(part => part.text.startsWith('PRIVATE_MACHINE'))); assert.equal(own.edited[0].text, 'Hello.');
 });
+
+test('iris5 trial site without a key: nothing is marked sent, and deleting says nothing was sent to Sign-Speak', async t => {
+  const s = await site(t);
+  const owner = token('no-key-delete');
+  const created = await s.draft(owner, 'nk');
+  const { started, row } = await s.analyze(owner, created.id);
+  assert.equal(started.data.phase, 'failed'); assert.equal(started.data.errorCode, 'KEY_MISSING'); assert.equal(row.active, false);
+  const stored = await s.demo.store.read(created.id);
+  assert.ok(!stored.remote.uploadSent); assert.ok(!stored.remote.uploadUnknown);
+  assert.equal((await s.call('DELETE', `/api/iris5/drafts/${created.id}`, { owner })).status, 202);
+  await s.demo.service.idle();
+  assert.equal((await s.call('GET', `/api/iris5/drafts/${created.id}/deletion`, { owner })).data.remoteDeletion, 'not_sent');
+});

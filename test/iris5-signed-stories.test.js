@@ -197,3 +197,36 @@ test('iris5 central AI entry uses exact uploaded bytes, idempotency and deletion
   const unavailable = createSignedStoryAi({ key: 's8k_sk_offline_fixture', fetchImpl: async () => new Response('{}', { status: 404 }) });
   assert.equal((await unavailable('remove', { id: 'file_unavailable' })).deleted, false, '404 may mean a file belongs to another key; never claim deletion');
 });
+
+test('iris5 without a key the upload is refused before it leaves, and deleting says nothing was sent', async t => {
+  const site = await setup(t, { upload: payload => createSignedStoryAi({ key: '' })('upload', payload) });
+  const draft = (await site.create()).data;
+  await site.call('POST', `/drafts/${draft.id}/analyze`, null, alice, consentHeaders); await site.service.idle();
+  const row = await site.store.read(draft.id);
+  assert.equal(row.phase, 'failed'); assert.equal(row.errorCode, 'KEY_MISSING');
+  assert.equal(row.remote.uploadSent, false); assert.ok(!row.remote.uploadUnknown); assert.equal(row.remote.fileId, undefined);
+  assert.equal((await site.call('DELETE', `/drafts/${draft.id}`)).status, 202); await site.service.idle();
+  assert.equal((await site.call('GET', `/drafts/${draft.id}/deletion`)).data.remoteDeletion, 'not_sent');
+  assert.equal(site.counts.remove, 0);
+});
+
+test('iris5 an upload that may have left keeps the uncertain deletion message', async t => {
+  const site = await setup(t, { upload: () => { throw Object.assign(Error('test'), { code: 'PROVIDER_UNCERTAIN' }); } });
+  const draft = (await site.create()).data;
+  await site.call('POST', `/drafts/${draft.id}/analyze`, null, alice, consentHeaders); await site.service.idle();
+  const row = await site.store.read(draft.id);
+  assert.equal(row.errorCode, 'PROVIDER_UNCERTAIN'); assert.equal(row.remote.uploadSent, true); assert.equal(row.remote.uploadUnknown, true);
+  assert.equal((await site.call('DELETE', `/drafts/${draft.id}`)).status, 202); await site.service.idle();
+  assert.equal((await site.call('GET', `/drafts/${draft.id}/deletion`)).data.remoteDeletion, 'partial');
+});
+
+test('iris5 a service told there is no key refuses analysis without any provider call', async t => {
+  const site = await setup(t);
+  const service = createSignedService({ store: site.store, run: site.run, sleep: async () => {}, analysis: false });
+  const draft = (await site.create()).data;
+  const view = await service.start(draft.id, alice); await service.idle();
+  assert.equal(view.phase, 'failed'); assert.equal(view.errorCode, 'KEY_MISSING'); assert.equal(view.active, false);
+  assert.deepEqual(site.counts, { upload: 0, recognize: 0, cancel: 0, remove: 0 });
+  await service.remove(draft.id, alice); await service.idle();
+  assert.equal((await service.deletion(draft.id, alice)).remoteDeletion, 'not_sent');
+});

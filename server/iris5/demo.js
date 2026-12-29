@@ -42,7 +42,7 @@ export function createDemo({ env = process.env, dist, dataDir, run, commit = 'un
   const provider = Boolean(run) || key.startsWith('s8k_sk_');
   run ||= createSignedStoryAi({ key });
   const store = createSignedStore({ data: path.join(dataDir, 'data'), videos: path.join(dataDir, 'videos'), limits: settings });
-  const service = createSignedService({ store, run, deleteRemoteAfterAnalysis: true, ...(sleep ? { sleep } : {}) });
+  const service = createSignedService({ store, run, deleteRemoteAfterAnalysis: true, analysis: provider, ...(sleep ? { sleep } : {}) });
   const reader = createSignedReader({ store }); // reader translations stay off on the trial site
   const salt = crypto.randomBytes(32);
   const address = clientAddress(env);

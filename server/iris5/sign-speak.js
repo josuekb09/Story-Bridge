@@ -4,7 +4,8 @@ const BASE = 'https://api.sign-speak.com/v1';
 const remoteId = value => { if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test(value)) throw problem('PROVIDER_RESPONSE', 502); return encodeURIComponent(value); };
 export function createSignSpeak({ key = '', fetchImpl = fetch, observe = () => {} } = {}) {
   async function request(method, resource, body, idempotency) {
-    if (!key.startsWith('s8k_sk_')) throw problem('KEY_MISSING', 503);
+    // Refused here, before any network call: nothing has left this server.
+    if (!key.startsWith('s8k_sk_')) throw Object.assign(problem('KEY_MISSING', 503), { notSent: true });
     const started = performance.now();
     let status = 0;
     try {
