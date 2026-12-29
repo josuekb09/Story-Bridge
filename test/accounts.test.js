@@ -104,6 +104,7 @@ test('local environment loader reads placeholders and preserves process override
 });
 
 test('local account file adapter serializes claim checks and writes', async()=>{
+  fs.mkdirSync(path.join(process.cwd(),'.test-data'),{recursive:true}); // a fresh checkout has no such folder
   const directory=fs.mkdtempSync(path.join(process.cwd(),'.test-data',`account-file-${process.pid}-`));
   const store=createFileAccountStore(directory);const legacy='f'.repeat(64);
   await store.create({owner_user_id:null,owner_hash:legacy,original_language:'Synthetic',text:'Synthetic fixture',translation_language:'',translation:'',translation_checked:false,checked_by:'',storyteller_name:'',show_name:false,visibility:'private',status:'draft',audio_key:null});
