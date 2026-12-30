@@ -570,7 +570,7 @@
  "ui.loadFailed": "This could not be loaded.",
  "ui.savedEmpty": "Nothing saved yet",
  "ui.savedEmptyHelp": "Press the bookmark on a story to find it again here.",
- "ui.savedDevice": "Saved stories stay on this device only. Nobody else sees them.",
+ "ui.savedDevice": "Saved on this device. Nobody else can see them.",
  "ui.related": "More stories to read",
  "ui.proof": "Proof of authorship",
  "ui.proofHelp": "A fingerprint of each version, made when it was saved. It lets anyone check that the text has not changed since.",

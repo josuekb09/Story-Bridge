@@ -1247,13 +1247,13 @@ try {
     await profilePage.route('**/api/stories/avatar-public-story/author-avatar',route=>route.fulfill({status:200,contentType:'image/svg+xml',body:storyAvatarSvg}));
     await profilePage.route('**/api/mine', route => { profileMineAttempts++; return profileMineAttempts===1 ? route.fulfill({status:503,contentType:'application/json',body:'{}'}) : route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(collectionFixture)}); });
     await profilePage.route('https://story-bridge-test.supabase.co/**', supabaseMock);
-    await profilePage.goto(`${webOrigin}/workspace`,{waitUntil:'domcontentloaded'}); await profilePage.getByRole('heading',{name:'Your storytelling space'}).waitFor();
-    await profilePage.getByRole('alert').getByText('This list could not be loaded.').waitFor();
-    ensure(await profilePage.getByRole('button',{name:'Create a story'}).isVisible(),'Workspace hid the create action during a list error.');
+    await profilePage.goto(`${webOrigin}/workspace`,{waitUntil:'domcontentloaded'}); await profilePage.getByRole('heading',{name:'My workspace'}).waitFor();
+    await profilePage.getByRole('alert').getByText('This could not be loaded.').waitFor();
+    ensure(await (await appNavigationLocator(profilePage,'Write')).isVisible(),'The page hid the write action during a list error.');
     await profilePage.getByRole('alert').getByRole('button',{name:'Try again'}).click();
-    await profilePage.getByText('Your collection').waitFor();
+    await profilePage.getByRole('heading',{name:'Only you can see these'}).waitFor();
     ensure(await profilePage.getByRole('button',{name:'Drafts 1'}).isVisible(),'Draft count did not use the status and visibility rules.');
-    ensure(await profilePage.getByRole('button',{name:'Public 1'}).isVisible()&&await profilePage.getByRole('button',{name:'Private 1'}).isVisible()&&await profilePage.getByRole('button',{name:'Withdrawn 1'}).isVisible(),'Workspace category totals were inaccurate.');
+    ensure(await profilePage.getByRole('button',{name:'Public 1'}).count()===0&&await profilePage.getByRole('button',{name:'Private 1'}).isVisible()&&await profilePage.getByRole('button',{name:'Withdrawn 1'}).isVisible(),'Workspace category totals were inaccurate.');
     await captureEvidence('Workspace captures at 375px, 768px, 1280px, and 320px overflow check', async()=>{ const shots=[]; for(const width of [375,768,1280,320]) shots.push(await captureScreen(profilePage,'account-workspace',width,false)); return shots; });
     await profilePage.getByRole('button',{name:'Discover'}).click();
     storyRetryStage=1;
@@ -1287,7 +1287,7 @@ try {
     await profilePage.getByRole('status').getByText('Profile saved.').waitFor();
     await profilePage.getByRole('heading',{name:'Canonical server name'}).waitFor();
     await clickHeaderMenu(profilePage,'My workspace');
-    await profilePage.getByRole('heading',{name:'Welcome, Canonical server name'}).waitFor();
+    await profilePage.getByRole('heading',{name:'My workspace'}).waitFor(); await profilePage.locator('.app-avatar-name').filter({hasText:'Canonical server name'}).waitFor({state:'attached'});
     pass('Profile F: retry, navigation cancel, save failure retention, busy state, and canonical success');
     await captureEvidence('Profile captures at 375px, 768px, and 1280px', async()=>{ await profilePage.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Profile'}).click(); await profilePage.getByRole('heading',{name:'Canonical server name'}).waitFor(); const shots=[]; for(const width of [375,768,1280]) shots.push(await captureScreen(profilePage,'account-profile',width,false)); return shots; });
     avatarStoryEnabled=true;
@@ -1500,11 +1500,10 @@ try {
     await livePage.goto(`${webOrigin}/discover`,{waitUntil:'domcontentloaded'});
     await livePage.getByRole('heading',{name:'Discover'}).waitFor();
     await clickHeaderMenu(livePage,'My workspace');
-    await livePage.getByRole('heading',{name:'Your storytelling space'}).waitFor();
+    await livePage.getByRole('heading',{name:'My workspace'}).waitFor();
     await livePage.getByText('No drafts to continue yet.').waitFor();
-    ensure(await livePage.getByRole('button',{name:'Set your display name'}).isVisible(),'An account without a display name did not get the optional profile action.');
-    ensure(await livePage.getByRole('button',{name:'Drafts 0'}).isVisible()&&await livePage.getByRole('button',{name:'Public 0'}).isVisible()&&await livePage.getByRole('button',{name:'Private 0'}).isVisible()&&await livePage.getByRole('button',{name:'Withdrawn 0'}).isVisible(),'Empty workspace totals were not zero after loading an empty account.');
-    await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
+    ensure(await livePage.getByRole('button',{name:'Drafts 0'}).isVisible()&&await livePage.getByRole('button',{name:'Public 0'}).count()===0&&await livePage.getByRole('button',{name:'Private 0'}).isVisible()&&await livePage.getByRole('button',{name:'Withdrawn 0'}).isVisible(),'Empty workspace totals were not zero after loading an empty account.');
+    await clickAppNavigation(livePage,'Write');
     await livePage.getByLabel('Language told in').fill('Synthetic identity language');
     await livePage.getByRole('button',{name:'Continue to your story'}).click();
     await livePage.getByRole('textbox',{name:'Your story',exact:true}).fill('Synthetic unsaved text for navigation guard.');
@@ -1522,13 +1521,13 @@ try {
     const canceledNavigation=await confirmHeaderMenuAction(livePage,'My workspace',false);
     ensure(canceledNavigation.includes('unsaved changes')&&await livePage.getByRole('textbox',{name:'Your story',exact:true}).inputValue()==='Synthetic unsaved text for navigation guard.','Canceling navigation did not preserve create-form text.');
     await confirmHeaderMenuAction(livePage,'My workspace',true);
-    await livePage.getByRole('heading',{name:'Your storytelling space'}).waitFor();
-    await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
+    await livePage.getByRole('heading',{name:'My workspace'}).waitFor();
+    await clickAppNavigation(livePage,'Write'); await livePage.getByLabel('Language told in').waitFor();
     await livePage.locator('.app-avatar-button').click();
     const falseDirtyDialog=await observeNoDialog(livePage,()=>livePage.getByRole('button',{name:'My workspace',exact:true}).click());
-    await livePage.getByRole('heading',{name:'Your storytelling space'}).waitFor();
+    await livePage.getByRole('heading',{name:'My workspace'}).waitFor();
     ensure(!falseDirtyDialog,'Returning to the original create value still triggered a dirty-state confirmation.');
-    await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
+    await clickAppNavigation(livePage,'Write');
     await livePage.getByLabel('Language told in').fill('Synthetic language');
     await livePage.getByRole('button',{name:'Continue to your story'}).click();
     await livePage.getByLabel('Post title').fill('Synthetic signed-in post');
@@ -1561,8 +1560,8 @@ try {
     ensure(reviewOpenedBeforeRefresh,'Saving a draft waited for the workspace refresh before opening review.');
     pass('Story A: saved draft opens review before the workspace refresh completes');
     await clickHeaderMenu(livePage,'My workspace');
-    await livePage.getByRole('heading',{name:'Welcome, Synthetic signed-in author'}).waitFor();
-    await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
+    await livePage.getByRole('heading',{name:'My workspace'}).waitFor(); await livePage.locator('.app-avatar-name').filter({hasText:'Synthetic signed-in author'}).waitFor({state:'attached'});
+    await clickAppNavigation(livePage,'Write');
     ensure(await livePage.getByLabel('Language told in').inputValue()==='','Successful creation left the language in the next create form.');
     ensure(await livePage.locator('.recording-preview').count()===0,'Successful creation left the prior audio file in the next create form.');
     pass('Story A: successful save leaves a fresh next creation form');
@@ -1768,7 +1767,9 @@ try {
       for(const [index,digit] of [...'123456'].entries()) await livePage.getByRole('textbox',{name:`Code digit ${index+1}`}).fill(digit);
       await livePage.locator('.composer').waitFor();
       await clickHeaderMenu(livePage,'My workspace');
-      await livePage.getByRole('heading',{name:email==='reader@example.test'?'Welcome, Synthetic signed-in author':'Your storytelling space'}).waitFor();
+      await livePage.getByRole('heading',{name:'My workspace'}).waitFor();
+      // The name beside the photo tells whose session this is.
+      await livePage.locator('.app-avatar-name').filter(email==='reader@example.test'?{hasText:'Synthetic signed-in author'}:{hasNotText:'Synthetic signed-in author'}).waitFor({state:'attached'});
     };
     // Hold an A-owned private detail response across sign-out and B sign-in.
     await clickHeaderMenu(livePage,'My stories'); await livePage.getByRole('heading',{name:'My stories'}).waitFor();
@@ -1814,7 +1815,7 @@ try {
     await confirmAction(livePage,livePage.getByRole('button',{name:'Sign out',exact:true}),true); await livePage.getByRole('heading',{name:'Welcome to Story Bridge'}).waitFor();
     await loginAs('second@example.test'); releaseMutation(); await delay(350);
     ensure(!(await livePage.locator('body').innerText()).includes('Late mutation from the previous identity.'),'A delayed mutation response changed the next identity’s screen.');
-    ensure(!(await livePage.locator('body').innerText()).includes('Synthetic delayed mutation failure.')&&await livePage.getByRole('heading',{name:'Your storytelling space'}).isVisible(),'A delayed mutation error appeared in the next identity’s session or navigated it away.');
+    ensure(!(await livePage.locator('body').innerText()).includes('Synthetic delayed mutation failure.')&&await livePage.getByRole('heading',{name:'My workspace'}).isVisible(),'A delayed mutation error appeared in the next identity’s session or navigated it away.');
     pass('Identity race D2: delayed mutation error cannot alter B or its navigation');
     await livePage.unroute(storyPattern);
     const violations = await livePage.evaluate(() => window.__storyBridgeCspViolations);

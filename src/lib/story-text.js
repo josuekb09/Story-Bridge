@@ -1,6 +1,7 @@
+import { say } from './say.js';
 // Small texts about a story, the same on every card and page.
 export function storyTitle(story) {
-  return story.title || (story.text || 'A voice carried across languages').split(/[.!?\n]/)[0].slice(0, 90);
+  return story.title || (story.text || say('A voice carried across languages')).split(/[.!?\n]/)[0].slice(0, 90);
 }
 
 const UNITS = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]];

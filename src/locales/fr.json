@@ -570,7 +570,7 @@
  "ui.loadFailed": "Le chargement a échoué.",
  "ui.savedEmpty": "Rien d'enregistré pour l'instant",
  "ui.savedEmptyHelp": "Appuyez sur le marque-page d'un récit pour le retrouver ici.",
- "ui.savedDevice": "Les récits enregistrés restent sur cet appareil. Personne d'autre ne les voit.",
+ "ui.savedDevice": "Enregistrés sur cet appareil. Personne d'autre ne les voit.",
  "ui.related": "D'autres récits à lire",
  "ui.proof": "Preuve de paternité",
  "ui.proofHelp": "Une empreinte de chaque version, faite à l'enregistrement. Elle permet de vérifier que le texte n'a pas changé depuis.",

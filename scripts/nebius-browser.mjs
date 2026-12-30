@@ -449,7 +449,7 @@ async function contact(width, language) {
   await insta.fill('instagram.com/test.author'); await save.click(); await own.locator('.profile-links-form .success').waitFor();
   check(await insta.inputValue() === 'https://instagram.com/test.author', `${tag}: saved as a full https address`);
   await own.fits(`${tag}: profile`); await own.locator('.profile-links-form').screenshot({ path: path.join(shots, `links-profile-${language}-${width}.png`) });
-  await own.getByRole('button', { name: fr ? 'Modifier le profil' : 'Edit profile' }).click(); await own.getByLabel('Country').fill('Call +27 82 123 4567'); await own.locator('.contact-warning').waitFor();
+  await own.getByRole('button', { name: fr ? 'Modifier le profil' : 'Edit profile' }).click(); await own.getByLabel(fr ? 'Pays' : 'Country').fill('Call +27 82 123 4567'); await own.locator('.contact-warning').waitFor();
   check(true, `${tag}: a phone number in the profile gives a warning`);
   const visitor = await openPage({ width, language }); await visitor.goto(`${origin}/stories/${id}`); await visitor.locator('.storyteller-link').click(); await visitor.waitForURL(`${origin}/storyteller/${id}`);
   await visitor.getByRole('heading', { level: 1, name: 'Test Author' }).waitFor(); check(await visitor.locator('.author-links').count() === 0, `${tag}: a visitor sees the page of the storyteller without links`);
@@ -592,11 +592,11 @@ async function elder(width, language) {
   await page.fits(`${tag}: page`); await page.shot(`elder-ask-${language}`);
   await form.locator('button.primary').click(); await page.waitForURL(`${origin}/share`);
   await page.locator('#share-language').fill('isiZulu'); await page.locator('form.form button.primary').click();
-  const record = page.locator('.record'); await record.getByRole('button', { name: 'Record voice' }).click();
-  await record.getByRole('button', { name: 'Stop recording' }).waitFor();
+  const record = page.locator('.record'); await record.getByRole('button', { name: language === 'fr' ? 'Enregistrer ma voix' : 'Record voice' }).click();
+  await record.getByRole('button', { name: language === 'fr' ? 'Arrêter l\'enregistrement' : 'Stop recording' }).waitFor();
   check(await page.locator('.elder-questions li').count() === 2 && await page.locator('.elder-questions').isVisible(), `${tag}: the questions are there while recording`);
-  if (width === 360) { await record.getByRole('button', { name: 'Stop recording' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `elder-recording-${language}.png`) }); }
-  await page.waitForTimeout(1500); await record.getByRole('button', { name: 'Stop recording' }).click(); await record.locator('audio').waitFor();
+  if (width === 360) { await record.getByRole('button', { name: language === 'fr' ? 'Arrêter l\'enregistrement' : 'Stop recording' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `elder-recording-${language}.png`) }); }
+  await page.waitForTimeout(1500); await record.getByRole('button', { name: language === 'fr' ? 'Arrêter l\'enregistrement' : 'Stop recording' }).click(); await record.locator('audio').waitFor();
   await page.waitForFunction(() => document.querySelector('.record audio')?.readyState >= 1);
   check(await record.locator('audio').evaluate(audio => Number.isFinite(audio.duration) && audio.duration > 0.5), `${tag}: the recording has a length, so one can move in it`);
   check(await page.evaluate(() => window.heard) === 0 && !await record.locator('.transcript-status').count(), `${tag}: no speech recognition`);
@@ -606,7 +606,7 @@ async function elder(width, language) {
   const choices = page.locator('input[name=share-audience]');
   check(await choices.nth(2).isChecked() && !await page.locator('form .notice', { hasText: 'Synthetic Elder' }).count(), `${tag}: private is kept`);
   await choices.nth(0).check(); check(await page.locator('form .notice', { hasText: 'Synthetic Elder' }).count() === 1, `${tag}: a wider audience asks for a new agreement`); await choices.nth(2).check();
-  await page.locator('#share-consent').check(); await page.locator('form.form button[type=submit]').click(); await page.getByText('Draft saved').first().waitFor();
+  await page.locator('#share-consent').check(); await page.locator('form.form button[type=submit]').click(); await page.getByText(language === 'fr' ? 'Brouillon enregistré' : 'Draft saved').first().waitFor();
   const [mine] = (await call('GET', '/api/mine', undefined, user)).body;
   check(mine?.audio && mine.visibility === 'private' && mine.people === 'Synthetic Elder' && !mine.text, `${tag}: the recording alone is saved, private`);
   await page.context().close();

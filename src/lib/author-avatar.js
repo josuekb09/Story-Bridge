@@ -1,5 +1,7 @@
+import { say } from './say.js';
+
 export function authorName(story) {
-  return story?.author?.name || story?.storytellerName || 'Community member';
+  return story?.author?.name || story?.storytellerName || say('Community member');
 }
 
 function initials(name) {

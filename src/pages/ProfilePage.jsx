@@ -1,3 +1,4 @@
+import { say } from '../lib/say.js';
 import { useEffect, useRef, useState } from 'react';
 import { LANGUAGES, findLanguage } from '../lib/languages.js';
 import ProfileLinks, { ContactWarning } from '../components/ProfileLinks.jsx';
@@ -44,11 +45,11 @@ export default function ProfilePage({ navigate, profileState, profileError, load
     const saved = await saveProfile(event);
     if (saved) setEditing(false);
   }
-  async function confirmDelete(event){event.preventDefault();if(deleteText!=='DELETE'||deleting)return;setDeleting(true);setDeleteError('');try{const removed=await deleteAccount();if(removed){setDeleteOpen(false);setDeleteText('');}else setDeleteError('Your account could not be deleted. Try again.');}catch{setDeleteError('Your account could not be deleted. Try again.');}finally{setDeleting(false);}}
+  async function confirmDelete(event){event.preventDefault();if(deleteText!=='DELETE'||deleting)return;setDeleting(true);setDeleteError('');try{const removed=await deleteAccount();if(removed){setDeleteOpen(false);setDeleteText('');}else setDeleteError(say('Your account could not be deleted. Try again.'));}catch{setDeleteError(say('Your account could not be deleted. Try again.'));}finally{setDeleting(false);}}
 
   return <main>
     {profileState === 'loading' && <StorySkeletons count={1}/>}
-    {profileState === 'error' && <section className="panel" role="alert"><p>{profileError}</p><button className="secondary" onClick={() => loadProfile(identity, epoch, true)}>Try again</button></section>}
+    {profileState === 'error' && <section className="panel" role="alert"><p>{profileError}</p><button className="secondary" onClick={() => loadProfile(identity, epoch, true)}>{say('Try again')}</button></section>}
 
     {['ready', 'saving'].includes(profileState) && <section aria-labelledby="profile-name">
         <div className="profile-head"><div className="profile-avatar-wrap">
@@ -78,31 +79,31 @@ export default function ProfilePage({ navigate, profileState, profileError, load
               : <section className="empty"><AppIcon name="write"/><p>{t('visit.noStories')}</p><button type="button" className="primary" onClick={() => navigate('share')}>{t('ui.write')}</button></section>}
           <p className="muted profile-privacy">{t('visit.profileNote')}</p>
           <ProfileLinks/>
-          <details id="account-settings" className="profile-account" open={accountOpen} onToggle={event => onAccountToggle?.(event.currentTarget.open)}><summary>Account</summary>{email && <p><strong>Email address:</strong> <span>{email}</span></p>}<NotificationSettings notifications={notifications} userId={identity}/><ContactSetting userId={identity}/>{checker.available && <section className="check-settings" aria-labelledby="check-settings"><h2 id="check-settings">{t('check.settings')}</h2><p className="muted">{t('check.settingsHelp')} <a href="/checkers">{t('check.pageTitle')}</a></p><OfferToCheck checker={checker} onEditProfile={() => setEditing(true)}/></section>}{accountOpen && <BlockedPeople/>}<div className="actions"><button type="button" className="secondary" onClick={() => signOut()}>Sign out</button><button type="button" className="secondary" onClick={() => signOut(true)}>Sign out of all devices</button></div></details>
+          <details id="account-settings" className="profile-account" open={accountOpen} onToggle={event => onAccountToggle?.(event.currentTarget.open)}><summary>{say('Account')}</summary>{email && <p><strong>{say('Email address:')}</strong> <span>{email}</span></p>}<NotificationSettings notifications={notifications} userId={identity}/><ContactSetting userId={identity}/>{checker.available && <section className="check-settings" aria-labelledby="check-settings"><h2 id="check-settings">{t('check.settings')}</h2><p className="muted">{t('check.settingsHelp')} <a href="/checkers">{t('check.pageTitle')}</a></p><OfferToCheck checker={checker} onEditProfile={() => setEditing(true)}/></section>}{accountOpen && <BlockedPeople/>}<div className="actions"><button type="button" className="secondary" onClick={() => signOut()}>{say('Sign out')}</button><button type="button" className="secondary" onClick={() => signOut(true)}>{say('Sign out of all devices')}</button></div></details>
         </>}
 
         {editing && <form className="form profile-form" aria-busy={saving} onSubmit={submit}>
-          <label>Display name<input maxLength="80" required disabled={saving} value={profileName} onChange={event => setProfileName(event.target.value)} autoComplete="name"/></label>
-          <label>Country<input maxLength="100" disabled={saving} value={profileCountry} onChange={event => setProfileCountry(event.target.value)} placeholder="e.g. DR Congo" autoComplete="country-name"/></label>
-          <label>Languages you speak<input maxLength="500" disabled={saving} value={profileLanguages} onChange={event => setProfileLanguages(event.target.value)} placeholder="e.g. Tshiluba, French, English"/><small className="muted">Separate languages with commas.</small></label>
+          <label>{say('Display name')}<input maxLength="80" required disabled={saving} value={profileName} onChange={event => setProfileName(event.target.value)} autoComplete="name"/></label>
+          <label>{say('Country')}<input maxLength="100" disabled={saving} value={profileCountry} onChange={event => setProfileCountry(event.target.value)} placeholder={say('e.g. DR Congo')} autoComplete="country-name"/></label>
+          <label>{say('Languages you speak')}<input maxLength="500" disabled={saving} value={profileLanguages} onChange={event => setProfileLanguages(event.target.value)} placeholder={say('e.g. Tshiluba, French, English')}/><small className="muted">{say('Separate languages with commas.')}</small></label>
           <ContactWarning values={[profileName, profileCountry, profileLanguages]}/>
           {profileError && <p className="field-error" role="alert">{profileError}</p>}
           {profileNotice && !saving && <p className="success" role="status">{profileNotice}</p>}
           <div className="profile-actions">
-            <button className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
-            {profileName && <button type="button" className="secondary" disabled={saving} onClick={() => { setEditing(false); loadProfile(identity, epoch, true); }}>Cancel</button>}
+            <button className="primary" disabled={saving}>{saving ? say('Saving…') : say('Save profile')}</button>
+            {profileName && <button type="button" className="secondary" disabled={saving} onClick={() => { setEditing(false); loadProfile(identity, epoch, true); }}>{say('Cancel')}</button>}
           </div>
         </form>}
     </section>}
     {['ready','saving'].includes(profileState)&&<section className="danger-zone" aria-labelledby="delete-account-title">
-      <h2 id="delete-account-title">Delete my account</h2>
-      <p>This removes your profile, all your posts and files. It cannot be undone.</p>
-      {!deleteOpen&&<button type="button" className="danger" onClick={()=>{setDeleteOpen(true);setDeleteText('');setDeleteError('');}}>Delete my account</button>}
+      <h2 id="delete-account-title">{say('Delete my account')}</h2>
+      <p>{say('This removes your profile, all your posts and files. It cannot be undone.')}</p>
+      {!deleteOpen&&<button type="button" className="danger" onClick={()=>{setDeleteOpen(true);setDeleteText('');setDeleteError('');}}>{say('Delete my account')}</button>}
       {deleteOpen&&<form className="delete-account-confirm" role="alertdialog" aria-labelledby="delete-account-confirm-title" onSubmit={confirmDelete}>
-        <h3 id="delete-account-confirm-title">Confirm account deletion</h3><p>This removes your profile, all your posts and files. It cannot be undone.</p>
-        <label>Type DELETE to confirm<input autoComplete="off" value={deleteText} disabled={deleting} onChange={event=>setDeleteText(event.target.value)}/></label>
+        <h3 id="delete-account-confirm-title">{say('Confirm account deletion')}</h3><p>{say('This removes your profile, all your posts and files. It cannot be undone.')}</p>
+        <label>{say('Type DELETE to confirm')}<input autoComplete="off" value={deleteText} disabled={deleting} onChange={event=>setDeleteText(event.target.value)}/></label>
         {deleteError&&<p className="field-error" role="alert">{deleteError}</p>}
-        <div className="actions"><button type="button" className="secondary" disabled={deleting} onClick={()=>{setDeleteOpen(false);setDeleteText('');}}>Cancel</button><button type="submit" className="danger" disabled={deleteText!=='DELETE'||deleting}>{deleting?'Deleting…':'Delete account permanently'}</button></div>
+        <div className="actions"><button type="button" className="secondary" disabled={deleting} onClick={()=>{setDeleteOpen(false);setDeleteText('');}}>{say('Cancel')}</button><button type="submit" className="danger" disabled={deleteText!=='DELETE'||deleting}>{deleting?say('Deleting…'):say('Delete account permanently')}</button></div>
       </form>}
     </section>}
   </main>;

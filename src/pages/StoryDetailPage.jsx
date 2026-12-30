@@ -1,3 +1,4 @@
+import { say } from '../lib/say.js';
 import { useEffect, useRef } from 'react';
 import AudioPlayer from '../components/AudioPlayer.jsx';
 import ContactAuthor from '../components/ContactAuthor.jsx';
@@ -50,8 +51,8 @@ export default function StoryDetailPage({ story, onBack, isAuthor = !!story._own
   const showMachineTranslation = shouldShowMachineTranslation(story, uiLanguage);
 
   useEffect(() => {
-    const pageTitle = publicStory ? `${title} — Story Bridge` : 'Private story — Story Bridge';
-    const description = publicStory ? excerpt(story.text) || `${story.originalLanguage} story on Story Bridge.` : 'A private story on Story Bridge.';
+    const pageTitle = publicStory ? `${title} — Story Bridge` : `${say('Private story')} — Story Bridge`;
+    const description = publicStory ? excerpt(story.text) || `${story.originalLanguage} story on Story Bridge.` : say('A private story on Story Bridge.');
     const storyUrl = new URL(`/stories/${encodeURIComponent(story.id)}`, window.location.origin).href;
     document.title = pageTitle;
     setMeta('meta','property','og:type','article');
@@ -76,7 +77,7 @@ export default function StoryDetailPage({ story, onBack, isAuthor = !!story._own
     <button type="button" className="back" onClick={onBack}><AppIcon name="back"/>{t('ui.back')}</button>
     <article className="story-detail" aria-labelledby="story-detail-title">
       <header className="story-detail-head">
-        <p className="eyebrow">{story.trustLabel || 'Told by a community member'}</p>
+        <p className="eyebrow">{say(story.trustLabel || 'Told by a community member')}</p>
         <h1 id="story-detail-title">{title}</h1>
         <p className="story-detail-meta">
           <span className="story-detail-author"><AuthorAvatar className="story-detail-author-avatar" size="small" story={story} avatarUrl={story._own && story.showName ? profileAvatar || undefined : undefined}/>{canReact && publicStory && story.author && !story.author.anonymous ? <a className="storyteller-link" href={`/storyteller/${encodeURIComponent(story.id)}`} aria-label={t('contact.page').replace('{name}', () => authorName(story))} onClick={openHere(() => onStoryteller(story.id))}><b>{authorName(story)}</b></a> : <b>{authorName(story)}</b>}</span>
@@ -113,7 +114,7 @@ export default function StoryDetailPage({ story, onBack, isAuthor = !!story._own
         {story.region && <p><b>{t('visit.region')}</b> {story.region}</p>}
         {story.tags?.length > 0 && <p><b>{t('visit.tags')}</b> {story.tags.join(', ')}</p>}
         {story.sources?.length > 0 && <div><h3>{t('visit.sources')}</h3><ul>{story.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label || source.url}</a></li>)}</ul></div>}
-        {story.licence && <p><b>{t('visit.licence')}</b> {story.licence}</p>}
+        {story.licence && <p><b>{t('visit.licence')}</b> {say(story.licence)}</p>}
         <p>{whoCanSee}</p>
       </section>
 

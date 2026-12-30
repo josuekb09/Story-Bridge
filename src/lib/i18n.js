@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import en from '../locales/en.json';
 import { findLanguage, pickUiLanguage } from './languages.js';
+import { say, setWords } from './say.js';
 
 // Existing helpers (used by story pages) — keep their behaviour.
 export function translationOriginLabel(origin) {
-  return origin === 'ai_approved' ? 'AI draft approved by the storyteller' : 'Written by the storyteller';
+  return say(origin === 'ai_approved' ? 'AI draft approved by the storyteller' : 'Written by the storyteller');
 }
 
 export function browserLanguage() {
@@ -15,6 +16,15 @@ export function browserLanguage() {
 // visitor on mobile data only downloads the language they chose.
 const loaders = import.meta.glob(['../locales/*.json', '!../locales/en.json'], { import: 'default' });
 const cache = { en };
+// The long texts, for the languages that have them. They come after the names of the buttons, so the
+// first screen does not wait for them.
+const wordLoaders = import.meta.glob('../locales/words/*.json', { import: 'default' });
+const words = {};
+async function loadWords(code) {
+  const loader = wordLoaders[`../locales/words/${code}.json`];
+  if (!loader || words[code]) return;
+  try { words[code] = await loader(); } catch { /* the page stays in English */ }
+}
 const STORAGE_KEY = 'story-bridge-ui-language';
 const listeners = new Set();
 
@@ -30,6 +40,8 @@ function initialLanguage() {
 }
 
 let current = typeof window === 'undefined' ? 'en' : initialLanguage();
+const firstWords = loadWords(current).then(() => { if (words[current]) { setWords(words[current]); listeners.forEach(listener => listener()); } });
+export const wordsReady = () => firstWords;
 
 async function load(code) {
   if (cache[code]) return cache[code];
@@ -49,11 +61,12 @@ function applyDocumentLanguage(code) {
 export async function setUiLanguage(code) {
   const language = findLanguage(code);
   if (!language || language.uiStatus === 'none') return;
-  await load(language.code);
+  await Promise.all([load(language.code), loadWords(language.code)]);
   current = language.code;
+  setWords(words[current]);
   try { localStorage.setItem(STORAGE_KEY, current); } catch { /* storage may be blocked */ }
   applyDocumentLanguage(current);
-  listeners.forEach(listener => listener(current));
+  listeners.forEach(listener => listener());
 }
 
 export function translate(code, key) {
@@ -62,13 +75,12 @@ export function translate(code, key) {
 
 // React hook: returns { lang, t, setLanguage, status } and re-renders on change.
 export function useUiLanguage() {
-  const [lang, setLang] = useState(current);
-  const [, setLoaded] = useState(0);
+  const [, redraw] = useReducer(count => count + 1, 0), lang = current;
   useEffect(() => {
-    listeners.add(setLang);
-    if (!cache[current]) load(current).then(() => { applyDocumentLanguage(current); setLoaded(value => value + 1); });
+    listeners.add(redraw);
+    if (!cache[current]) load(current).then(() => { applyDocumentLanguage(current); redraw(); });
     else applyDocumentLanguage(current);
-    return () => listeners.delete(setLang);
+    return () => listeners.delete(redraw);
   }, []);
   return {
     lang,

@@ -1,3 +1,4 @@
+import { say } from '../lib/say.js';
 import { useEffect, useRef, useState } from 'react';
 import { authorizedObjectUrl } from '../lib/api.js';
 import { useUiLanguage } from '../lib/i18n.js';
@@ -45,7 +46,7 @@ export default function AudioPlayer({ story, privateAudio = false }) {
   return <div className="audio-player">
     {status === 'loading' && <p className="muted" role="status">{t('visit.recordingLoading')}</p>}
     {status === 'error' && <div role="alert"><p>{t('visit.recordingFailed')}</p><button className="secondary" onClick={() => setAttempt(value => value + 1)}>{t('visit.recordingRetry')}</button></div>}
-    <audio ref={player} key={attempt} controls src={src || undefined} preload="metadata" onCanPlay={event => { setStatus('ready'); setDuration(event.currentTarget.duration || 0); }} onTimeUpdate={event => setPosition(event.currentTarget.currentTime)} onRateChange={event => setRate(event.currentTarget.playbackRate)} onError={() => setStatus('error')}>Audio playback is unavailable.</audio>
+    <audio ref={player} key={attempt} controls src={src || undefined} preload="metadata" onCanPlay={event => { setStatus('ready'); setDuration(event.currentTarget.duration || 0); }} onTimeUpdate={event => setPosition(event.currentTarget.currentTime)} onRateChange={event => setRate(event.currentTarget.playbackRate)} onError={() => setStatus('error')}>{say('Audio playback is unavailable.')}</audio>
     {status === 'ready' && <div className="audio-tools"><label>{t('visit.position')}<input aria-label={t('visit.position')} type="range" min="0" max={duration || 0} step="0.1" value={Math.min(position, duration)} onChange={event => { const value = Number(event.target.value); setPosition(value); if (player.current) player.current.currentTime = value; }}/></label><label>{t('visit.speed')}<select value={rate} onChange={event => { const value = Number(event.target.value); setRate(value); if (player.current) player.current.playbackRate = value; }}><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label></div>}
   </div>;
 }

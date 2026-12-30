@@ -1,3 +1,4 @@
+import { say } from '../lib/say.js';
 // Search (/search?q=…). Owner: Claude (see docs/COLLAB.md).
 // Client-side search over public stories and the culture showcase; no API change needed.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -69,7 +70,7 @@ export default function SearchPage({ stories: loaded = [], showStory = () => {} 
     if (!terms.length) return { stories: [], cultures: [] };
     return {
       stories: stories.filter(story => matches(terms, [story.title, story.text, story.region, story.originalLanguage, Array.isArray(story.tags) ? story.tags.join(' ') : story.tags, story.people, story.storytellerName])).slice(0, 30),
-      cultures: SHOWCASE.filter(item => matches(terms, [item.culture, item.country, item.region, item.subject])),
+      cultures: SHOWCASE.filter(item => matches(terms, [item.culture, item.country, item.region, item.subject].flatMap(value => [value, say(value)]))),
     };
   }, [query, stories]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -92,7 +93,7 @@ export default function SearchPage({ stories: loaded = [], showStory = () => {} 
       <h2 id="search-cultures">{t('nav.cultures')}</h2>
       <ul className="search-cultures">{results.cultures.map(item => { const image = AFRICA_IMAGES[item.id] || item.local; return <li key={item.id}><a href={cultureHref(item.id)}>
         {image ? <img src={cultureThumb(item.id) || image.src} alt="" loading="lazy" decoding="async" width="56" height="56"/> : <span className="search-culture-letter" aria-hidden="true">{item.culture.slice(0, 1)}</span>}
-        <span><b>{item.culture}</b><small>{item.country} · {item.region}</small></span>
+        <span><b>{say(item.culture)}</b><small>{say(item.country)} · {say(item.region)}</small></span>
       </a></li>; })}</ul>
     </section>}
 

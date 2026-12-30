@@ -1,3 +1,4 @@
+import { say } from '../lib/say.js';
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import HomePage from '../pages/HomePage.jsx';
 import AppIcon from '../components/AppIcon.jsx';
@@ -12,38 +13,40 @@ import { turnOffPhone } from '../lib/phone-notifications.js';
 import { keepsInText } from '../lib/keeps.js';
 import { editAiTranslationDraft, translationApprovalCanContinue } from '../translation-draft.js';
 import { prepareImageMetadata, validateTranslationEntry } from '../share-validation.js';
-import { useUiLanguage } from '../lib/i18n.js';
+import { useUiLanguage, wordsReady } from '../lib/i18n.js';
 import { trackSignup, trackView, trackVisit } from '../lib/analytics.js';
 import { forgetSaved } from '../lib/saved-stories.js';
 import { audienceFields, requestedAudienceFromStory } from '../audience.js';
 
 const ContactQuestion = lazy(() => import('../components/ContactChoice.jsx').then(file => ({ default: file.ContactQuestion })));
 const EmailQuestion = lazy(() => import('../components/NotificationSettings.jsx').then(file => ({ default: file.EmailQuestion })));
-const FeedPage = lazy(() => import('../pages/FeedPage.jsx'));
-const SavedPage = lazy(() => import('../pages/SavedPage.jsx'));
-const SignInPage = lazy(() => import('../pages/SignInPage.jsx'));
-const WelcomePage = lazy(() => import('../pages/WelcomePage.jsx'));
-const LegalPage = lazy(() => import('../pages/LegalPage.jsx'));
-const InfoPage = lazy(() => import('../pages/InfoPage.jsx'));
-const AiPage = lazy(() => import('../pages/AiPage.jsx'));
-const TryPage = lazy(() => import('../pages/TryPage.jsx'));
-const ProfilePage = lazy(() => import('../pages/ProfilePage.jsx'));
-const StoryDetailPage = lazy(() => import('../pages/StoryDetailPage.jsx'));
-const ObjectsPage = lazy(() => import('../pages/ObjectsPage.jsx'));
-const CulturalGroupPage = lazy(() => import('../pages/CulturalGroupPage.jsx'));
-const ObjectRecordPage = lazy(() => import('../pages/ObjectRecordPage.jsx'));
-const SharePage = lazy(() => import('../pages/SharePage.jsx'));
-const ReviewPage = lazy(() => import('../pages/ReviewPage.jsx'));
-const WorkspacePage = lazy(() => import('../pages/WorkspacePage.jsx'));
-const MyStoriesPage = lazy(() => import('../pages/MyStoriesPage.jsx'));
-const AskPage = lazy(() => import('../pages/AskPage.jsx'));
-const CheckersPage = lazy(() => import('../pages/CheckersPage.jsx'));
-const NotificationsPage = lazy(() => import('../pages/NotificationsPage.jsx'));
-const CulturesPage = lazy(() => import('../pages/CulturesPage.jsx'));
-const SearchPage = lazy(() => import('../pages/SearchPage.jsx'));
-const AdminPostsPage = lazy(() => import('../pages/AdminPostsPage.jsx'));
-const ConversationsPage = lazy(() => import('../pages/ConversationsPage.jsx'));
-const StorytellerPage = lazy(() => import('../pages/StorytellerPage.jsx'));
+// A page opens once its words are there too, so nobody sees English first and their language after it.
+const page = load => lazy(() => Promise.all([load(), wordsReady()]).then(([file]) => file));
+const FeedPage = page(() => import('../pages/FeedPage.jsx'));
+const SavedPage = page(() => import('../pages/SavedPage.jsx'));
+const SignInPage = page(() => import('../pages/SignInPage.jsx'));
+const WelcomePage = page(() => import('../pages/WelcomePage.jsx'));
+const LegalPage = page(() => import('../pages/LegalPage.jsx'));
+const InfoPage = page(() => import('../pages/InfoPage.jsx'));
+const AiPage = page(() => import('../pages/AiPage.jsx'));
+const TryPage = page(() => import('../pages/TryPage.jsx'));
+const ProfilePage = page(() => import('../pages/ProfilePage.jsx'));
+const StoryDetailPage = page(() => import('../pages/StoryDetailPage.jsx'));
+const ObjectsPage = page(() => import('../pages/ObjectsPage.jsx'));
+const CulturalGroupPage = page(() => import('../pages/CulturalGroupPage.jsx'));
+const ObjectRecordPage = page(() => import('../pages/ObjectRecordPage.jsx'));
+const SharePage = page(() => import('../pages/SharePage.jsx'));
+const ReviewPage = page(() => import('../pages/ReviewPage.jsx'));
+const WorkspacePage = page(() => import('../pages/WorkspacePage.jsx'));
+const MyStoriesPage = page(() => import('../pages/MyStoriesPage.jsx'));
+const AskPage = page(() => import('../pages/AskPage.jsx'));
+const CheckersPage = page(() => import('../pages/CheckersPage.jsx'));
+const NotificationsPage = page(() => import('../pages/NotificationsPage.jsx'));
+const CulturesPage = page(() => import('../pages/CulturesPage.jsx'));
+const SearchPage = page(() => import('../pages/SearchPage.jsx'));
+const AdminPostsPage = page(() => import('../pages/AdminPostsPage.jsx'));
+const ConversationsPage = page(() => import('../pages/ConversationsPage.jsx'));
+const StorytellerPage = page(() => import('../pages/StorytellerPage.jsx'));
 const PageLoading = () => { const { t } = useUiLanguage(); return <main className="page-loading" aria-busy="true"><p role="status">{t('ui.loading')}</p></main>; };
 const pageLoading = <PageLoading/>;
 
@@ -209,8 +212,8 @@ export default function App() {
 
   async function moderatePendingPost(postId,action){
     setPendingPostsError('');setAdminBusyId(postId);
-    try{await api(`/api/admin/posts/${encodeURIComponent(postId)}/${action}`,{method:'POST'});setPendingPosts(items=>items.filter(item=>item.id!==postId));setToast(action==='approve'?'Published':'Kept private');}
-    catch(error){setPendingPostsError(error.message||'The post could not be updated.');}
+    try{await api(`/api/admin/posts/${encodeURIComponent(postId)}/${action}`,{method:'POST'});setPendingPosts(items=>items.filter(item=>item.id!==postId));setToast(action==='approve'?say('Published'):say('Kept private'));}
+    catch(error){setPendingPostsError(error.message||say('The post could not be updated.'));}
     finally{setAdminBusyId('');}
   }
 
@@ -326,7 +329,7 @@ export default function App() {
       setSavedProfileName(name); setProfileName(name);setProfileCountry(profile.country||'');setProfileLanguages(Array.isArray(profile.languages)?profile.languages.join(', '):'');showAvatar(profile.avatar_url||''); setProfileState('ready');
     } catch {
       if (currentSession.current !== identity || identityEpoch.current !== epoch || profileRequest.current !== requestId || (viewScoped && !scopeIsCurrent(scope))) return;
-      setProfileState('error'); setProfileError('Your profile could not be loaded. Try again.');
+      setProfileState('error'); setProfileError(say('Your profile could not be loaded. Try again.'));
     }
   }
 
@@ -343,11 +346,11 @@ export default function App() {
         const { createClient } = await import('@supabase/supabase-js');
         const client = createClient(config.url, config.publishableKey, { auth: { flowType: 'pkce' } });
         setSupabase(client);
-        client.auth.getSession().then(({ data,error }) => { const params=new URLSearchParams(window.location.search);const callbackError=params.get('error_description')||params.get('error');if(callbackError)setError('Google sign-in could not be completed. Try again.');if(params.has('code')||params.has('access_token')||params.has('refresh_token')||params.has('error')){history.replaceState(history.state,'',window.location.pathname+window.location.hash)}if(error)setError('Sign-in could not be completed. Try again.');setSession(data.session);setSessionResolved(true); }).catch(() => setSessionResolved(true));
+        client.auth.getSession().then(({ data,error }) => { const params=new URLSearchParams(window.location.search);const callbackError=params.get('error_description')||params.get('error');if(callbackError)setError(say('Google sign-in could not be completed. Try again.'));if(params.has('code')||params.has('access_token')||params.has('refresh_token')||params.has('error')){history.replaceState(history.state,'',window.location.pathname+window.location.hash)}if(error)setError(say('Sign-in could not be completed. Try again.'));setSession(data.session);setSessionResolved(true); }).catch(() => setSessionResolved(true));
         const { data } = client.auth.onAuthStateChange((_event, next) => { setSession(next); setSessionResolved(true); });
         unsubscribe = () => data.subscription.unsubscribe();
       } else refresh();
-    }).catch(() => { setAccountConfig(null); setConfigError('Story Bridge could not load its configuration. Try again.'); });
+    }).catch(() => { setAccountConfig(null); setConfigError(say('Story Bridge could not load its configuration. Try again.')); });
     return () => unsubscribe();
   }, [configAttempt]);
   useEffect(() => {
@@ -382,7 +385,7 @@ export default function App() {
     if (!accountConfig || page !== 'detail') return undefined;
     if (accountConfig.account && !sessionResolved) return undefined;
     const id = storyIdFromPath();
-    if (!id) { setError('This story link is invalid.'); return undefined; }
+    if (!id) { setError(say('This story link is invalid.')); return undefined; }
     if (current?.id === id) return undefined;
     let live = true;
     const requestId = ++detailRequest.current;
@@ -395,7 +398,7 @@ export default function App() {
         setCurrent({ ...story, _own: !!story.isOwner || listOwner === activeSessionKey && mine.some(item => item.id === id) });
       }
     }).catch(() => {
-      if (live && currentSession.current === identity && identityEpoch.current === epoch && detailRequest.current === requestId) setError('This story could not be loaded. It may be private or no longer available.');
+      if (live && currentSession.current === identity && identityEpoch.current === epoch && detailRequest.current === requestId) setError(say('This story could not be loaded. It may be private or no longer available.'));
     });
     return () => { live = false; };
   }, [page, window.location.pathname, accountConfig, session?.access_token, sessionResolved]);
@@ -433,7 +436,7 @@ export default function App() {
         setListOwner(sessionKey); setListState(previous => ({ ...previous, stories: 'ready' }));
       } catch {
         if (generation.current !== requestGeneration || listRequest.current.stories !== requestId || currentSession.current !== sessionKey) return;
-        setListErrors(previous => ({ ...previous, stories: 'This list could not be loaded.' })); setListState(previous => ({ ...previous, stories: 'error' }));
+        setListErrors(previous => ({ ...previous, stories: say('This list could not be loaded.') })); setListState(previous => ({ ...previous, stories: 'error' }));
       }
     };
     const load = async (kind, url, setter) => {
@@ -448,7 +451,7 @@ export default function App() {
         setter(data); setListOwner(sessionKey); setListState(previous => ({ ...previous, [kind]: 'ready' }));
       } catch {
         if (generation.current !== requestGeneration || listRequest.current[kind] !== requestId || currentSession.current !== sessionKey) return;
-        setListErrors(previous => ({ ...previous, [kind]: 'This list could not be loaded.' })); setListState(previous => ({ ...previous, [kind]: 'error' }));
+        setListErrors(previous => ({ ...previous, [kind]: say('This list could not be loaded.') })); setListState(previous => ({ ...previous, [kind]: 'error' }));
       }
     };
     const jobs = [];
@@ -478,7 +481,7 @@ export default function App() {
       setStories(previous => [...previous, ...data.filter(item => !previous.some(existing => existing.id === item.id))]);
       setStoriesCursor(nextCursor); storiesCursorRef.current = nextCursor;
     } catch {
-      if (generation.current === requestGeneration && listRequest.current.stories === requestId && currentSession.current === sessionKey) setStoriesMoreError('More stories could not be loaded. Try again.');
+      if (generation.current === requestGeneration && listRequest.current.stories === requestId && currentSession.current === sessionKey) setStoriesMoreError(say('More stories could not be loaded. Try again.'));
     } finally {
       if (storiesMoreRequest.current === moreRequestId) { storiesMoreRequest.current = 0; setStoriesMoreLoading(false); }
     }
@@ -497,11 +500,11 @@ export default function App() {
 
   async function sendEmailCode(event) {
     event.preventDefault(); setError(''); setAuthBusy(true);
-    try{const {error:cause}=await supabase.auth.signInWithOtp({email:authEmail.trim(),options:{shouldCreateUser:true,emailRedirectTo:window.location.origin}});if(cause)throw cause;setAuthStep('code')}catch(cause){setError(/rate|too many/i.test(cause.message)?'Too many code requests. Wait before trying again.':'If this address can receive a sign-in code, it will arrive shortly. Check the address and try again.')}finally{setAuthBusy(false)}
+    try{const {error:cause}=await supabase.auth.signInWithOtp({email:authEmail.trim(),options:{shouldCreateUser:true,emailRedirectTo:window.location.origin}});if(cause)throw cause;setAuthStep('code')}catch(cause){setError(/rate|too many/i.test(cause.message)?say('Too many code requests. Wait before trying again.'):say('If this address can receive a sign-in code, it will arrive shortly. Check the address and try again.'))}finally{setAuthBusy(false)}
   }
   async function verifyEmailCode(event) {
     event.preventDefault(); setError(''); setAuthBusy(true);
-    try{const {error:cause}=await supabase.auth.verifyOtp({email:authEmail.trim(),token:authCode.trim(),type:'email'});if(cause)throw cause;}catch(cause){setError(/rate|too many/i.test(cause.message)?'Too many attempts. Wait before trying again.':'That code is incorrect or expired. Request a new code and try again.')}finally{setAuthBusy(false)}
+    try{const {error:cause}=await supabase.auth.verifyOtp({email:authEmail.trim(),token:authCode.trim(),type:'email'});if(cause)throw cause;}catch(cause){setError(/rate|too many/i.test(cause.message)?say('Too many attempts. Wait before trying again.'):say('That code is incorrect or expired. Request a new code and try again.'))}finally{setAuthBusy(false)}
   }
   async function resendEmailCode(){await sendEmailCode({preventDefault(){}})}
   async function saveShareAuthorName(value) {
@@ -513,9 +516,9 @@ export default function App() {
     setSavedProfileName(savedName); setProfileName(savedName); setProfileCountry(profile.country||''); setProfileLanguages((profile.languages||[]).join(', '));
     return savedName;
   }
-  async function completeWelcome(values){setWelcomeBusy(true);setWelcomeError('');try{const profile=await api('/api/account/profile',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({displayName:values.displayName,country:values.country,languages:values.languages})});if(values.photo){const body=new FormData();body.append('avatar',values.photo);await api('/api/account/profile/avatar',{method:'POST',body});}trackSignup();const {error:cause}=await supabase.auth.updateUser({data:{story_bridge_welcome_completed:true,terms_accepted_at:new Date().toISOString(),privacy_accepted_at:new Date().toISOString()}});if(cause)throw cause;await api('/api/account/welcome-complete',{method:'POST'}).catch(()=>{});setSavedProfileName(profile.display_name||'');setProfileName(profile.display_name||'');setProfileCountry(profile.country||'');setProfileLanguages((profile.languages||[]).join(', '));(values.photo&&showAvatar('/api/account/profile/avatar'));const why=returnReason(),backTo=takeReturnStory();if(backTo===RETURN_TO_ASK)transitionTo('ask');else if(backTo){transitionTo('detail',backTo);setArrival(why==='comment'?'comments':'');}else transitionTo('landing')}catch{setWelcomeError('Your welcome details could not be saved. Try again.');}finally{setWelcomeBusy(false)}}
+  async function completeWelcome(values){setWelcomeBusy(true);setWelcomeError('');try{const profile=await api('/api/account/profile',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({displayName:values.displayName,country:values.country,languages:values.languages})});if(values.photo){const body=new FormData();body.append('avatar',values.photo);await api('/api/account/profile/avatar',{method:'POST',body});}trackSignup();const {error:cause}=await supabase.auth.updateUser({data:{story_bridge_welcome_completed:true,terms_accepted_at:new Date().toISOString(),privacy_accepted_at:new Date().toISOString()}});if(cause)throw cause;await api('/api/account/welcome-complete',{method:'POST'}).catch(()=>{});setSavedProfileName(profile.display_name||'');setProfileName(profile.display_name||'');setProfileCountry(profile.country||'');setProfileLanguages((profile.languages||[]).join(', '));(values.photo&&showAvatar('/api/account/profile/avatar'));const why=returnReason(),backTo=takeReturnStory();if(backTo===RETURN_TO_ASK)transitionTo('ask');else if(backTo){transitionTo('detail',backTo);setArrival(why==='comment'?'comments':'');}else transitionTo('landing')}catch{setWelcomeError(say('Your welcome details could not be saved. Try again.'));}finally{setWelcomeBusy(false)}}
   async function signOut(global=false) {
-    if (hasUnsavedChanges() && !window.confirm('You have unsaved changes. Sign out and discard them?')) return;
+    if (hasUnsavedChanges() && !window.confirm(say('You have unsaved changes. Sign out and discard them?'))) return;
     if (!supabase) return;
     // This phone stops receiving messages for the account that leaves. Signing out never waits long for it.
     await Promise.race([turnOffPhone({ everywhere: global === true }), new Promise(resolve => setTimeout(resolve, 3000))]);
@@ -529,7 +532,7 @@ export default function App() {
       if (cause) {
         currentSession.current = oldIdentity; identityEpoch.current += 1; setAccountSessionToken(session?.access_token || '');
         clearPrivateState('workspace'); setListState({ stories:'loading', mine:'loading' }); setListOwner('');
-        setError('Sign out could not be completed. Try again.'); refresh(oldIdentity); loadProfile(oldIdentity, identityEpoch.current);
+        setError(say('Sign out could not be completed. Try again.')); refresh(oldIdentity); loadProfile(oldIdentity, identityEpoch.current);
         return;
       }
       if (oldIdentity) writeShareDraft(oldIdentity, null);
@@ -537,16 +540,16 @@ export default function App() {
     } catch {
       currentSession.current = oldIdentity; identityEpoch.current += 1; setAccountSessionToken(session?.access_token || '');
       clearPrivateState('workspace'); setListState({ stories:'loading', mine:'loading' }); setListOwner('');
-      setError('Sign out could not be completed. Try again.'); refresh(oldIdentity); loadProfile(oldIdentity, identityEpoch.current);
+      setError(say('Sign out could not be completed. Try again.')); refresh(oldIdentity); loadProfile(oldIdentity, identityEpoch.current);
     }
   }
   async function deleteAccount() {
     try { await api('/api/account',{method:'DELETE'}); void turnOffPhone(); writeShareDraft(session?.user?.id || '', null); forgetSaved(session?.user?.id || ''); }
-    catch(cause) { setProfileError(cause.message||'Your account could not be deleted. Try again.');return false; }
+    catch(cause) { setProfileError(cause.message||say('Your account could not be deleted. Try again.'));return false; }
     try { await supabase?.auth.signOut({scope:'local'}); } catch { /* The server already deleted this account. */ }
     currentSession.current='';identityEpoch.current+=1;setAccountSessionToken('');setSession(null);
     setStories([]);setMine([]);setListOwner('');setListState({stories:'loading',mine:'idle'});
-    clearPrivateState('landing');openSignIn();setToast('Account deleted');return true;
+    clearPrivateState('landing');openSignIn();setToast(say('Account deleted'));return true;
   }
   async function saveProfile(event) {
     event.preventDefault();
@@ -562,19 +565,19 @@ export default function App() {
       if (typeof profile?.country === 'string') setProfileCountry(profile.country);
       if (Array.isArray(profile?.languages)) setProfileLanguages(profile.languages.join(', '));
       setProfileState('ready');
-      if (scopeIsCurrent(scope)) { await refresh(scope.identity); setProfileNotice('Profile saved.'); setToast('Profile saved'); }
+      if (scopeIsCurrent(scope)) { await refresh(scope.identity); setProfileNotice(say('Profile saved.')); setToast(say('Profile saved')); }
       return true;
     } catch {
       if (profileRequest.current !== requestId) return false;
-      setProfileState('ready'); setProfileError('Your profile could not be saved. Try again.');
+      setProfileState('ready'); setProfileError(say('Your profile could not be saved. Try again.'));
       return false;
     }
   }
   function openSettings() { setProfileAccountOpen(true); navigate('profile'); }
-  const documentTitle = showSignIn && !session ? 'Sign in — Story Bridge' : page === 'detail' && current?.status === 'shared' && current?.visibility === 'public'
-    ? `${current.title || 'Story'} — Story Bridge`
-    : page.startsWith('object:') ? `${objectTitle || 'Objects'} — Story Bridge`
-      : ({ landing: 'Story Bridge — Your story, in your own voice', saved: 'Saved — Story Bridge', notifications: 'Notifications — Story Bridge', ask: 'Ask an elder — Story Bridge', checkers: 'Checkers — Story Bridge', ai: 'How we use AI — Story Bridge', messages: 'Messages — Story Bridge', storyteller: 'A storyteller — Story Bridge', discover: 'Discover — Story Bridge', listen: 'Discover — Story Bridge', try: 'Try it — Story Bridge', cultures: 'Cultures — Story Bridge', search: 'Search — Story Bridge', admin: 'Admin — Story Bridge', share: 'Share a story — Story Bridge', mine: 'My stories — Story Bridge', workspace: 'My workspace — Story Bridge', profile: 'Profile — Story Bridge', review: 'Review — Story Bridge', detail: 'Story — Story Bridge', objects: 'Objects — Story Bridge', 'group-record': 'Luluwa — Story Bridge', terms: 'Terms — Story Bridge', privacy: 'Privacy — Story Bridge', guidelines: 'Community guidelines — Story Bridge', about: 'About — Story Bridge', start: 'Start here — Story Bridge', 'not-found': 'Page not found — Story Bridge', welcome: 'Welcome — Story Bridge' }[page] || 'Story Bridge');
+  const documentTitle = showSignIn && !session ? `${say('Sign in')} — Story Bridge` : page === 'detail' && current?.status === 'shared' && current?.visibility === 'public'
+    ? `${current.title || say('Story')} — Story Bridge`
+    : page.startsWith('object:') ? `${objectTitle || say('Objects')} — Story Bridge`
+      : ({ landing: say('Story Bridge — Your story, in your own voice'), saved: `${say('Saved')} — Story Bridge`, notifications: `${say('Notifications')} — Story Bridge`, ask: `${say('Ask an elder')} — Story Bridge`, checkers: `${say('Checkers')} — Story Bridge`, ai: `${say('How we use AI')} — Story Bridge`, messages: `${say('Messages')} — Story Bridge`, storyteller: `${say('A storyteller')} — Story Bridge`, discover: `${say('Discover')} — Story Bridge`, listen: `${say('Discover')} — Story Bridge`, try: `${say('Try it')} — Story Bridge`, cultures: `${say('Cultures')} — Story Bridge`, search: `${say('Search')} — Story Bridge`, admin: `${say('Admin')} — Story Bridge`, share: `${say('Share a story')} — Story Bridge`, mine: `${say('My stories')} — Story Bridge`, workspace: `${say('My workspace')} — Story Bridge`, profile: `${say('Profile')} — Story Bridge`, review: `${say('Review')} — Story Bridge`, detail: `${say('Story')} — Story Bridge`, objects: `${say('Objects')} — Story Bridge`, 'group-record': `${say('Luluwa')} — Story Bridge`, terms: `${say('Terms')} — Story Bridge`, privacy: `${say('Privacy')} — Story Bridge`, guidelines: `${say('Community guidelines')} — Story Bridge`, about: `${say('About')} — Story Bridge`, start: `${say('Start here')} — Story Bridge`, 'not-found': `${say('Page not found')} — Story Bridge`, welcome: `${say('Welcome')} — Story Bridge` }[page] || 'Story Bridge');
   useEffect(() => { document.title = documentTitle; }, [documentTitle]);
   useEffect(() => { trackVisit(); }, []);
   useEffect(() => { trackView(window.location.pathname); }, [page]);
@@ -640,12 +643,12 @@ export default function App() {
     if (saving || profileState === 'saving') return;
     if (hasUnsavedChanges()) {
       const message = page === 'share' && (captureBusy || captureBusyRef.current)
-        ? 'A recording is in progress. Leaving will stop and discard this unsaved audio and other changes. Continue?'
+        ? say('A recording is in progress. Leaving will stop and discard this unsaved audio and other changes. Continue?')
         : page === 'share' && file && !audioSaved
-          ? 'You have unsaved audio and story changes. Leaving this screen will discard it and those changes. Continue?'
-          : 'You have unsaved changes. Leaving this screen will discard them. Continue?';
+          ? say('You have unsaved audio and story changes. Leaving this screen will discard it and those changes. Continue?')
+          : say('You have unsaved changes. Leaving this screen will discard them. Continue?');
       if (!window.confirm(message)) return;
-      if (page === 'share') { setAnswerContext(null); setElder(null); setForm(emptyForm); setFile(null); setFileKind(''); setAudioSaved(false); setShareStep(1);setPostMeta(EMPTY_POST_META);setPostImages([]);setImageDetails([]);setShareSubmitError(''); }
+      if (page === 'share') { writeShareDraft(shareUserId, null); setAnswerContext(null); setElder(null); setForm(emptyForm); setFile(null); setFileKind(''); setAudioSaved(false); setShareStep(1);setPostMeta(EMPTY_POST_META);setPostImages([]);setImageDetails([]);setShareSubmitError(''); }
       if (page === 'review') setReviewBaseline({ text: review?.text || '', translation: review?.translation || '', audience: reviewAudience });
       if (page === 'profile') setProfileName(savedProfileName);
     }
@@ -697,7 +700,7 @@ export default function App() {
       const draft = await api('/api/translation-draft', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: form.text, originalLanguage: form.originalLanguage, targetLanguage: form.translationLanguage, ...(form.keeps?.length ? { keeps: keepsInText(form.text, form.keeps) } : {}) }) });
       if (!scopeIsCurrent(scope) || requestId !== translationRequest.current || shareStep !== 3) return;
       setForm(previous => ({ ...previous, translation: draft.translation, translationOrigin: 'ai_draft', translationApproved: false }));
-    } catch (cause) { if (scopeIsCurrent(scope) && requestId === translationRequest.current) setTranslationError(cause.status === 502 ? `${cause.message}\nTip: readers can still read your story in their language with the 'Read in…' button.` : cause.message); }
+    } catch (cause) { if (scopeIsCurrent(scope) && requestId === translationRequest.current) setTranslationError(cause.status === 502 ? `${cause.message}\n${say("Tip: readers can still read your story in their language with the 'Read in…' button.")}` : cause.message); }
     finally { if (requestId === translationRequest.current) { translationBusyRef.current = false; setTranslationBusy(false); } }
   }
 
@@ -709,8 +712,8 @@ export default function App() {
       setStories(list => list.filter(item => item.id !== story.id));
       setDeleteConfirmationId(''); setWithdrawConfirmationId('');
       if (current?.id === story.id) { setCurrent(null); transitionTo('mine'); }
-      setToast('Story deleted');
-    } catch (cause) { setError(cause.message || 'The story could not be deleted. Try again.'); }
+      setToast(say('Story deleted'));
+    } catch (cause) { setError(cause.message || say('The story could not be deleted. Try again.')); }
     finally { setDeletingId(''); }
   }
 
@@ -722,8 +725,8 @@ export default function App() {
       await api('/api/account/profile/avatar', { method: 'POST', body });
       await showAvatar('/api/account/profile/avatar');
       await refresh(currentSession.current);
-      setToast('Photo updated');
-    } catch { setProfileError('Your photo could not be saved. Use a JPEG, PNG or WebP under 2 MB.'); }
+      setToast(say('Photo updated'));
+    } catch { setProfileError(say('Your photo could not be saved. Use a JPEG, PNG or WebP under 2 MB.')); }
     finally { setAvatarBusy(false); }
   }
 
@@ -777,10 +780,10 @@ export default function App() {
       // view scope change, so the user was sent back to step 1 and thought nothing was saved.
       transitionTo('review');
       if (story.keepsSaved === false) setError(t('nebius.keep.notSaved'));
-      setToast('Draft saved');
+      setToast(say('Draft saved'));
       refresh().catch(() => {});
     } catch (cause) {
-      if (scopeIsCurrent(scope) && mutationRequest.current === requestId) setShareSubmitError(cause.message || 'Your story could not be saved. Try again.');
+      if (scopeIsCurrent(scope) && mutationRequest.current === requestId) setShareSubmitError(cause.original || cause.message || 'Your story could not be saved. Try again.');
     } finally {
       setUploadProgress(null);
       if (identityEpoch.current === scope.epoch && currentSession.current === scope.identity && mutationRequest.current === requestId) {
@@ -813,8 +816,8 @@ export default function App() {
   async function changeAuthorVisibility(story, showName) {
     try {
       const saved = await update(story.id, { showName });
-      if (saved) setToast(showName ? 'Your name and photo now appear on this post' : 'This post will appear as Community member');
-    } catch (cause) { setError(cause.message || 'The author choice could not be saved.'); }
+      if (saved) setToast(showName ? say('Your name and photo now appear on this post') : say('This post will appear as Community member'));
+    } catch (cause) { setError(cause.message || say('The author choice could not be saved.')); }
   }
 
   function pendingReviewEdits() {
@@ -930,6 +933,9 @@ export default function App() {
     transitionTo('share');
   }
 
+  // Until the saved session has been read, its presence tells whether a member is coming back: they never
+  // see the page of a visitor, and a visitor sees it at once.
+  const hasSavedSession = () => { try { return Object.keys(localStorage).some(key => /^sb-.+-auth-token/.test(key)); } catch { return false; } };
   const reported = () => setToast(t('ui.reported'));
   // What every story card needs, on whatever page it shows.
   const social = { signedIn: !!session, canReact: !!accountConfig.account, owner: session?.user?.id || '', open: showStory, reactSignIn: signInToReact, commentSignIn: signInToComment, reportSignIn: openSignIn, reported, isMine: id => ownedStoryIds.has(id) || !!session && listState.mine === 'loading' };
@@ -939,7 +945,7 @@ export default function App() {
   const banner = error && page !== 'share' ? <div className="error" role="alert"><span>{error}</span><button onClick={() => setError('')}>{t('nav.close')}</button></div> : null;
 
   return shell(<>
-      {page === 'landing' && <HomePage source={source} social={social} onWrite={write} onJoin={accountConfig.account ? openSignIn : null} onStart={() => navigate('start')} onCulture={openCulture} onNavigate={navigate}/>}
+      {page === 'landing' && <HomePage visitor={sessionResolved ? !session : !hasSavedSession()} source={source} social={social} onWrite={write} onJoin={accountConfig.account ? openSignIn : null} onStart={() => navigate('start')} onCulture={openCulture} onNavigate={navigate}/>}
       {page === 'saved' && <SavedPage key={social.owner} social={social} loaded={visibleStories} onDiscover={() => navigate('discover')}/>}
       {session && ['mine','notifications'].includes(page) && <EmailQuestion notifications={notifications}/>}
       {session && ['mine','notifications'].includes(page) && counts.public > 0 && (!notifications.available || !notifications.canEmail || notifications.emailAsked) && <ContactQuestion userId={session.user.id}/>}
@@ -947,7 +953,7 @@ export default function App() {
       {page === 'ask' && <AskPage signedIn={!!session} onSignIn={() => signInToReact(RETURN_TO_ASK)} onStart={recordElder}/>}
       {page === 'checkers' && <CheckersPage signedIn={!!session} onSignIn={openSignIn} onOpenStory={showStory} onEditProfile={() => navigate('profile')}/>}
       {page === 'notifications' && accountConfig.account && <NotificationsPage notifications={notifications} onOpenStory={id => showStory({ id })} onOpenMessages={openConversation}/>}
-      {page === 'workspace' && accountConfig.account && <WorkspacePage savedProfileName={savedProfileName} profileState={profileState} navigate={navigate} listState={listState} listErrors={listErrors} retryList={retryList} counts={counts} setCollectionFilter={setCollectionFilter} draftStories={draftStories} startReview={startReview}/>}
+      {page === 'workspace' && accountConfig.account && <WorkspacePage navigate={navigate} listState={listState} retryList={retryList} counts={counts} setCollectionFilter={setCollectionFilter} draftStories={draftStories} startReview={startReview}/>}
       {(page === 'listen' || page === 'discover') && <FeedPage source={source} social={social} onSearch={search} onWrite={write} onCulture={openCulture}/>}
       {page === 'profile' && accountConfig.account && <ProfilePage navigate={navigate} profileState={profileState} profileError={profileError} loadProfile={loadProfile} identity={currentSession.current} epoch={identityEpoch.current} profileName={profileName} setProfileName={setProfileName} profileCountry={profileCountry} setProfileCountry={setProfileCountry} profileLanguages={profileLanguages} setProfileLanguages={setProfileLanguages} profileAvatar={profileAvatar} profileNotice={profileNotice} saveProfile={saveProfile} signOut={signOut} deleteAccount={deleteAccount} changeAvatar={changeAvatar} avatarBusy={avatarBusy} mine={sortedMine.filter(item => category(item) === 'public')} publicCount={counts.public} email={session?.user?.email || ''} notifications={notifications} social={social} loaded={visibleStories} accountOpen={profileAccountOpen} onAccountToggle={setProfileAccountOpen}/>}
       {page === 'detail' && current && <StoryDetailPage onConversation={openConversation} onStoryteller={id => { transitionTo('storyteller', id); }} onAnswer={answerStory} story={current} social={social} stories={publicStories} startAt={arrival} onStarted={() => setArrival('')} onOpenStory={showStory} onBack={() => window.history.state?.inApp ? window.history.back() : navigate('landing')} isAuthor={!!current._own||!!session&&listState.mine==='loading'} profileAvatar={profileAvatar} onChangeAuthorVisibility={showName=>changeAuthorVisibility(current,showName)} saving={saving}/>}
@@ -962,7 +968,7 @@ export default function App() {
       {page === 'cultures' && <CulturesPage stories={publicStories} showStory={showStory} navigate={navigate}/>}
       {page === 'search' && <SearchPage stories={publicStories} showStory={showStory}/>}
       {page === 'admin' && adminAccess==='available' && <AdminPostsPage posts={pendingPosts} error={pendingPostsError} busyId={adminBusyId} onAction={moderatePendingPost} onRetry={()=>setAdminRetry(value=>value+1)}/>}
-      {page === 'admin' && adminAccess==='checking' && <main><p className="panel" role="status">Checking admin access…</p></main>}
-      {page === 'admin' && adminAccess==='unavailable' && <main><section className="panel"><h1>Admin review is unavailable</h1><p>This account does not have access to pending posts.</p><button className="secondary" onClick={()=>navigate('discover')}>Back to Discover</button></section></main>}
+      {page === 'admin' && adminAccess==='checking' && <main><p className="panel" role="status">{say('Checking admin access…')}</p></main>}
+      {page === 'admin' && adminAccess==='unavailable' && <main><section className="panel"><h1>{say('Admin review is unavailable')}</h1><p>{say('This account does not have access to pending posts.')}</p><button className="secondary" onClick={()=>navigate('discover')}>{say('Back to Discover')}</button></section></main>}
   </>, { banner });
 }
