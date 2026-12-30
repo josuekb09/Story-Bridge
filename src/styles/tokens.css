@@ -32,6 +32,7 @@
 
   /* Type */
   --font-text:"Inter Variable",Inter,"Noto Sans","Noto Sans Arabic","Noto Sans Ethiopic",system-ui,sans-serif;
+  --font-device:system-ui,"Segoe UI",Roboto,"Noto Sans","Noto Sans Arabic","Noto Sans Ethiopic",sans-serif; /* names in many scripts, without a download */
   --font-head:"Inter Tight Variable","Inter Tight","Inter Variable","Noto Sans","Noto Sans Arabic","Noto Sans Ethiopic",system-ui,sans-serif;
   --t-xs:.75rem; --t-s:.875rem; --t-m:1rem; --t-l:1.125rem; --t-xl:1.375rem; --t-2xl:1.75rem; --t-3xl:2.25rem;
 
