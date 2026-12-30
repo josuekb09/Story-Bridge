@@ -13,7 +13,8 @@
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "test:browser": "node scripts/run-browser-tests.js",
     "test:social": "node scripts/social-check.mjs",
-    "test:screens": "node scripts/capture-product-screens.mjs",
+    "test:buttons": "node scripts/button-check.mjs",
+    "test:screens": "node scripts/page-shots.mjs _tmp/screens",
     "test:all": "npm run build && npm test && npm run test:browser && npm run check:dist-secrets",
     "seed": "node scripts/seed.js",
     "images:fetch": "node scripts/fetch-africa-images.mjs"

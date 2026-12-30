@@ -128,6 +128,7 @@ STORY_WRITE_RATE_WINDOW_MS
 
 - `npm test`: unit and API tests (no network, synthetic data), including access, rate limits, migration RLS audit and link-preview meta. All migrations run in a real Postgres in memory (PGlite), in order and twice.
 - `node scripts/ci-browser.mjs`: production build with a synthetic saved feed, public routes on desktop and phone plus the new-visitor flow. Runs in GitHub Actions (`ci`) on every push and pull request.
+- `npm run test:social`: every page at ten widths (no sideways scroll, nothing cut off, 44 px targets, names, one heading), then likes, reactions, comments, saving and sign-in. `npm run test:buttons` presses every button of every page. `npm run test:screens` takes pictures of every page.
 - `node scripts/live-smoke.mjs` and `node scripts/new-visitor.mjs`: read-only checks of the live site; run nightly by `nightly-live`, which opens an issue on failure.
 - `node scripts/nebius-go-live.mjs`: asks Nebius six questions with the real key, before the site is switched ([steps, in French](docs/nebius/go-live.md)). It spends a little credit, and asks first.
 - `node scripts/lighthouse-run.mjs <origin> <dir>`: mobile Lighthouse, median of 3 runs. Results and the launch log are in [docs/LAUNCH.md](docs/LAUNCH.md).
@@ -146,6 +147,7 @@ STORY_WRITE_RATE_WINDOW_MS
 
 - The Nebius features were tested with a fake server only. No speaker has rated any translation, the similarity threshold for bridges is a guess, and the model bench has not been run.
 - Phone notifications, emails to members and WhatsApp previews were tested with fakes only. [TESTING.md](TESTING.md) is the checklist for a real phone.
+- Saved stories stay on the device where they were saved; they do not follow a member to another phone.
 - Video posts and sharing with selected people or groups are not available yet.
 - AI translation drafts require OpenAI configuration and available API credit.
 - Reader-side translations are machine output and can be wrong; the live French and Tshiluba examples have not been checked by a speaker.
