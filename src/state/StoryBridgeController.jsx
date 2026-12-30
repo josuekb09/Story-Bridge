@@ -6,6 +6,7 @@ import { openHere } from '../lib/story-text.js';
 import { AppHeader, AppMobileNav } from '../components/AppHeader.jsx';
 import { api, apiResponse, apiUpload, ownerToken, setAccountSessionToken, authorizedObjectUrl } from '../lib/api.js';
 import { forgetReturnStory, rememberReturnStory, returnReason, RETURN_TO_ASK, takeReturnStory } from '../lib/return-story.js';
+import { feedResponse } from '../lib/first-feed.js';
 import { useNotifications } from '../lib/use-notifications.js';
 import { turnOffPhone } from '../lib/phone-notifications.js';
 import { keepsInText } from '../lib/keeps.js';
@@ -248,7 +249,9 @@ export default function App() {
     const oauthCallback = /[?&](code|error|error_description)=/.test(window.location.search) ? window.location.search : '';
     const keepSearchQuery = nextPage === 'search' && currentPath === '/search';
     const routeSearch = keepSearchQuery || currentPath === route ? window.location.search : '';
-    if (currentPath !== route || window.history.state?.storyBridgePage !== nextPage || overSignIn) window.history[oauthCallback || overSignIn ? 'replaceState' : 'pushState']({ storyBridgePage: nextPage, inApp: !!window.history.state?.inApp || !(oauthCallback || overSignIn) }, '', route + (oauthCallback || routeSearch));
+    // The page that was opened from outside is already a step of the history: a second one would make Back do nothing.
+    const arriving = currentPath === route && !window.history.state?.storyBridgePage;
+    if (currentPath !== route || window.history.state?.storyBridgePage !== nextPage || overSignIn) window.history[oauthCallback || overSignIn || arriving ? 'replaceState' : 'pushState']({ storyBridgePage: nextPage, inApp: !!window.history.state?.inApp || !(oauthCallback || overSignIn || arriving) }, '', route + (oauthCallback || routeSearch));
     setPage(nextPage); setConversationId(conversationFromPath());
     if(nextPage==='mine'&&session?.access_token)api('/api/objects').then(setObjectSettings).catch(()=>setObjectSettings({objects:[],canManage:false,error:true}));
   }
@@ -416,7 +419,7 @@ export default function App() {
       setListErrors(previous => ({ ...previous, stories: '' }));
       setStoriesCursor(''); storiesCursorRef.current = ''; setStoriesMoreError(''); storiesMoreRequest.current = 0; setStoriesMoreLoading(false);
       try {
-        const response = await apiResponse('/api/stories?limit=12');
+        const response = await feedResponse(sessionKey === '');
         if (!response.ok) {
           const data = await response.json().catch(() => ({}));
           throw Error(data.error || `Request failed (${response.status})`);

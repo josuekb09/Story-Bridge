@@ -72,6 +72,14 @@ async function flows(browser, site) {
   const at = page => page.evaluate(() => location.pathname);
 
   await run([
+    // A story opened from a link that somebody sent: one press goes to the feed, and one leaves the site.
+    ...[{}, { user: 'reader-one' }].map(who => () => as(who, 390, async function sharedLink(page) {
+      const label = who.user ? 'signed in' : 'signed out';
+      await page.goto(`${origin}/api/account/config`); await page.goto(`${origin}/stories/${first}`, { waitUntil: 'networkidle' });
+      await page.goBack({ waitUntil: 'load' }); check(await at(page) === '/api/account/config', `a shared story, ${label}: the Back button of the browser leaves at once`);
+      await page.goto(`${origin}/stories/${first}`, { waitUntil: 'networkidle' }); await page.locator('button.back').click(); await page.locator('.composer').waitFor();
+      check(await at(page) === '/', `a shared story, ${label}: Back leads to the feed`);
+    })),
     // Signed out: asked to sign in, with the right words, and free to leave.
     () => as({}, 390, async function signedOut(page) {
       await page.goto(`${origin}/`, { waitUntil: 'networkidle' });
