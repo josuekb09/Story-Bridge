@@ -8,6 +8,15 @@ const view = post => ({ id: post.id, title: post.title || '', originalLanguage: 
 export function createAnswers({ tables, publicStories, publicPosts, notifier }) {
   const key = storyId => `answer:${storyId}`;
   const quietly = run => async (...args) => { if (!tables) return false; try { return await run(...args); } catch (error) { if (!isNotMigrated(error)) console.warn('answer could not be handled'); return false; } };
+  // The first author is told after the reply to the browser. A story deleted in that moment waits for it,
+  // so that no notification about it is written after the last one was removed.
+  const telling = new Map();
+  const tell = async storyId => {
+    const [row] = await tables.find('story_answers', { story_id: storyId });
+    if (!row) return false;
+    const stories = await publicStories([storyId, row.answers_id]), first = stories.get(row.answers_id), own = stories.get(storyId);
+    return !!first && !!own && notifier.event({ userId: first.owner_user_id, type: 'answer', actorId: own.owner_user_id, storyId: first.id, key: key(storyId) });
+  };
   return {
     // Never stops a story from being saved: answers false when the link could not be kept.
     save: quietly(async (storyId, answersId) => {
@@ -16,13 +25,13 @@ export function createAnswers({ tables, publicStories, publicPosts, notifier }) 
     }),
     // A story has just become public.
     published: quietly(async storyId => {
-      const [row] = await tables.find('story_answers', { story_id: storyId });
-      if (!row) return false;
-      const stories = await publicStories([storyId, row.answers_id]), first = stories.get(row.answers_id), own = stories.get(storyId);
-      return !!first && !!own && notifier.event({ userId: first.owner_user_id, type: 'answer', actorId: own.owner_user_id, storyId: first.id, key: key(storyId) });
+      const work = tell(storyId), done = work.catch(() => {});
+      telling.set(storyId, done);
+      try { return await work; } finally { if (telling.get(storyId) === done) telling.delete(storyId); }
     }),
     // Before a story is deleted: its author no longer answered anyone.
     forget: quietly(async storyId => {
+      await telling.get(storyId);
       const [row] = await tables.find('story_answers', { story_id: storyId }), first = row && (await publicStories([row.answers_id])).get(row.answers_id);
       if (first) await notifier.undo({ userId: first.owner_user_id, key: key(storyId) });
     }),

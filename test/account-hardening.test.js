@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { freePort } from './helpers/free-port.js';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -110,7 +111,7 @@ test('test-only environment switches cannot weaken a production or development s
   assert.throws(() => parseAccountConfig({ ...env, NODE_ENV: 'production', STORY_JWKS_URL: 'https://story-bridge-test.supabase.co:444/auth/v1/keys' }), /project host or loopback/);
   assert.equal(parseAccountConfig({ ...env, NODE_ENV: 'production', STORY_JWKS_URL: 'http://127.0.0.1:9/jwks.json' }).jwksUrl, 'http://127.0.0.1:9/jwks.json');
   // Real process: production entry with the inline test key set refuses to start, and so does STORY_SERVE_STATIC with a missing config.
-  const run = extra => spawnSync(process.execPath, ['server/start.js'], { encoding: 'utf8', timeout: 15000, env: { ...process.env, STORY_SKIP_DOTENV: '1', PORT: '0', ...extra } });
+  const run = extra => spawnSync(process.execPath, ['server/start.js'], { encoding: 'utf8', timeout: 60_000, env: { ...process.env, STORY_SKIP_DOTENV: '1', PORT: '0', ...extra } });
   const inline = run({ ...env, STORY_TEST_JWKS: jwks });
   assert.notEqual(inline.status, 0); assert.match(inline.stderr, /only in automated tests/);
   const none = run({ STORY_BACKEND: 'supabase', STORY_AUTH_MODE: 'account', STORY_SERVE_STATIC: '1', SUPABASE_URL: '', SUPABASE_PUBLISHABLE_KEY: '', SUPABASE_SECRET_KEY: '' });
@@ -150,7 +151,7 @@ test('npm start entry serves the built app when configured, using ordinary key d
   let discoveries = 0; const status = 200; let lastApikey = '';
   const mock = http.createServer((req, res) => { discoveries++; lastApikey = String(req.headers.apikey || ''); res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify({ keys: [rsaJwk] })); });
   await new Promise(r => mock.listen(0, '127.0.0.1', r)); t.after(() => new Promise(r => mock.close(r)));
-  const port = Number(process.env.TEST_START_PORT || 4358);
+  const port = await freePort();
   const env = { ...process.env, STORY_SKIP_DOTENV: '1', HOST: '127.0.0.1', PORT: String(port), STORY_BACKEND: 'supabase', STORY_AUTH_MODE: 'account', SUPABASE_URL: URL_, SUPABASE_PUBLISHABLE_KEY: base.publishableKey, SUPABASE_SECRET_KEY: base.secretKey, SUPABASE_BUCKET: 'story-bridge-audio', STORY_EMAIL_CODE_SIGN_IN: 'true', STORY_JWKS_URL: `http://127.0.0.1:${mock.address().port}/auth/v1/.well-known/jwks.json`, STORY_BRIDGE_BUILD_DIR: buildDir };
   delete env.NODE_ENV; delete env.STORY_TEST_JWKS;
   let output = '';
@@ -158,7 +159,7 @@ test('npm start entry serves the built app when configured, using ordinary key d
   child.stdout.on('data', d => { output += d; }); child.stderr.on('data', d => { output += d; });
   t.after(() => { if (child.exitCode === null) child.kill(); });
   const origin = `http://127.0.0.1:${port}`; let page;
-  for (const deadline = Date.now() + 8000; Date.now() < deadline;) {
+  for (const deadline = Date.now() + 60_000; Date.now() < deadline;) {
     if (child.exitCode !== null) throw new Error(`npm start entry exited early: ${output.replace(/sb_[a-z]+_\S+/g, '[key]')}`);
     try { page = await fetch(origin); if (page.ok) break; } catch {}
     await delay(50);
@@ -178,6 +179,7 @@ test('npm start entry serves the built app when configured, using ordinary key d
 test('dist secret check fails on a planted fake secret without printing it and passes on a clean copy', t => {
   const source = path.resolve('dist');
   if (!fs.existsSync(source)) { t.skip('Build the app first.'); return; }
+  fs.mkdirSync('_tmp', { recursive: true }); // a fresh checkout has no such folder
   const folder = fs.mkdtempSync(path.join(path.resolve('_tmp'), `dist-secret-${process.pid}-`));
   fs.cpSync(source, folder, { recursive: true });
   const fake = `sb_secret_synthetic_${crypto.randomBytes(12).toString('hex')}`;

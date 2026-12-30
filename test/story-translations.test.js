@@ -236,6 +236,7 @@ test('the file store keeps the same tables and deletes them with the story', asy
 });
 
 test('the file store can save while other requests are reading', async t => {
+  fs.mkdirSync('.test-data', { recursive: true });
   const directory = fs.mkdtempSync(path.join('.test-data', 'store-race-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const store = createFileAccountStore(directory);

@@ -94,6 +94,7 @@ test('account config fails closed and production never silently selects file sto
 });
 
 test('local environment loader reads placeholders and preserves process overrides', async()=>{
+  fs.mkdirSync(path.join(process.cwd(),'_tmp'),{recursive:true}); // a fresh checkout has no such folder
   const folder=fs.mkdtempSync(path.join(process.cwd(),'_tmp',`env-loader-${process.pid}-`));
   const file=path.join(folder,'fixture.env');fs.writeFileSync(file,'STORY_TEST_LOADER_A="synthetic-value"\nSTORY_TEST_LOADER_B=from-file\n');
   const priorSkip=process.env.STORY_SKIP_DOTENV;process.env.STORY_SKIP_DOTENV='1';
