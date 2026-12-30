@@ -20,7 +20,7 @@ test('audience summaries distinguish actual visibility from a first post awaitin
   const pending = { visibility:'private', requestedVisibility:'public', access:'Community only', moderationStatus:'pending_review' };
   assert.equal(audienceLine(pending, translate(en)), 'Who can see this: Only me (until a moderator approves it as Members only)');
   assert.equal(audienceLine({ visibility:'private' }, translate(en)), 'Who can see this: Only me');
-  assert.equal(audienceLine({ visibility:'public', access:'Public' }, translate(fr)), 'Qui peut voir cette histoire : Public');
+  assert.equal(audienceLine({ visibility:'public', access:'Public' }, translate(fr)), 'Qui peut voir cette histoire\u00a0: Public');
 });
 
 test('nothing in the feed can be wider than the page, and the footer clears the bar at the bottom', () => {
