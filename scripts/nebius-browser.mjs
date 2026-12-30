@@ -252,7 +252,10 @@ async function react(width, language) {
   const cards = await page.locator('article.post').count();
   check(cards > 1 && batches.length <= 2 + (page.steps || 0) && batches.every(url => url.split(',').length > 1), `${tag}: a feed page asks for its counts together`); // once more when the sign-in is known
   check(await thanks.getAttribute('aria-pressed') === 'false' && /1$/.test(await thanks.innerText()), `${tag}: the count is shown and nothing is selected`);
-  check((await Promise.all([thanks, learned, culture].map(button => button.boundingBox()))).every(box => box.height >= 44 && box.x >= 0 && box.x + box.width <= width), `${tag}: every button is visible and big enough for a thumb`);
+  // The menu slides in: while it moves, the browser can answer 43.999996 px for a button of 44.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(item => item.effect.getComputedTiming().iterations !== Infinity).map(item => item.finished.catch(() => {}))));
+  const sizes = await Promise.all([thanks, learned, culture].map(button => button.boundingBox())), fits = sizes.every(box => box.height >= 43.9 && box.x >= 0 && box.x + box.width <= width);
+  check(fits, `${tag}: every button is visible and big enough for a thumb${fits ? '' : ` ${JSON.stringify(sizes)}`}`);
   // The first reaction: the person is told that their name will be shown, and nothing is saved before they agree.
   const fr = language === 'fr', like = card.getByRole('button', { name: fr ? /^J'aime/ : /^Like/ }), agree = card.getByRole('button', { name: fr ? "D'accord, réagir" : 'OK, react' });
   check((await card.locator('.reactions button').first().innerText()).includes(fr ? "J'aime" : 'Like'), `${tag}: Like is the first button`);
