@@ -109,6 +109,22 @@ async function flows(browser, site) {
       await page.getByRole('button', { name: 'Sign in to comment' }).click(); await page.locator('.account-card').waitFor();
       check(/comment/i.test(await page.locator('.signin-reason').innerText()), 'the same words from the page of a story');
     }),
+    // The home page of a visitor: a small photo with the name of the site's idea, then the stories. A member has the stories only.
+    ...[[360, 640], [390, 844], [1440, 900]].flatMap(([width, height]) => ['en', 'fr', 'sw'].map(language => () => as({ language }, width, async function hero(page) {
+      await page.setViewportSize({ width, height }); await page.goto(`${origin}/`, { waitUntil: 'networkidle' });
+      const box = await page.locator('.home-hero').evaluate(item => ({ height: item.offsetHeight, loaded: item.querySelector('img').naturalWidth, languages: item.querySelectorAll('.home-languages li').length, links: item.querySelectorAll('.home-hero-credit a').length, buttons: item.querySelectorAll('.home-actions>*').length }));
+      check(box.height <= (width < 768 ? height * .6 : 520) && box.loaded > 0 && box.languages > 30 && box.links === 2 && box.buttons === 2, `the hero is small and complete at ${width}x${height} in ${language}: ${JSON.stringify(box)}`);
+    }))),
+    () => as({ user: 'reader-one' }, 390, async function memberHome(page) {
+      let seen = false; await page.exposeFunction('sawHero', () => { seen = true; });
+      await page.addInitScript(() => new MutationObserver(() => { if (document.querySelector('.home-hero')) window.sawHero(); }).observe(document, { childList: true, subtree: true }));
+      await page.goto(`${origin}/`, { waitUntil: 'networkidle' }); await card(page).waitFor();
+      check(!seen, 'a member goes straight to the stories: the hero never shows, not even for a moment');
+      const frames = await page.locator('.post-photo .post-image-frame').evaluateAll(all => all.map(item => [Math.round(item.offsetWidth / item.offsetHeight * 100), getComputedStyle(item.querySelector('img')).objectFit, item.querySelector('img').alt !== '' && item.querySelector('img').hasAttribute('width')].join()));
+      check(frames.length > 0 && frames.every(frame => frame === '133,cover,true'), `every photo of the feed fills a 4:3 window: ${frames.join(' ')}`);
+      await page.locator('.post-photo').first().click(); const whole = page.locator('.story-detail-post-image img').first(); await whole.waitFor();
+      check(await whole.evaluate(item => getComputedStyle(item).objectFit) === 'contain', 'a tap on it opens the story with the whole photo');
+    }),
     // The feed.
     () => as({}, 390, async function feed(page) {
       await page.goto(`${origin}/discover`, { waitUntil: 'networkidle' });

@@ -4,7 +4,7 @@ export function getPostImagePresentation(variant, image = {}) {
   const height = image.height || 480;
 
   return {
-    aspectRatio: smallThumbnail ? '1 / 1' : `${width} / ${height}`,
+    aspectRatio: smallThumbnail ? '1 / 1' : variant === 'card' ? '4 / 3' : `${width} / ${height}`,
     showLoadingLabel: !smallThumbnail,
     showUnavailableText: !smallThumbnail,
   };

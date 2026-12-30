@@ -23,6 +23,14 @@ test('full and feed images retain photo dimensions and their loading labels', ()
   });
 });
 
+test('a card shows every photo in the same 4:3 window, cut to fill it; the story shows it whole', () => {
+  for (const image of [{ width: 900, height: 1600 }, { width: 1600, height: 900 }, {}]) assert.equal(getPostImagePresentation('card', image).aspectRatio, '4 / 3');
+  const read = file => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+  assert.match(read('components/StoryCard.jsx'), /className="post-photo" href=\{address\}[\s\S]{0,60}<PostImage variant="card"/);
+  assert.match(read('styles/components/feed.css'), /\.post-photo \.post-image-content\{object-fit:cover\}/);
+  assert.match(read('styles/components/post-media.css'), /\.post-image-content\{[^}]*object-fit:contain\}/);
+});
+
 test('completed cached post images leave the loading state', () => {
   assert.equal(isPostImageLoaded({ complete: true, naturalWidth: 640 }), true);
   assert.equal(isPostImageLoaded({ complete: false, naturalWidth: 640 }), false);

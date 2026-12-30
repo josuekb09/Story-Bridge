@@ -18,6 +18,8 @@
   --scrim:rgb(15 31 25 / .5);
   --photo-shade:linear-gradient(180deg,rgb(15 31 25 / 0) 35%,rgb(15 31 25 / .86) 100%);
 
+  --hero-shade:linear-gradient(180deg,rgb(15 31 25 / 0) 0,rgb(15 31 25 / .64) 56px,rgb(15 31 25 / .88) 100%); /* behind the words only: the top of the photo stays clear */
+
   /* Space: steps of 8, with 4 and 12 for the inside of small things. */
   --s-half:4px; --s1:8px; --s1h:12px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
 

@@ -34,7 +34,7 @@ try {
   await shot('01-home-fr-mobile');
 
   started = Date.now();
-  if (!await page.locator('.home-intro').isVisible()) failures.push('the home page does not say what the site is');
+  if (!await page.locator('.home-hero').isVisible()) failures.push('the home page does not say what the site is');
   await tap(page.locator('.app-mobile-nav button').nth(1)); // Discover
   await page.locator('.post:not(.skeleton)').first().waitFor({ timeout: 30_000 });
   timings.discoverPostsMs = Date.now() - started;

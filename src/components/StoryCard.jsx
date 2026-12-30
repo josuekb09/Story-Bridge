@@ -1,3 +1,4 @@
+import { say } from '../lib/say.js';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import AppIcon from './AppIcon.jsx';
 import AuthorAvatar, { authorName } from './AuthorAvatar.jsx';
@@ -35,7 +36,7 @@ export default function StoryCard({ story, social, reactions, onComment, priorit
   return <article className="post" aria-labelledby={id}>
     <header className="post-head">
       <AuthorAvatar className="post-avatar" story={story}/>
-      <div className="post-who"><b dir="auto">{authorName(story)}</b><span>{[story.originalLanguage, timeAgo(story.createdAt, lang), story.trustLabel && story.trustLabel !== USUAL_LABEL && story.trustLabel].filter(Boolean).join(' · ')}</span></div>
+      <div className="post-who"><b dir="auto">{authorName(story)}</b><span>{[story.originalLanguage, timeAgo(story.createdAt, lang), story.trustLabel && story.trustLabel !== USUAL_LABEL && say(story.trustLabel)].filter(Boolean).join(' · ')}</span></div>
       <ReportPostAction postId={story.id} signedIn={social.signedIn} isAuthor={social.isMine(story.id)} onSignIn={social.reportSignIn} onReported={social.reported}/>
     </header>
     <h2 id={id} className="post-title" dir="auto"><a href={address} onClick={open}>{storyTitle(story)}</a></h2>
@@ -48,7 +49,7 @@ export default function StoryCard({ story, social, reactions, onComment, priorit
       {shouldShowMachineTranslation(story, lang, story.translation) && <ReadInMyLanguage story={story} field="translation" className="is-compact"/>}
     </div>}
     {images.length > 0 && <a className="post-photo" href={address} tabIndex={-1} onClick={open}>
-      <PostImage image={images[0]} story={story} priority={priority} sizes="(max-width: 700px) 100vw, 640px"/>
+      <PostImage variant="card" image={images[0]} story={story} priority={priority} sizes="(max-width: 700px) 100vw, 640px"/>
       {images.length > 1 && <span className="post-photo-count"><AppIcon name="images"/>{t('ui.photos').replace('{count}', String(images.length))}</span>}
     </a>}
     {story.audio && (listening ? <Suspense fallback={<p className="muted">{t('visit.recordingLoading')}</p>}><AudioPlayer story={story}/></Suspense> : <button type="button" className="secondary post-listen" onClick={() => setListening(true)}><AppIcon name="audio"/>{t('feed.listen')}</button>)}
