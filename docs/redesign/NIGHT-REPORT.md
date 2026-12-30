@@ -10,8 +10,50 @@ Pictures: [`before/`](before) and [`after/`](after), every page at 360, 390, 768
    requests") and our own server fallback answers 502. The real repair is `NEBIUS_API_KEY` and `AI_PROVIDER=nebius` on Render
    (the subject of PR 16). This branch cannot repair that; it only makes the message honest, with a retry and a link to Google Translate.
 2. **Look at the draft PR** on your phone and on a computer, then decide whether to merge. Merging deploys.
-3. **Translations.** The new words in the 18 beta languages are machine drafts. A speaker should read them.
-4. The questions at the end.
+3. **Translations.** French and Swahili are complete, as drafts for you to proofread: [`TO-REVIEW.md`](TO-REVIEW.md) says where and what to read
+   first. The 17 other beta languages have machine drafts for the short words only.
+
+## Fixes of 30 December, after your review
+
+| You asked | Done |
+| --- | --- |
+| Saved stories stay on the device | The Saved page says "Saved on this device. Nobody else can see them." No table |
+| No bio | Nothing added |
+| Home for visitors | Table Mountain photo with its credit, the line, Join and How it works, and 35 languages in their own scripts. 323 px high on a 360x640 phone (50%), 402 px on 390x844 (48%), 403 px on a computer. Members go straight to the feed |
+| Feed photos | One 4:3 window, filled (`object-fit: cover`). A tap opens the story with the whole photo. Alt text, width and height kept |
+| My workspace | In the profile menu only. It keeps the drafts to continue and the private and withdrawn stories; the name, the public count and the links that repeated Profile are gone |
+| French and Swahili | 857 long texts in each language, 438 short texts added in Swahili, and the 30 questions for an elder in Swahili. A test refuses a new sentence without both. 21 pages opened in each language: no English left except what people wrote |
+| Beta languages | "(beta)" on all 18 in the menu, Swahili included until you have read it. The changed keys of the 17 others are listed in TO-REVIEW.md |
+| Read in | Not touched |
+
+The French and Swahili legal pages open with a line that says the English text applies if they differ. The English legal text did not change,
+except that the terms now say the date is at the top of the page, where it is.
+
+### Tests that failed now and then
+
+| Test | Why | Repair |
+| --- | --- | --- |
+| "dist secret check fails on a planted fake secret" and "local environment loader reads placeholders" | **Very likely the two you saw.** They write in `_tmp`, which only a later test creates. In a fresh folder they fail, and the next run passes. Reproduced | Each makes its folder. "the file store can save while other requests are reading" had the same weakness |
+| "an answer is linked on both stories" (file store) | A real race in the site: the first author is told just after the reply, so deleting the answer in that instant left a notification about a story that is gone | `server/answers.js`: deleting waits for it. New test |
+| "npm start entry serves the built app" and "isolated static server" | Fixed ports (4358, 4348) and 5 to 8 seconds to start, too short on a busy computer | A free port each time, 60 seconds |
+| "a slow database is cut off by the feed deadline" and the waits for a notification | Never seen failing, but limits of 1 and 2 seconds | Longer limits. A test that passes is not slower |
+| Browser: "Account screens" | A real fault: after "leave and discard", the automatic draft came back if half a second had passed | Leaving now removes that draft |
+| Browser, on GitHub: "every button is visible and big enough for a thumb" | Measured while the menu slides in, a 44 px button can answer 43.999996 | The check waits for the end of the movement |
+
+Result: `npm test` five times in a row from a fresh folder: 352 tests, **351 pass, 0 fail, 1 skipped, each time**. Also green: build,
+`check:dist-secrets`, 57 steps of `test:browser`, 338 of `nebius-browser`, 59 groups of `test:social` (every page at ten widths, and the hero in three
+languages), 232 buttons with 0 problems, 48 page loads of the smoke check, the French new visitor, and the check on GitHub.
+
+Steps changed in the browser scripts because the page changed: My workspace (title, counts, no "Create a story" button, the name is checked in the
+menu instead) and two French labels. In the unit tests: Swahili no longer falls back to English, and two French texts have a no-break space.
+
+### Still open
+
+- Proofreading by you: French, Swahili. By speakers: the 17 others.
+- The home page of a visitor shows its largest element later than last night's version: 4360 ms instead of 3812 ms in the slow phone test, because the photo is back
+  (122 KB). The target is 2500 ms. The ribbon uses the fonts of the device, so it downloads none.
+- The French line of the hero says "ta culture" while the rest of the site says "vous". It was so before; your choice.
+- No test with a real phone or a real screen reader.
 
 ## Phase 0: safety
 
@@ -177,13 +219,8 @@ of it is React. LCP is still above the 2.5 s target. Home and Cultures are not f
   The check that the brand is above "Publish again" applies on phones only, since the menu is at the side on a computer.
 - `scripts/capture-product-screens.mjs` was replaced by `page-shots.mjs`.
 
-Two unit tests failed once each when the computer was short of memory, and passed alone and in the last full run: "an answer is linked on
-both stories" (file store) and "npm start entry serves the built app".
+Two unit tests failed once each that night. Their causes are now known and repaired: see the fixes of 30 December.
 
-## Questions for you
+## Questions
 
-1. Should saved stories follow a member to every device? That needs one table (a migration).
-2. Do you want a bio on profiles? That also needs a column, and moderation.
-3. The first-visit explainer became two lines on home and the page `/start`. Is that enough?
-4. "My workspace" repeats My stories and Profile. Keep it?
-5. Who can review the English pages listed above in French, and the 18 beta languages?
+All five were answered on 30 December: see the fixes at the top.
