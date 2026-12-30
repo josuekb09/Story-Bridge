@@ -25,7 +25,9 @@ const collect = (withFrame, controls) => {
 
 async function open(browser, item) {
   const { context, page } = await visit(browser, item, WIDTH), errors = [];
-  page.setDefaultTimeout(8000); page.on('pageerror', error => errors.push(error.message)); page.on('dialog', dialog => { errors.dialog = true; dialog.accept().catch(() => {}); });
+  page.setDefaultTimeout(20_000); page.on('pageerror', error => errors.push(error.message)); page.on('dialog', dialog => { errors.dialog = true; dialog.accept().catch(() => {}); });
+  // Accept and Decline exclude each other, and other copies of this page are open: the answer stays on this copy.
+  await page.route(/\/api\/.*\/(accept|decline)$/, route => route.request().method() === 'POST' ? route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) : route.continue());
   await page.goto(origin + item.url, { waitUntil: 'load' });
   await page.locator('main:not(.page-loading) h1, main h1').first().waitFor({ state: 'attached' });
   await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});

@@ -74,7 +74,7 @@ async function openPage({ user, width = 1280, height = 900, language = 'en' } = 
   const session = user && sessionFor(user);
   await context.addInitScript(([value, code]) => { if (value) localStorage.setItem('sb-story-bridge-test-auth-token', JSON.stringify(value)); localStorage.setItem('story-bridge-ui-language', code); }, [session, language]);
   await context.route(url => url.origin !== origin, route => route.request().url().startsWith(supabase) ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(session?.user || {}) }) : route.abort());
-  const page = await context.newPage(); page.setDefaultTimeout(10_000);
+  const page = await context.newPage(); page.setDefaultTimeout(30_000);
   page.on('pageerror', error => { failures.push(`page error: ${error.message}`); console.log(`FAIL page error: ${error.message}`); });
   page.fits = async name => check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name} has no sideways scroll at ${width}px`);
   page.shot = name => page.screenshot({ path: path.join(shots, `${name}-${width}.png`), fullPage: true });

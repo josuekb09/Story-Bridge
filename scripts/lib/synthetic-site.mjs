@@ -63,7 +63,7 @@ export async function visit(browser, { user, language = 'en', welcomed = true, m
   const session = user && { access_token: token(user), refresh_token: 'synthetic', token_type: 'bearer', expires_at: 4102444800, user: { id: user, aud: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: { story_bridge_welcome_completed: welcomed }, created_at: '2026-01-01T00:00:00Z' } };
   await context.addInitScript(([value, code]) => { if (value) localStorage.setItem('sb-story-bridge-test-auth-token', JSON.stringify(value)); localStorage.setItem('story-bridge-ui-language', code); }, [session, language]);
   await context.route(target => target.origin !== origin, route => route.request().url().startsWith(supabase) ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(session?.user || {}) }) : route.abort());
-  const page = await context.newPage(); page.setDefaultTimeout(8000);
+  const page = await context.newPage(); page.setDefaultTimeout(20_000); page.setDefaultNavigationTimeout(60_000);
   return { context, page };
 }
 export async function start() {

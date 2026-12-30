@@ -52,6 +52,8 @@ async function layout(browser, site) {
     page.on('pageerror', error => errors.push(`${item.name}: ${error.message}`));
     try {
       await page.goto(origin + item.url, { waitUntil: 'networkidle' });
+      // On a busy computer the network can be quiet before the page is drawn. A page that never gets there is measured as it is.
+      await page.waitForFunction(() => !document.querySelector('.page-loading,.skeleton') && document.querySelector('main h1'), null, { timeout: 15_000 }).catch(() => {});
       if (item.prepare) await item.prepare(page);
       await page.evaluate(() => document.fonts.ready);
       for (const problem of await page.evaluate(inspect)) { const key = `${item.name}: ${problem}`; wrong.set(key, [...(wrong.get(key) || []), width]); }
