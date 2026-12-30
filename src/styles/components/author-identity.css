@@ -1,23 +1,9 @@
-.author-avatar-image{object-fit:cover}
-.author-avatar-small{display:inline-flex;flex:none;width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--sand,#f2eadb)}
-.author-avatar-small.author-avatar-initials{align-items:center;justify-content:center;background:linear-gradient(135deg,var(--forest,#1f4d3a),var(--moss,#6e8b70));color:var(--gold,#e8b04b);font-family:Fraunces,Georgia,serif;font-weight:800}
-.author-avatar-small.author-avatar-placeholder{padding:5px;object-fit:contain;background:var(--sand,#f2eadb)}
-.culture-story-author{display:flex;align-items:center;gap:8px;flex:0 0 100%;font-size:.9rem;font-weight:600;color:var(--ink-soft)}
-.home-latest-author{display:flex;align-items:center;gap:8px;color:inherit;font-weight:700}
-.story-detail-author{display:inline-flex;align-items:center;gap:8px}
-.story-detail-author-avatar{width:32px;height:32px}
-.story-author-toggle{display:flex;align-items:center;gap:8px;margin-top:12px}
-.share-author{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.share-privacy-options{margin:0 0 12px 42px}
-.share-privacy-options summary{cursor:pointer;color:var(--ink-soft);font-size:.9rem;font-weight:600}
-.share-privacy-options p{margin:8px 0;font-size:.9rem}
-.share-privacy-options .check{margin:0}
-.mine-author-avatar.author-avatar-initials{display:grid;place-items:center;background:linear-gradient(135deg,var(--forest,#1f4d3a),var(--moss,#6e8b70));color:var(--gold,#e8b04b);font-family:Fraunces,Georgia,serif;font-weight:800}
-.mine-author-avatar.author-avatar-placeholder,.post-avatar.author-avatar-placeholder{padding:8px;object-fit:contain;background:var(--sand,#f2eadb)}
-.mine-author-toggle{margin:8px 0 14px;font-size:.9rem}
-.speaker-story-author{display:flex;align-items:center;gap:8px}
-
-.author-avatar-frame{position:relative;overflow:hidden}
-.author-avatar-frame>.author-avatar-initials,.author-avatar-frame>.author-avatar-placeholder{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;margin:0}
-.author-avatar-frame>.author-avatar-image{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .12s ease}
+/* A person's photo, their initials, or the outline of a person when they are not named. */
+.author-avatar-default,.author-avatar-small,.post-avatar,.mine-author-avatar,.storyteller-avatar{display:inline-grid;flex:none;place-items:center;overflow:hidden;border-radius:var(--r-full);background:var(--mist);color:var(--green);font-weight:700}
+.author-avatar-default{width:40px;height:40px}
+.author-avatar-small{width:32px;height:32px;font-size:var(--t-xs)}
+.author-avatar-placeholder .app-icon{width:60%;height:60%}
+.author-avatar-frame{position:relative}
+.author-avatar-frame>.author-avatar-initials,.author-avatar-frame>.author-avatar-placeholder{position:absolute;inset:0;display:grid;width:100%;height:100%}
+.author-avatar-frame>.author-avatar-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--move)}
 .author-avatar-frame>.author-avatar-image.is-loaded{opacity:1}

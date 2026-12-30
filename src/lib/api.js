@@ -1,3 +1,5 @@
+import { say } from './say.js';
+
 const tokenKey = 'story-bridge-owner';
 let accountSessionToken = '';
 
@@ -38,11 +40,13 @@ export async function api(url, options = {}) {
   try { response = await apiResponse(url, options); }
   catch (cause) {
     if (cause?.name === 'AbortError') throw cause;
-    throw Object.assign(Error(friendlyStatusMessage(0)), { status: 0 });
+    throw Object.assign(Error(say(friendlyStatusMessage(0))), { status: 0 });
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    const error = Error(data.error || friendlyStatusMessage(response.status));
+    // The server answers in English: `message` is for the reader, `original` is for code that looks at the words.
+    const original = data.error || friendlyStatusMessage(response.status), error = Error(say(original));
+    error.original = original;
     error.status = response.status;
     error.data = data;
     throw error;

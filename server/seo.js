@@ -47,9 +47,9 @@ const STATIC_PAGES = {
   '/privacy': { title: 'Privacy notice — Story Bridge', description: 'What Story Bridge collects, why, and what you can do about it.' },
 };
 // Routes the app knows; anything else gets HTTP 404 (the app still shows its own "Page not found").
-const APP_ROUTES = new Set([...Object.keys(STATIC_PAGES), '/listen', '/share', '/mine', '/notifications', '/messages', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review']);
+const APP_ROUTES = new Set([...Object.keys(STATIC_PAGES), '/listen', '/share', '/mine', '/saved', '/notifications', '/messages', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review']);
 // /try stays out of search engines while it still shows placeholder passages.
-const NOINDEX = new Set(['/share', '/mine', '/notifications', '/messages', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(ELDER_QUESTIONS_REVIEWED ? [] : ['/ask']), ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
+const NOINDEX = new Set(['/share', '/mine', '/saved', '/notifications', '/messages', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(ELDER_QUESTIONS_REVIEWED ? [] : ['/ask']), ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
 
 export function cultureMeta(id, images = {}) {
   const item = SHOWCASE.find(entry => entry.id === id);
@@ -117,7 +117,8 @@ export function metaForPath(pathname, { findPost = () => null, images = {} } = {
   return { status: 404, meta: { title: 'Page not found — Story Bridge', noindex: true } };
 }
 
-const replaceTag = (html, pattern, replacement) => pattern.test(html) ? html.replace(pattern, replacement) : html;
+// The replacement is a function: in a plain string, "$&" or "$'" in someone's title would copy parts of the page.
+const replaceTag = (html, pattern, replacement) => html.replace(pattern, () => replacement);
 
 export function renderShell(shell, meta = {}) {
   let html = shell;
@@ -152,5 +153,5 @@ export function renderShell(shell, meta = {}) {
   }
   if (meta.noindex) extra.push('<meta name="robots" content="noindex" />');
   if (meta.jsonLd) extra.push(`<script type="application/ld+json">${jsonForHtml(meta.jsonLd)}</script>`);
-  return extra.length ? html.replace('</head>', `${extra.join('')}</head>`) : html;
+  return extra.length ? html.replace('</head>', () => `${extra.join('')}</head>`) : html;
 }

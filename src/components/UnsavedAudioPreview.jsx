@@ -1,3 +1,4 @@
+import { say } from '../lib/say.js';
 import { useEffect, useState } from 'react';
 
 export default function UnsavedAudioPreview({ file, fileKind }) {
@@ -8,5 +9,5 @@ export default function UnsavedAudioPreview({ file, fileKind }) {
     return()=>URL.revokeObjectURL(url);
   },[file]);
   if(!file)return null;
-  return <div className="unsaved-audio-review"><p role="status">{fileKind==='recording'?'Recording captured. Not saved yet.':'Audio file selected. Not saved yet.'}</p><audio aria-label="Preview of unsaved audio" controls src={src||undefined} preload="metadata">Audio playback is unavailable.</audio></div>;
+  return <div className="unsaved-audio-review"><p role="status">{fileKind==='recording'?say('Recording captured. Not saved yet.'):say('Audio file selected. Not saved yet.')}</p><audio aria-label={say('Preview of unsaved audio')} controls src={src||undefined} preload="metadata">{say('Audio playback is unavailable.')}</audio></div>;
 }

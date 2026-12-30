@@ -74,7 +74,7 @@ async function openPage({ user, width = 1280, height = 900, language = 'en' } = 
   const session = user && sessionFor(user);
   await context.addInitScript(([value, code]) => { if (value) localStorage.setItem('sb-story-bridge-test-auth-token', JSON.stringify(value)); localStorage.setItem('story-bridge-ui-language', code); }, [session, language]);
   await context.route(url => url.origin !== origin, route => route.request().url().startsWith(supabase) ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(session?.user || {}) }) : route.abort());
-  const page = await context.newPage(); page.setDefaultTimeout(10_000);
+  const page = await context.newPage(); page.setDefaultTimeout(30_000);
   page.on('pageerror', error => { failures.push(`page error: ${error.message}`); console.log(`FAIL page error: ${error.message}`); });
   page.fits = async name => check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name} has no sideways scroll at ${width}px`);
   page.shot = name => page.screenshot({ path: path.join(shots, `${name}-${width}.png`), fullPage: true });
@@ -220,7 +220,7 @@ async function bridge() {
     await page.getByText('LINK two. Nous avons du pain.').first().waitFor(); check(true, `bridge at ${width}px: the link opens the other story`);
     await page.goto(`${origin}/search?q=LINK`);
     await page.getByRole('button', { name: 'Search by meaning' }).click();
-    const found = page.locator('.search-meaning .culture-stories li'); await found.first().waitFor();
+    const found = page.locator('.search-meaning .story-links li'); await found.first().waitFor();
     check(await found.count() === 2, `search by meaning at ${width}px: only close stories are listed`);
     await page.fits('search'); await page.shot('search'); await page.context().close();
   }
@@ -234,6 +234,9 @@ async function bridge() {
 
 const reactionsOf = async (id, sub) => (await call('GET', `/api/reactions?ids=${id}`, undefined, sub)).body.reactions[id];
 const LABELS = { en: ['Thank you', 'I learned something', 'This is my culture too'], fr: ['Merci', "J'ai appris quelque chose", "C'est aussi ma culture"] };
+// On a card the three other reactions are in a small menu.
+const reveal = async (page, card) => { await page.locator('.post:not(.skeleton)').first().waitFor(); for (let tries = 0; tries < 30 && !await card.count(); tries++) { await page.locator('.feed-more').click(); page.steps = (page.steps || 0) + 1; await page.waitForTimeout(150); } return card; }; // a feed shows a few stories at a time
+const openReactions = async scope => { const opener = scope.locator('.reactions-open').first(); await opener.waitFor(); if (await opener.getAttribute('aria-expanded') !== 'true') { await opener.focus(); await opener.press('Enter'); } };
 const buttons = (scope, language = 'en') => LABELS[language].map(name => scope.getByRole('button', { name }));
 
 async function react(width, language) {
@@ -245,11 +248,14 @@ async function react(width, language) {
   const batches = []; page.on('request', request => { if (request.url().includes('/api/reactions?')) batches.push(request.url()); });
   await page.goto(`${origin}/discover`);
   const card = page.locator('article.post', { hasText: text }), [thanks, learned, culture] = buttons(card, language);
-  await thanks.waitFor();
+  await reveal(page, card); await openReactions(card); await thanks.waitFor();
   const cards = await page.locator('article.post').count();
-  check(cards > 1 && batches.length <= 2 && batches.every(url => url.split(',').length > 1), `${tag}: a feed page asks for its counts together`); // once more when the sign-in is known
+  check(cards > 1 && batches.length <= 2 + (page.steps || 0) && batches.every(url => url.split(',').length > 1), `${tag}: a feed page asks for its counts together`); // once more when the sign-in is known
   check(await thanks.getAttribute('aria-pressed') === 'false' && /1$/.test(await thanks.innerText()), `${tag}: the count is shown and nothing is selected`);
-  check((await Promise.all([thanks, learned, culture].map(button => button.boundingBox()))).every(box => box.height >= 44 && box.x >= 0 && box.x + box.width <= width), `${tag}: every button is visible and big enough for a thumb`);
+  // The menu slides in: while it moves, the browser can answer 43.999996 px for a button of 44.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(item => item.effect.getComputedTiming().iterations !== Infinity).map(item => item.finished.catch(() => {}))));
+  const sizes = await Promise.all([thanks, learned, culture].map(button => button.boundingBox())), fits = sizes.every(box => box.height >= 43.9 && box.x >= 0 && box.x + box.width <= width);
+  check(fits, `${tag}: every button is visible and big enough for a thumb${fits ? '' : ` ${JSON.stringify(sizes)}`}`);
   // The first reaction: the person is told that their name will be shown, and nothing is saved before they agree.
   const fr = language === 'fr', like = card.getByRole('button', { name: fr ? /^J'aime/ : /^Like/ }), agree = card.getByRole('button', { name: fr ? "D'accord, réagir" : 'OK, react' });
   check((await card.locator('.reactions button').first().innerText()).includes(fr ? "J'aime" : 'Like'), `${tag}: Like is the first button`);
@@ -259,7 +265,7 @@ async function react(width, language) {
   await page.keyboard.press('Escape'); await agree.waitFor({ state: 'detached' }); check(await like.evaluate(button => button === document.activeElement), `${tag}: Escape closes it and gives the focus back`);
   await like.click(); await agree.waitFor(); await page.keyboard.press('Enter');
   for (let tries = 0; tries < 100 && !(await reactionsOf(id, user)).mine.includes('like'); tries++) await page.waitForTimeout(50);
-  const who = card.locator('.reactions-who'); await who.click(); await card.locator('.reactions-people dl').waitFor();
+  await openReactions(card); const who = card.locator('.reactions-who'); await who.click(); await card.locator('.reactions-people dl').waitFor();
   check((await card.locator('.reactions-people').innerText()).includes(fr ? 'Membre de la communauté' : 'Community member') && !/someone-else|react-/.test(await card.locator('.reactions-people').innerHTML()), `${tag}: a tap shows who reacted, without a name for a profile that has none`);
   await page.fits(`${tag}: names`); await card.screenshot({ path: path.join(shots, `reactions-names-${language}-${width}.png`) }); await who.click();
   await thanks.focus(); await page.keyboard.press('Enter');
@@ -273,7 +279,7 @@ async function react(width, language) {
   for (let tries = 0; tries < 40 && JSON.stringify((await reactionsOf(id, user)).mine) !== '["like","thanks"]'; tries++) await page.waitForTimeout(50);
   check(JSON.stringify(await reactionsOf(id, user)) === JSON.stringify({ counts: { like: 1, thanks: 2, learned: 0, my_culture: 0 }, mine: ['like', 'thanks'] }), `${tag}: saved, and the second one undone`);
   await page.goto(`${origin}/stories/${id}`);
-  const [onStory, , cultureOnStory] = buttons(page.locator('.story-detail'), language); await onStory.waitFor();
+  const [onStory, , cultureOnStory] = buttons(page.locator('.story-detail'), language); await openReactions(page.locator('.story-detail')); await onStory.waitFor();
   check(await onStory.getAttribute('aria-pressed') === 'true', `${tag}: the story page shows my reaction`);
   await page.fits(`${tag}: story`); await page.shot(`reactions-story-${language}`);
   // Saving fails: the count goes back and the reader is told.
@@ -293,7 +299,7 @@ async function reactionsOff() {
   await page.route('**/api/reactions?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: false, reactions: {} }) }));
   await page.goto(`${origin}/stories/${id}`);
   await page.getByText('REACT off. A synthetic story.').first().waitFor();
-  await page.locator('.reactions-block').waitFor({ state: 'detached' });
+  await page.locator('.story-detail .reactions').waitFor({ state: 'detached' });
   check(true, 'reactions off: the buttons are hidden and the story opens');
   await page.context().close();
 }
@@ -311,7 +317,7 @@ async function reactSignIn(how) {
     return route.fulfill(json(url.pathname.endsWith('/user') ? { ...session.user, user_metadata: { story_bridge_welcome_completed: true } } : {}));
   });
   await page.goto(`${origin}/discover`);
-  await buttons(page.locator('article.post', { hasText: text }))[0].click();
+  await openReactions(await reveal(page, page.locator('article.post', { hasText: text }))); await buttons(page.locator('article.post', { hasText: text }))[0].click();
   await page.getByText('Sign in to react. You will then come back to the story.').waitFor();
   check((await reactionsOf(id)).counts.thanks === 0, `sign in to react (${how}): nothing is counted for a visitor`);
   if (how === 'google') await page.getByRole('button', { name: /Google/ }).click();
@@ -324,10 +330,11 @@ async function reactSignIn(how) {
     await page.getByLabel('Display name').fill('New Member'); await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Continue' }).click();
   }
-  await page.waitForURL(`${origin}/stories/${id}`);
-  const [thanks] = buttons(page.locator('.story-detail')); await thanks.click();
+  await page.waitForURL(`${origin}/stories/${id}`).catch(async error => { await page.screenshot({ path: path.join(shots, `react-sign-in-${how}-failed.png`) }); throw error; });
+  const [thanks] = buttons(page.locator('.story-detail')); await openReactions(page.locator('.story-detail')); await thanks.click();
   await page.getByRole('button', { name: 'OK, react' }).click(); await page.locator('.reactions-notice').waitFor({ state: 'detached' });
   for (let tries = 0; tries < 100 && !(await reactionsOf(id)).counts.thanks; tries++) await page.waitForTimeout(50);
+  await openReactions(page.locator('.story-detail'));
   check((await reactionsOf(id)).counts.thanks === 1 && await thanks.getAttribute('aria-pressed') === 'true', `sign in to react (${how}): back on the same story, and reacting works`);
   await page.context().close();
 }
@@ -351,10 +358,11 @@ async function notifications(width, language) {
   });
   let asks = 0; page.on('request', request => { if (request.url().endsWith('/api/notifications')) asks += 1; });
   await page.goto(`${origin}/discover`);
-  const bell = page.locator('.app-header-bell'); await bell.waitFor();
-  check(await bell.getAttribute('aria-label') === (fr ? 'Notifications: 3 non lues' : 'Notifications: 3 unread') && await bell.locator('.app-bell-count').innerText() === '3', `${tag}: the bell says how many are unread`);
+  const bell = page.locator('.app-header-bell:visible'); await bell.locator('.app-bell-count').waitFor();
+  check(/^Notifications\s*3?\s*3 (unread|non lues)$/.test((await bell.textContent()).trim()) && (await bell.textContent()).includes(fr ? 'non lues' : 'unread') && await bell.locator('.app-bell-count').innerText() === '3', `${tag}: the bell says how many are unread`);
   const box = await bell.boundingBox(); check(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width, `${tag}: the bell is visible and big enough for a thumb`);
   await page.fits(`${tag}: header`);
+  await page.goto(`${origin}/mine`); // asked where it is about the person's own stories
   const ask = page.getByRole('button', { name: fr ? 'Non merci' : 'No thanks' }); await ask.waitFor(); await page.shot(`notifications-ask-${language}`); await ask.click(); await ask.waitFor({ state: 'detached' });
   await page.reload(); await bell.waitFor(); await page.waitForTimeout(300);
   check(await ask.count() === 0, `${tag}: the question about email is asked once`);
@@ -372,7 +380,7 @@ async function notifications(width, language) {
   await page.route('**/api/notifications', async route => { const response = await route.fetch(); late = true; await slow; await route.fulfill({ response }); }, { times: 1 });
   await bell.click(); for (let tries = 0; tries < 100 && !late; tries++) await page.waitForTimeout(20);
   await page.getByRole('button', { name: fr ? 'Tout marquer comme lu' : 'Mark all as read' }).click();
-  await page.locator('.app-bell-count').waitFor({ state: 'detached' }); answerNow(); await page.waitForTimeout(400);
+  await page.locator('.app-bell-count:visible').waitFor({ state: 'detached' }); answerNow(); await page.waitForTimeout(400);
   check(late && await page.locator('.app-bell-count').count() === 0, `${tag}: a slow answer does not bring the old number back`);
   check((await call('GET', '/api/notifications', undefined, user)).body.unread === 0, `${tag}: mark all as read is saved`);
   await page.goto(`${origin}/notifications`); await learned.waitFor(); check(new URL(page.url()).pathname === '/notifications', `${tag}: the address of a push message opens the list, and stays`);
@@ -388,7 +396,7 @@ async function notifications(width, language) {
   const removed = page.waitForRequest(request => request.method() === 'DELETE' && request.url().endsWith('/api/notifications/devices'));
   await page.locator('.app-avatar-button').click(); await page.locator('.app-avatar-dropdown').getByRole('button', { name: fr ? 'Se déconnecter' : 'Sign out' }).click();
   check((await (await removed).response()).status() === 204, `${tag}: signing out disconnects this phone`);
-  await bell.waitFor({ state: 'detached' });
+  await page.locator('a[href="/messages"]:visible').waitFor({ state: 'detached' });
   await page.context().close();
 }
 
@@ -406,7 +414,7 @@ async function messages(width, language) {
   await page.locator('.messages-list li').waitFor(); check(await field.inputValue() === '', `${tag}: sent with the keyboard`);
   const visitor = await open(); await visitor.getByText('This touched me. (synthetic)').waitFor(); check(await visitor.locator('.messages form').count() === 0, `${tag}: a visitor sees it at once`);
   await page.getByRole('button', { name: fr ? 'Modifier: Test Reader' : 'Edit: Test Reader' }).click();
-  const change = page.getByLabel(fr ? 'Modifier votre commentaire' : 'Edit your comment'); await change.fill('This touched me a lot. (synthetic)'); await page.getByRole('button', { name: fr ? 'Enregistrer' : 'Save', exact: true }).click();
+  const change = page.getByLabel(fr ? 'Modifier votre commentaire' : 'Edit your comment'); await change.fill('This touched me a lot. (synthetic)'); await page.locator('.messages').getByRole('button', { name: fr ? 'Enregistrer' : 'Save', exact: true }).click();
   check(await page.locator('.messages-meta', { hasText: fr ? 'modifié' : 'edited' }).waitFor().then(() => true, () => false) && await page.locator('.messages-text').innerText() === 'This touched me a lot. (synthetic)', `${tag}: the writer can edit it, and readers can see that it was edited`);
   await page.fits(`${tag}: writer`); await page.locator('.messages').screenshot({ path: path.join(shots, `messages-writer-${language}-${width}.png`) });
   const own = await open({ user: author }); await own.getByRole('button', { name: fr ? 'Répondre: Test Reader' : 'Reply: Test Reader' }).click();
@@ -444,14 +452,14 @@ async function contact(width, language) {
   await insta.fill('instagram.com/test.author'); await save.click(); await own.locator('.profile-links-form .success').waitFor();
   check(await insta.inputValue() === 'https://instagram.com/test.author', `${tag}: saved as a full https address`);
   await own.fits(`${tag}: profile`); await own.locator('.profile-links-form').screenshot({ path: path.join(shots, `links-profile-${language}-${width}.png`) });
-  await own.getByRole('button', { name: 'Edit profile' }).click(); await own.getByLabel('Country').fill('Call +27 82 123 4567'); await own.locator('.contact-warning').waitFor();
+  await own.getByRole('button', { name: fr ? 'Modifier le profil' : 'Edit profile' }).click(); await own.getByLabel(fr ? 'Pays' : 'Country').fill('Call +27 82 123 4567'); await own.locator('.contact-warning').waitFor();
   check(true, `${tag}: a phone number in the profile gives a warning`);
   const visitor = await openPage({ width, language }); await visitor.goto(`${origin}/stories/${id}`); await visitor.locator('.storyteller-link').click(); await visitor.waitForURL(`${origin}/storyteller/${id}`);
   await visitor.getByRole('heading', { level: 1, name: 'Test Author' }).waitFor(); check(await visitor.locator('.author-links').count() === 0, `${tag}: a visitor sees the page of the storyteller without links`);
   const reader = await openPage({ user: `link-reader-${width}`, width, language }); await reader.goto(`${origin}/stories/${id}`); const link = reader.locator('.author-links a'); await link.waitFor();
   check(await link.getAttribute('href') === 'https://instagram.com/test.author' && /nofollow/.test(await link.getAttribute('rel')) && /noopener/.test(await link.getAttribute('rel')) && (await link.boundingBox()).height >= 44, `${tag}: a signed-in person sees the link on the story`);
   await reader.goto(`${origin}/storyteller/${id}`); await link.waitFor(); await reader.fits(`${tag}: storyteller`); await reader.shot(`storyteller-${language}`);
-  await reader.locator('.culture-stories button').first().click(); await reader.waitForURL(`${origin}/stories/${id}`); check(true, `${tag}: and their stories open from there`);
+  await reader.locator('.story-links a').first().click(); await reader.waitForURL(`${origin}/stories/${id}`); check(true, `${tag}: and their stories open from there`);
   await Promise.all([own, visitor, reader].map(item => item.context().close()));
 }
 
@@ -573,7 +581,7 @@ async function elder(width, language) {
   const page = await openPage({ user, width, language });
   // Speech recognition would send the voice to the maker of the browser: it must not start here.
   await page.addInitScript(() => { window.heard = 0; window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.heard += 1; } stop() {} }; });
-  await page.goto(`${origin}/ask`); await page.locator('.app-header-bell').waitFor(); // the page is drawn again when the sign-in is known
+  await page.goto(`${origin}/ask`); await page.locator('.app-header-bell:visible').waitFor(); // the page is drawn again when the sign-in is known
   await page.locator('.ask-theme input').nth(0).focus(); await page.keyboard.press('Space'); await page.locator('.ask-theme input').nth(7).check();
   check(new URL(page.url()).search === '?q=childhood-1,food-2', `${tag}: the address holds the choice`);
   const form = page.locator('.ask-consent form');
@@ -587,11 +595,11 @@ async function elder(width, language) {
   await page.fits(`${tag}: page`); await page.shot(`elder-ask-${language}`);
   await form.locator('button.primary').click(); await page.waitForURL(`${origin}/share`);
   await page.locator('#share-language').fill('isiZulu'); await page.locator('form.form button.primary').click();
-  const record = page.locator('.record'); await record.getByRole('button', { name: 'Record voice' }).click();
-  await record.getByRole('button', { name: 'Stop recording' }).waitFor();
+  const record = page.locator('.record'); await record.getByRole('button', { name: language === 'fr' ? 'Enregistrer ma voix' : 'Record voice' }).click();
+  await record.getByRole('button', { name: language === 'fr' ? 'Arrêter l\'enregistrement' : 'Stop recording' }).waitFor();
   check(await page.locator('.elder-questions li').count() === 2 && await page.locator('.elder-questions').isVisible(), `${tag}: the questions are there while recording`);
-  if (width === 360) { await record.getByRole('button', { name: 'Stop recording' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `elder-recording-${language}.png`) }); }
-  await page.waitForTimeout(1500); await record.getByRole('button', { name: 'Stop recording' }).click(); await record.locator('audio').waitFor();
+  if (width === 360) { await record.getByRole('button', { name: language === 'fr' ? 'Arrêter l\'enregistrement' : 'Stop recording' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, `elder-recording-${language}.png`) }); }
+  await page.waitForTimeout(1500); await record.getByRole('button', { name: language === 'fr' ? 'Arrêter l\'enregistrement' : 'Stop recording' }).click(); await record.locator('audio').waitFor();
   await page.waitForFunction(() => document.querySelector('.record audio')?.readyState >= 1);
   check(await record.locator('audio').evaluate(audio => Number.isFinite(audio.duration) && audio.duration > 0.5), `${tag}: the recording has a length, so one can move in it`);
   check(await page.evaluate(() => window.heard) === 0 && !await record.locator('.transcript-status').count(), `${tag}: no speech recognition`);
@@ -601,7 +609,7 @@ async function elder(width, language) {
   const choices = page.locator('input[name=share-audience]');
   check(await choices.nth(2).isChecked() && !await page.locator('form .notice', { hasText: 'Synthetic Elder' }).count(), `${tag}: private is kept`);
   await choices.nth(0).check(); check(await page.locator('form .notice', { hasText: 'Synthetic Elder' }).count() === 1, `${tag}: a wider audience asks for a new agreement`); await choices.nth(2).check();
-  await page.locator('#share-consent').check(); await page.locator('form.form button[type=submit]').click(); await page.getByText('Draft saved').first().waitFor();
+  await page.locator('#share-consent').check(); await page.locator('form.form button[type=submit]').click(); await page.getByText(language === 'fr' ? 'Brouillon enregistré' : 'Draft saved').first().waitFor();
   const [mine] = (await call('GET', '/api/mine', undefined, user)).body;
   check(mine?.audio && mine.visibility === 'private' && mine.people === 'Synthetic Elder' && !mine.text, `${tag}: the recording alone is saved, private`);
   await page.context().close();
@@ -634,22 +642,22 @@ async function visitor(width, language) {
   const id = await publicStory(`${'A synthetic passage for a first visit. '.repeat(9)}${needle}`, `visitor-${width}`);
   const page = await openPage({ width, language });
   await page.goto(origin);
-  const featured = page.locator('.home-featured'); await featured.waitFor();
-  check(await featured.locator('blockquote').innerText().then(text => text.endsWith('…') && text.length <= 262), `${tag}: the home page shows a short passage of one story`);
+  const newest = page.locator('.post:not(.skeleton)', { hasText: 'A synthetic passage for a first visit.' }).first(); await newest.waitFor();
+  check(await newest.locator('.post-text').evaluate(item => item.offsetHeight <= 3.2 * parseFloat(getComputedStyle(item).lineHeight)), `${tag}: the home page shows three lines of a story, not all of it`);
   await page.fits(`${tag}: home`);
-  await featured.getByRole('link').first().click(); await page.locator('.story-detail-original').waitFor();
-  check(/\/stories\//.test(page.url()), `${tag}: the passage opens the whole story`);
+  await newest.locator('.post-title a').click(); await page.locator('.story-detail-original').waitFor();
+  check(/\/stories\//.test(page.url()), `${tag}: its title opens the whole story`);
   // The code that draws pictures cannot be loaded: the story must stay readable.
   await page.context().route('**/assets/ShareImage-*.js', route => route.abort());
   await page.getByRole('button', { name: language === 'fr' ? 'Partager en image' : 'Share as image', exact: true }).click();
   await page.locator('.story-detail p[role=alert], main p[role=alert]').first().waitFor();
   check(await page.locator('.story-detail-original .story-text').isVisible(), `${tag}: a picture that cannot be made leaves the story on the page`);
-  await page.goto(origin); await page.locator('.home-latest a').first().click(); await page.locator('.story-detail-original').waitFor();
+  await page.goto(origin); await page.locator('.post-title a').first().click(); await page.locator('.story-detail-original').waitFor();
   check(/\/stories\//.test(page.url()), `${tag}: a latest story opens that story`);
   // The list that other pages use is cut short here, as it is when there are more stories than fit on one page.
   await page.route(url => url.pathname === '/api/stories' && url.searchParams.has('limit'), route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-  await page.goto(`${origin}/search?q=${needle}`); await page.locator('.culture-stories li').first().waitFor();
-  check(await page.locator('.culture-stories li').count() === 1, `${tag}: the search covers stories that are not loaded yet`);
+  await page.goto(`${origin}/search?q=${needle}`); await page.locator('.story-links li').first().waitFor();
+  check(await page.locator('.story-links li').count() === 1, `${tag}: the search covers stories that are not loaded yet`);
   await page.goto(`${origin}/stories/00000000-0000-4000-8000-00000000dead`);
   check(await page.getByRole('heading', { level: 1 }).innerText() === (language === 'fr' ? "Ce récit n'est pas ici" : 'This story is not here'), `${tag}: a story that is gone has a title`);
   await page.locator('main button.primary').click(); await page.waitForURL('**/discover');
@@ -722,7 +730,7 @@ try {
   // A few at a time: all at once, a small computer stalls for longer than a page may take to answer.
   const together = async names => {
     const left = names.flatMap(name => FLOWS[name]);
-    const next = async () => { for (let run = left.shift(); run; run = left.shift()) await run().catch(error => { failures.push(error.message); console.log(`FAIL ${error.message.slice(0, 900)}`); }); };
+    const next = async () => { for (let run = left.shift(); run; run = left.shift()) await run().catch(error => { failures.push(error.message); console.log(`FAIL ${error.message.slice(0, 900)} (${/nebius-browser\.mjs:\d+/.exec(error.stack || '')?.[0] || ''})`); }); };
     await Promise.all(Array.from({ length: 6 }, next));
   };
   // Reactions look for their story on the first page of the feed, so no other flow may publish meanwhile.

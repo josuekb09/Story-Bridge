@@ -34,10 +34,10 @@ try {
   await shot('01-home-fr-mobile');
 
   started = Date.now();
-  await tap(page.locator('.home-actions .home-btn-gold'));
+  if (!await page.locator('.home-hero').isVisible()) failures.push('the home page does not say what the site is');
+  await tap(page.locator('.app-mobile-nav button').nth(1)); // Discover
   await page.locator('.post:not(.skeleton)').first().waitFor({ timeout: 30_000 });
   timings.discoverPostsMs = Date.now() - started;
-  if (!await page.locator('.first-visit').isVisible()) failures.push('first-visit explainer not shown');
   await shot('02-discover-fr-mobile');
 
   // First post whose "Read in" picker already defaults to French (the post itself is not French).
@@ -65,7 +65,7 @@ try {
 
   await page.evaluate(() => window.scrollTo(0, 0));
   started = Date.now();
-  await tap(page.locator('.composer'));
+  await tap(page.locator('.app-mobile-nav .is-featured')); // Write
   await page.locator('.account-card h2').first().waitFor({ timeout: 20_000 });
   if (!/Bienvenue/.test(await page.locator('.account-card h2').first().innerText())) failures.push('sign-in screen is not in French');
   if (!await page.locator('input[type=email]').count()) console.log('note: email sign-in is not configured on this server');
@@ -84,6 +84,6 @@ if (taps >= MAX_TAPS) failures.push(`${taps} taps, expected fewer than ${MAX_TAP
 // The browser itself reports a translation service that cannot be reached. That is the case the note
 // above allows, so only those lines are left out, and only then.
 const serious = errors.filter(({ text, url }) => !(translationDown && /translate\.googleapis\.com|\/api\/read-translate/.test(`${url} ${text}`)));
-if (serious.length) failures.push(`console errors: ${serious.map(item => item.text).join(' | ').slice(0, 400)}`);
+if (serious.length) failures.push(`console errors: ${serious.map(item => `${item.text} ${item.url}`).join(' | ').slice(0, 400)}`);
 console.log(JSON.stringify({ origin, taps, timings, failures, screenshots: shots }, null, 2));
 process.exit(failures.length ? 1 : 0);

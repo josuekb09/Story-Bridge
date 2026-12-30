@@ -1,0 +1,20 @@
+/* The museum records. Photos keep their own proportions at every width. */
+.app .objects-page,.app .object-detail{width:min(100%,960px)}
+.object-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--s2);margin:var(--s3) 0 var(--s2)}
+.object-filters label{display:grid;gap:var(--s-half);font-weight:600}
+.object-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:var(--s2);align-items:start}
+.object-card{display:grid;gap:var(--s1);min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface)}
+.object-card img,.museum-image img{display:block;width:100%;height:auto;object-fit:contain;background:var(--mist)}
+.object-card>div{display:grid;justify-items:start;gap:var(--s-half);padding:var(--s1h) var(--s2) var(--s2)}
+.object-card h2{font-size:var(--t-l)}
+.object-card p{margin:0}
+.object-meta,.object-region{color:var(--ink-soft)}
+.object-access-badge{padding:2px var(--s1);border-radius:var(--r-full);background:var(--mist);font-size:var(--t-xs);font-weight:600}
+.museum-layout{display:grid;gap:var(--s3);margin:var(--s2) 0}
+.museum-image{margin:0}
+.museum-image img{border-radius:var(--r-m)}
+.museum-image figcaption{margin-top:var(--s1);color:var(--ink-soft);font-size:var(--t-s)}
+.museum-record h2{margin-bottom:var(--s1h)}
+.speaker-stories{margin:var(--s3) 0}
+.speaker-story-author{display:flex;align-items:center;gap:var(--s1)}
+@media(min-width:900px){.museum-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}

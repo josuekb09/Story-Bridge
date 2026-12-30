@@ -1,23 +1,23 @@
-.keep-words{border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:8px 0 16px;background:var(--paper);min-width:0}
-.keep-words h2{margin:0 0 6px;font-size:1.15rem}
-.keep-words-list{list-style:none;margin:12px 0;padding:0;display:grid;gap:12px}
-.keep-words-list li{border-top:1px solid var(--line);padding-top:12px;min-width:0}
-.keep-words-list p{margin:0 0 6px;overflow-wrap:anywhere}
-.keep-words-list label,.keep-words-add label{display:block;margin:0 0 4px}
+.keep-words{border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s2);margin:var(--s1) 0 var(--s2);background:var(--surface);min-width:0}
+.keep-words h2{margin:0 0 var(--s1);font-size:var(--t-l)}
+.keep-words-list{list-style:none;margin:var(--s1h) 0;padding:0;display:grid;gap:var(--s1h)}
+.keep-words-list li{border-top:1px solid var(--line);padding-top:var(--s1h);min-width:0}
+.keep-words-list p{margin:0 0 var(--s1);overflow-wrap:anywhere}
+.keep-words-list label,.keep-words-add label{display:block;margin:0 0 var(--s-half)}
 .keep-words-list textarea,.keep-words-add input{width:100%;box-sizing:border-box}
-.keep-words-add>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.keep-words-add>div{display:flex;flex-wrap:wrap;gap:var(--s1);align-items:center}
 .keep-words-add input{flex:1 1 180px;min-width:0}
-.keep-words button{min-height:44px}
-.open-question{border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin:16px 0;min-width:0}
-.kept-word{display:inline;border:0;background:none;padding:2px 0;margin:0;font:inherit;color:inherit;text-align:inherit;text-decoration:underline;text-decoration-color:var(--clay);text-decoration-thickness:2px;text-underline-offset:4px;cursor:pointer;overflow-wrap:anywhere}
-.kept-word:hover,.kept-word[aria-expanded="true"]{background:var(--sand)}
-.kept-word:focus-visible{outline:3px solid var(--clay);outline-offset:2px;border-radius:4px}
-.kept-note{display:block;margin:8px 0;padding:10px 14px;border-inline-start:4px solid var(--clay);background:var(--paper);color:var(--ink);border-radius:8px;font-family:Inter,system-ui,sans-serif;font-size:.95rem;font-style:normal;font-weight:400;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start}
-.kept-note-text{display:block;margin-bottom:4px}
-.kept-note-by{display:block;color:var(--ink-soft);font-size:.88rem}
-.kept-count{font-size:.92rem}
-.kept-count p{margin:6px 0 0}
-.try-choices{border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin:16px 0;min-width:0}
-.try-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;margin-top:16px}
+.keep-words button{min-height:var(--tap)}
+.open-question{border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s1h) var(--s2);margin:var(--s2) 0;min-width:0}
+.kept-word{display:inline;border:0;background:none;padding:2px 0;margin:0;font:inherit;color:inherit;text-align:inherit;text-decoration:underline;text-decoration-color:var(--sun);text-decoration-thickness:2px;text-underline-offset:4px;cursor:pointer;overflow-wrap:anywhere}
+.kept-word:hover,.kept-word[aria-expanded="true"]{background:var(--mist)}
+.kept-word:focus-visible{outline:3px solid var(--sun);outline-offset:2px;border-radius:var(--r-s)}
+.kept-note{display:block;margin:var(--s1) 0;padding:var(--s1h) var(--s2);border-inline-start:4px solid var(--sun);background:var(--surface);color:var(--ink);border-radius:var(--r-s);font-size:var(--t-s);font-style:normal;font-weight:400;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start}
+.kept-note-text{display:block;margin-bottom:var(--s-half)}
+.kept-note-by{display:block;color:var(--ink-soft);font-size:var(--t-s)}
+.kept-count{font-size:var(--t-s)}
+.kept-count p{margin:var(--s1) 0 0}
+.try-choices{border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s1h) var(--s2);margin:var(--s2) 0;min-width:0}
+.try-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:var(--s2);margin-top:var(--s2)}
 .try-results .panel{margin:0;min-width:0}
-.try-placeholder{border:2px dashed var(--clay)}
+.try-placeholder{border:2px dashed var(--sun)}

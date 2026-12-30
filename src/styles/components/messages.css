@@ -1,30 +1,25 @@
 /* Comments under a story, the choice who may comment, and the list of blocked people in the profile. */
-.messages h2:focus{outline:none}
-.comment-choice{margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;min-width:0}
-.comment-choice legend{padding:0 6px;font-weight:700}
-.comment-choice label.check{display:flex;flex-direction:row;align-items:flex-start;gap:10px;min-height:44px;padding:6px 0}
-.comment-choice input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:var(--forest)}
-.comment-choice span{min-width:0}
-.comment-choice small{display:block;font-weight:400;color:var(--ink-soft)}
-.messages-badge{margin-inline-start:6px;padding:1px 8px;border-radius:999px;background:var(--forest);color:#fff;font-size:.75rem;font-weight:700}
-.messages-replies{margin:12px 0 0;padding-inline-start:12px;border-inline-start:3px solid var(--line)}
-.messages-replies li{padding:10px 12px}
-.messages-list{list-style:none;margin:12px 0;padding:0;display:grid;gap:10px}
-.messages-list li{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
-.messages-list li.is-waiting{background:var(--sand);border-style:dashed;border-color:var(--moss)}
+.messages h2{margin-bottom:var(--s1h)}
+.comment-choice{margin:var(--s1h) 0}
+.messages-badge{margin-inline-start:var(--s-half);padding:2px var(--s1);border-radius:var(--r-full);background:var(--mist);color:var(--green);font-size:var(--t-xs);font-weight:700}
+.messages-list{display:grid;gap:var(--s2);margin:var(--s1h) 0;padding:0;list-style:none}
+.messages-list li{min-width:0}
+.messages-list li.is-waiting{padding:var(--s1h);border:1px dashed var(--line-strong);border-radius:var(--r-s)}
 .messages-list p{margin:0}
-.messages-meta time{color:var(--ink-soft);font-size:.85rem;margin-inline-start:6px}
-.messages-text{margin:4px 0 0!important;overflow-wrap:anywhere;line-height:1.5}
-.messages-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.messages-replies{margin:var(--s1h) 0 0;padding-inline-start:var(--s2);border-inline-start:2px solid var(--line)}
+.messages-meta time{margin-inline-start:var(--s-half);color:var(--ink-soft);font-size:var(--t-s)}
+.messages-text{overflow-wrap:anywhere}
+.messages-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1)}
 .messages-actions:empty{display:none}
-.messages-actions>button{min-height:44px}
-.messages-ask{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.messages-form{display:grid;gap:8px;justify-items:start;margin-top:14px}
+.messages-list .messages-actions>.secondary{padding:0 var(--s1);border:0;background:none;font-size:var(--t-s)}
+.messages-list .messages-actions>.secondary:hover{background:var(--mist)}
+.messages-list>li>.messages-actions>.secondary:first-child{margin-inline-start:calc(-1 * var(--s1))}
+.messages-ask{margin-top:var(--s1);padding:var(--s1h);border-radius:var(--r-s);background:var(--mist)}
+.messages-ask p{margin-bottom:var(--s1)}
+.messages-form{display:grid;justify-items:start;gap:var(--s1);margin-top:var(--s2);padding-top:var(--s2);border-top:1px solid var(--line)}
 .messages-form label{font-weight:600}
-.messages-form textarea{width:100%;min-height:72px}
-.messages-form p{margin:0;font-size:.9rem}
-.messages-over{color:#9c2f1c;font-weight:700}
-.blocked-people{margin:18px 0;padding-top:14px;border-top:1px solid var(--line)}
-.blocked-people h2{margin:0 0 8px;font-size:1.05rem}
-.blocked-people ul{list-style:none;margin:0;padding:0}
-.blocked-people li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;overflow-wrap:anywhere}
+.messages-form p{margin:0;font-size:var(--t-s)}
+.messages-over{color:var(--danger);font-weight:700}
+.blocked-people{margin:var(--s3) 0;padding-top:var(--s2);border-top:1px solid var(--line)}
+.blocked-people ul{margin:0;padding:0;list-style:none}
+.blocked-people li{display:flex;align-items:center;justify-content:space-between;gap:var(--s1h);min-height:52px;overflow-wrap:anywhere}

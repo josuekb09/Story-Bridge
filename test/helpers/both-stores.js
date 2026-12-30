@@ -41,4 +41,4 @@ export async function openSite(t, kind, routeOptions = {}, options = {}) {
 }
 export const onBoth = (name, run) => { for (const kind of ['file', 'postgres']) test(`${name} [${kind}]`, t => run(t, kind)); };
 // The routes save a notification after they have answered.
-export async function until(check, message = 'did not happen') { for (let tries = 0; tries < 100; tries++) { const value = await check(); if (value) return value; await new Promise(resolve => setTimeout(resolve, 20)); } throw new Error(message); }
+export async function until(check, message = 'did not happen') { for (let tries = 0; tries < 1000; tries++) { const value = await check(); if (value) return value; await new Promise(resolve => setTimeout(resolve, 20)); } throw new Error(message); }

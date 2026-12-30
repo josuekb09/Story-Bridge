@@ -392,3 +392,11 @@ Translation, paid per character) or a paid Render instance with a different addr
 Final live check on `347edc2` (GitHub `ci` green): live smoke on 3 screen sizes passed again; one Lighthouse run per route at 2× CPU:
 `/` Performance 92, Accessibility **100**; story 86 / **100**; `/cultures` 88 / 96; Best practices and SEO 100 and CLS 0 on all. The
 `/discover` run crashed on this machine and has no new number (last measured: 93 at 2× CPU, 68 at 4×).
+
+## Social redesign (30 December 2026, branch `night/9-social-redesign`, not merged)
+
+Home is a feed; new logo, colours and fonts; comments in a panel; saved stories on the device. No migration, no new key.
+Everything that was done, measured and left open: [redesign/NIGHT-REPORT.md](redesign/NIGHT-REPORT.md).
+
+Slow 4G, CPU four times slower, median of 3, before → after: home LCP 3768 → 3812 ms, Discover 3812 → 3460, a story 4740 → 4300,
+Cultures 4776 → 4808. Layout shift is 0 on all four. Raw numbers: `docs/redesign/perf-before.json` and `perf-after.json`.

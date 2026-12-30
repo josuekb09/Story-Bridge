@@ -4,6 +4,7 @@ import { useUiLanguage } from '../lib/i18n.js';
 import { cleanMessage, MAX_MESSAGE, messageLength, messageProblem } from '../lib/message-text.js';
 import CommentChoice from './CommentChoice.jsx';
 import ReportPostAction from './ReportPostAction.jsx';
+import { LoadFailed, StorySkeletons } from './StoryList.jsx';
 import '../styles/components/messages.css';
 
 const post = (url, method, body) => api(url, { method, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -30,14 +31,23 @@ function WordsForm({ label, start = '', help = '', button, busy, onSend, onCance
 
 // Comments under a public story, with one level of replies. The author chooses whether they appear at
 // once, wait to be accepted, or are off.
-export default function Messages({ storyId, signedIn, onSignIn, onReported }) {
+// inPanel: over the feed, where waiting and failing must be shown too. startHere: the reader comes back
+// from signing in to comment. onCount hears how many comments can be read.
+export default function Messages({ storyId, signedIn, onSignIn, onReported, inPanel = false, startHere = false, onStarted = () => {}, onCount = () => {} }) {
   const { t, lang } = useUiLanguage();
   const base = `/api/stories/${encodeURIComponent(storyId)}/messages`, id = useId(), title = useRef(null);
   const [data, setData] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [open, setOpen] = useState(null), [wanted, setWanted] = useState(''); // open: { id, what } is the form or question shown under one comment
   const turn = useRef(0);
-  const load = useCallback(async () => { const own = ++turn.current; const answer = await api(base).catch(() => null); if (own === turn.current) setData(answer); }, [base]);
+  const load = useCallback(async () => { const own = ++turn.current; const answer = await api(base).catch(() => null); if (own === turn.current) setData(answer || { available: false, items: [] }); }, [base]);
   useEffect(() => { setData(null); setError(''); setNotice(''); setOpen(null); load(); return () => { turn.current += 1; }; }, [load, signedIn]);
+  const shownCount = data?.available && !data.off ? data.items.filter(item => item.state === 'accepted').length : null;
+  useEffect(() => { if (shownCount !== null) onCount(shownCount); }, [shownCount]); // eslint-disable-line react-hooks/exhaustive-deps
+  const canStart = startHere && !!data?.available;
+  useEffect(() => { if (!canStart) return; title.current?.scrollIntoView({ block: 'start' }); title.current?.focus({ preventScroll: true }); onStarted(); }, [canStart]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (inPanel && !data) return <StorySkeletons count={1}/>;
+  if (inPanel && !data.available) return <LoadFailed onRetry={() => { setData(null); load(); }}/>;
+  if (inPanel && data.off && !data.isAuthor) return <section className="messages"><h2>{t('messages.title')}</h2><p className="muted">{t('messages.closed')}</p></section>;
   if (!data?.available || data.off && !data.isAuthor) return null;
 
   // The button that was pressed may disappear, so the focus goes to the heading.
@@ -80,15 +90,15 @@ export default function Messages({ storyId, signedIn, onSignIn, onReported }) {
     </li>;
   }
 
-  return <section className="panel messages" aria-labelledby={`${id}-title`}>
+  return <section className={inPanel ? 'messages' : 'panel messages'} aria-labelledby={`${id}-title`}>
     <h2 id={`${id}-title`} ref={title} tabIndex={-1}>{t('messages.title')}</h2>
     {data.isAuthor && data.ready && <CommentChoice name={`${id}-mode`} legend={t('messages.modeLabel')} value={wanted || data.mode} disabled={busy} onChange={mode => { setWanted(mode); run(() => post(`/api/stories/${encodeURIComponent(storyId)}/comments`, 'PUT', { mode })).finally(() => setWanted('')); }}/>}
     {waiting && <p>{t('messages.decide')}</p>}
     {!data.off && !data.items.length && <p className="muted">{t(data.isAuthor ? 'messages.noneAuthor' : 'messages.none')}</p>}
-    {data.items.length > 0 && <ul className="messages-list">{data.items.filter(item => !item.parentId).map(comment)}</ul>}
+    {data.items.length > 0 && <ul className="messages-list" aria-live="polite" aria-relevant="additions">{data.items.filter(item => !item.parentId).map(comment)}</ul>}
     {notice && <p className="success" role="status">{t(notice)}</p>}
     {error && <p className="field-error" role="alert">{t(error)}</p>}
     {!data.isAuthor && signedIn && <WordsForm label={t('messages.write')} help={help} button={t('messages.send')} busy={busy} onSend={send('')}/>}
-    {!signedIn && <button type="button" className="secondary" onClick={() => onSignIn(storyId)}>{t('messages.signIn')}</button>}
+    {!signedIn && <button type="button" className="primary" onClick={() => onSignIn(storyId)}>{t('messages.signIn')}</button>}
   </section>;
 }

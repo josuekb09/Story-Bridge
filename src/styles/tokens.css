@@ -1,1 +1,44 @@
-:root{--forest:#1F4D3A;--forest-deep:#163A2B;--moss:#3F7A5C;--ink:#1D2B24;--ink-soft:#4B5A52;--sand:#F4EDE0;--paper:#FBF8F2;--clay:#C4663F;--clay-text:#A8492A;--gold:#E9B44C;--line:#E4DCCB;--radius:16px;--shadow:0 1px 2px rgba(29,43,36,.06),0 8px 24px rgba(29,43,36,.08);font-family:Inter,Arial,sans-serif;color:var(--ink);background:var(--paper);font-synthesis:none;text-rendering:optimizeLegibility}
+/* The one place for colours, sizes, corners, shadows and motion. Every other file uses these names:
+   test/design-system.test.js refuses a colour, a font size or a corner written anywhere else. */
+:root{
+  /* Colours. The contrast of each pair is checked in the same test. */
+  --green:#0B5D45;        /* brand, main buttons, links */
+  --green-deep:#084533;   /* the same, pressed or hovered */
+  --sun:#FFC83D;          /* accent, focus ring, highlights: never text on white */
+  --heart:#D92D4A;        /* likes only */
+  --mist:#EAF4EF;         /* soft backgrounds */
+  --ink:#0F1F19;          /* text */
+  --ink-soft:#485A52;     /* second text */
+  --line:#D5E1DB;         /* hairlines between things */
+  --line-strong:#6B8077;  /* edges of fields: 3:1 on white */
+  --surface:#FFFFFF;
+  --canvas:#F6FAF8;       /* the page behind the white surfaces */
+  --danger:#97291B;       /* errors and deleting */
+  --danger-mist:#FCF1EE;
+  --scrim:rgb(15 31 25 / .5);
+  --photo-shade:linear-gradient(180deg,rgb(15 31 25 / 0) 35%,rgb(15 31 25 / .86) 100%);
+
+  --hero-shade:linear-gradient(180deg,rgb(15 31 25 / 0) 0,rgb(15 31 25 / .64) 56px,rgb(15 31 25 / .88) 100%); /* behind the words only: the top of the photo stays clear */
+
+  /* Space: steps of 8, with 4 and 12 for the inside of small things. */
+  --s-half:4px; --s1:8px; --s1h:12px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+
+  /* Corners */
+  --r-s:8px; --r-m:12px; --r-l:16px; --r-full:999px;
+
+  /* Shadows: resting on the page, and floating over it */
+  --shadow-rest:0 1px 2px rgb(15 31 25 / .06);
+  --shadow-float:0 12px 32px rgb(15 31 25 / .18);
+
+  /* Type */
+  --font-text:"Inter Variable",Inter,"Noto Sans","Noto Sans Arabic","Noto Sans Ethiopic",system-ui,sans-serif;
+  --font-device:system-ui,"Segoe UI",Roboto,"Noto Sans","Noto Sans Arabic","Noto Sans Ethiopic",sans-serif; /* names in many scripts, without a download */
+  --font-head:"Inter Tight Variable","Inter Tight","Inter Variable","Noto Sans","Noto Sans Arabic","Noto Sans Ethiopic",system-ui,sans-serif;
+  --t-xs:.75rem; --t-s:.875rem; --t-m:1rem; --t-l:1.125rem; --t-xl:1.375rem; --t-2xl:1.75rem; --t-3xl:2.25rem;
+
+  --tap:44px;             /* the smallest thing a thumb has to hit */
+  --move:160ms ease;
+  --sidebar:248px;
+  --bar:60px;             /* the bar at the top on a phone */
+  --tabs:64px;            /* the bar at the bottom on a phone */
+}

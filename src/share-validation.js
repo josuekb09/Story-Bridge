@@ -1,8 +1,9 @@
+import { say } from './lib/say.js';
 import { LANGUAGES } from './lib/languages.js';
 
 export function createImageDetails(count, profileName = '') {
   const name = String(profileName || '').trim();
-  return Array.from({ length: count }, () => ({ altText: '', credit: name ? `Photo: ${name}` : '' }));
+  return Array.from({ length: count }, () => ({ altText: '', credit: name ? say('Photo: {name}', { name }) : '' }));
 }
 
 function normalizedLanguage(value) {
@@ -85,7 +86,7 @@ export function shouldShowMachineTranslation(story, uiLanguage, text = story?.te
 }
 
 export function prepareImageMetadata(details = [], title = '') {
-  const fallbackAlt = `Photo for: ${String(title || '').trim()}`;
+  const fallbackAlt = say('Photo for: {title}', { title: String(title || '').trim() });
   return details.map(item => ({
     altText: String(item?.altText || '').trim() || fallbackAlt,
     credit: String(item?.credit || '').trim(),

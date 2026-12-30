@@ -1,14 +1,14 @@
 /* Terms, Privacy, Community guidelines. Owner: Claude (see docs/COLLAB.md). */
-.legal-page{width:min(100%,760px);margin:0 auto;padding:24px 20px 64px;line-height:1.65}
-.legal-page h1{font-size:clamp(2rem,5vw,2.8rem);margin:.3em 0 .1em}
-.legal-page h2{font-size:1.2rem;margin:1.8em 0 .4em;color:var(--forest-deep)}
+.legal-page{line-height:1.65}
+.legal-page h1{font-size:var(--t-3xl);margin:.3em 0 .1em}
+.legal-page h2{font-size:var(--t-l);margin:1.8em 0 .4em;color:var(--green-deep)}
 .legal-page ul{padding-left:1.2em;margin:.4em 0}
 .legal-page li{margin:.35em 0}
-.legal-page a{color:var(--forest);font-weight:600}
-.legal-updated{color:var(--ink-soft);font-size:.85rem;margin:0 0 16px}
-.legal-lede{font-size:1.08rem;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
-.legal-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
-.legal-tabs a{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
-.legal-tabs a[aria-current="page"]{background:var(--forest);border-color:var(--forest);color:#fff}
-.info-page .actions{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}
-.start-steps{font-size:1.1rem;line-height:1.6;padding-inline-start:1.4em}
+.legal-page a{color:var(--green);font-weight:600}
+.legal-updated{color:var(--ink-soft);font-size:var(--t-s);margin:0 0 var(--s2)}
+.legal-lede{font-size:var(--t-l);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);padding:var(--s2) var(--s2)}
+.legal-tabs{display:flex;flex-wrap:wrap;gap:var(--s1);margin:0 0 var(--s3)}
+.legal-tabs a{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-full);padding:var(--s1) var(--s2);min-height:var(--tap);display:inline-flex;align-items:center;text-decoration:none}
+.legal-tabs a[aria-current="page"]{background:var(--green);border-color:var(--green);color:var(--surface)}
+.info-page .actions{display:flex;flex-wrap:wrap;gap:var(--s1h);margin:var(--s3) 0}
+.start-steps{font-size:var(--t-l);line-height:1.6;padding-inline-start:1.4em}

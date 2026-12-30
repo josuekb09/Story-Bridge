@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import { createAnswers } from '../server/answers.js';
 import { onBoth, openSite, until } from './helpers/both-stores.js';
 import { FORMATS, isRtl, layout, sentencesOf, wrap } from '../src/lib/story-image.js';
 
@@ -28,6 +29,18 @@ onBoth('an answer is linked on both stories once it is public, and the first aut
   await publish(own);
   assert.equal((await call('DELETE', `/api/stories/${own}`, second)).status, 204);
   assert.deepEqual([await store.tables.count('story_answers'), await bell(), (await around(id)).answers], [0, [], []]);
+});
+
+test('a story deleted while its author is being announced leaves no notification behind', async () => {
+  const bell = new Set(), stories = new Map([['own', { id: 'own', owner_user_id: 'b' }], ['first', { id: 'first', owner_user_id: 'a' }]]);
+  let go; const held = new Promise(resolve => { go = resolve; });
+  const answers = createAnswers({
+    tables: { find: async () => [{ story_id: 'own', answers_id: 'first' }] }, publicPosts: async () => [], publicStories: async () => stories,
+    notifier: { event: async ({ key }) => { await held; bell.add(key); return true; }, undo: async ({ key }) => { bell.delete(key); } },
+  });
+  const telling = answers.published('own'), deleting = answers.forget('own');
+  setTimeout(go, 20); await Promise.all([telling, deleting]);
+  assert.deepEqual([...bell], []);
 });
 
 onBoth('members-only answers stay unlinked, and a wrong or private target never stops a story', async (t, kind) => {

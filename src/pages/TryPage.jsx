@@ -19,7 +19,6 @@ export default function TryPage() {
   const request = useRef(0);
   useEffect(() => {
     let mounted = true;
-    document.title = 'Try it — Story Bridge';
     api('/api/try').then(value => { if (!mounted) return; setData(value); const first = value.passages.find(item => !item.placeholder) || value.passages[0]; if (first) choose(first, value, ''); }, () => { if (mounted) setFailed(true); });
     return () => { mounted = false; request.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

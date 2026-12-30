@@ -1,3 +1,4 @@
+import AppIcon from './AppIcon.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { useUiLanguage } from '../lib/i18n.js';
@@ -22,10 +23,10 @@ export default function ContactAuthor({ storyId, onOpen }) {
   }
   const cancel = () => { setWriting(false); setError(''); setTimeout(() => start.current?.focus()); };
   return <section className="contact-author" aria-label={t('dm.write')}>
-    {data.state === 'can' && !writing && <button type="button" className="secondary" ref={start} onClick={() => setWriting(true)}>✉ {t('dm.write')}</button>}
+    {data.state === 'can' && !writing && <button type="button" className="secondary" ref={start} onClick={() => setWriting(true)}><AppIcon name="mail"/>{t('dm.write')}</button>}
     {writing && <DirectWords label={t('dm.first')} max={MAX_REQUEST} links={false} busy={busy} button={t('dm.sendRequest')} onSend={send} onCancel={cancel} help={`${t(data.myName ? 'messages.nameShown' : 'messages.memberShown').replace('{name}', () => data.myName)} ${t('dm.firstHelp')}`}/>}
     {sent && <p className="success" role="status">{t('dm.requestSent')}</p>}
-    {data.conversationId && <a className="contact-author-open" href={`/messages/${data.conversationId}`} onClick={event => { event.preventDefault(); onOpen(data.conversationId); }}>✉ {t('dm.open')}</a>}
+    {data.conversationId && <a className="contact-author-open" href={`/messages/${data.conversationId}`} onClick={event => { event.preventDefault(); onOpen(data.conversationId); }}><AppIcon name="mail"/>{t('dm.open')}</a>}
     {error && <p className="field-error" role="alert">{t(error)}</p>}
   </section>;
 }

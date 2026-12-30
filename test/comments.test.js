@@ -127,7 +127,7 @@ test('before the migration every new message waits for the author, as it did', a
   assert.equal((await call('POST', `/api/messages/${body.id}/report`, author, { reason: 'spam' })).status, 201);
   // Reactions: three kinds, no names.
   assert.equal((await call('PUT', `/api/stories/${id}/reactions/like`, ana, { namesSeen: true })).status, 400); assert.equal((await call('PUT', `/api/stories/${id}/reactions/thanks`, ana)).status, 204);
-  assert.deepEqual((await call('GET', `/api/reactions?ids=${id}`)).body, { available: true, reactions: { [id]: { counts: { thanks: 1, learned: 0, my_culture: 0 }, mine: [] } } });
+  assert.deepEqual((await call('GET', `/api/reactions?ids=${id}`)).body, { available: true, reactions: { [id]: { counts: { thanks: 1, learned: 0, my_culture: 0 }, mine: [] } }, comments: { [id]: 1 } });
   assert.deepEqual((await call('GET', `/api/stories/${id}/reactions`)).body, { available: false, kinds: [] });
   assert.deepEqual((await call('GET', '/api/account/links', ana)).body, { available: false, links: {} }); assert.equal((await call('GET', `/api/stories/${id}/author`, ana)).status, 200);
 });
