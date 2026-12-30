@@ -21,6 +21,17 @@ for (const code of ['fr', 'sw']) test(`every sentence of the site is in ${code}.
   for (const [text, translation] of Object.entries(words)) assert.deepEqual(frame(translation), frame(text), text);
 });
 
+test('French says "vous" to the reader, on every page', () => {
+  const short = JSON.parse(fs.readFileSync(new URL('../src/locales/fr.json', import.meta.url), 'utf8'));
+  const informal = /(^|[^\p{L}'’-])(tu|toi|ta|tes|ton|t['’]\p{L}+|tienne?s?|sois|partage|apprends|publie|lis|choisis|écris|raconte|ouvre|commence|appuie|essaie)(?![\p{L}-])/iu;
+  // "ton" is also a tone, and some verbs have the same form for "elle": only the start of a sentence counts for verbs.
+  const pronoun = /(^|[^\p{L}-])(tu|toi|ta|tes|t['’]\p{L}+|le tien|la tienne)(?![\p{L}-])/iu;
+  for (const text of [...Object.values(short), ...Object.values(read('fr'))]) {
+    assert.doesNotMatch(text, pronoun, text);
+    for (const sentence of text.split(/(?<=[.?!:»])\s+/)) assert.doesNotMatch(sentence.split(/\s/)[0], informal, text);
+  }
+});
+
 test('French punctuation never starts a line', () => {
   for (const [text, translation] of Object.entries(read('fr'))) assert.doesNotMatch(translation, / [?!:;»%]|« /, text);
 });

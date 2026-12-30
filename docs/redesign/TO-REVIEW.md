@@ -22,7 +22,8 @@ Read these first, because people rely on them:
 
 Choices to confirm:
 
-- French says "vous" everywhere, except the two lines at the top of the home page ("Partage ta culture. Apprends celle des autres."), which were there before and were not changed.
+- French says "vous" everywhere, the home page included (a test checks it).
+- Each other language keeps one form: Amharic the polite one; Hausa, Oromo, Wolof and Shona the singular; Portuguese "você"; Spanish "tú".
 - Swahili: "akaunti" for account, "msimamizi" for moderator and administrator, "chapisho" for post, "rasimu" for draft, "Mwanajamii" for "Community member".
 
 ## The 17 other beta languages
@@ -35,20 +36,20 @@ Everything that is not in a language file is shown in English.
 | Português (pt) | 51 | 438 short texts, and the long texts |
 | العربية (ar) | 52 | 438 short texts, and the long texts |
 | Español (es) | 51 | 438 short texts, and the long texts |
-| Hausa (ha) | 51 | 438 short texts, and the long texts |
+| Hausa (ha) | 54 | 438 short texts, and the long texts |
 | Yorùbá (yo) | 51 | 438 short texts, and the long texts |
 | Asụsụ Igbo (ig) | 51 | 438 short texts, and the long texts |
-| አማርኛ (am) | 51 | 438 short texts, and the long texts |
-| Afaan Oromoo (om) | 51 | 438 short texts, and the long texts |
+| አማርኛ (am) | 65 | 438 short texts, and the long texts |
+| Afaan Oromoo (om) | 62 | 438 short texts, and the long texts |
 | Soomaali (so) | 51 | 438 short texts, and the long texts |
 | isiZulu (zu) | 51 | 438 short texts, and the long texts |
 | isiXhosa (xh) | 51 | 438 short texts, and the long texts |
 | Afrikaans (af) | 51 | 438 short texts, and the long texts |
-| chiShona (sn) | 51 | 438 short texts, and the long texts |
+| chiShona (sn) | 52 | 438 short texts, and the long texts |
 | Lingála (ln) | 51 | 438 short texts, and the long texts |
 | Ikinyarwanda (rw) | 51 | 438 short texts, and the long texts |
 | Malagasy (mg) | 51 | 438 short texts, and the long texts |
-| Wolof (wo) | 51 | 438 short texts, and the long texts |
+| Wolof (wo) | 52 | 438 short texts, and the long texts |
 
 ### Portuguese (pt)
 
@@ -223,6 +224,9 @@ Everything that is not in a language file is shown in English.
 
 | Key | English | Draft |
 |---|---|---|
+| `feed.listen` | Listen | Saurara |
+| `feed.composerPlaceholder` | Share something from your culture… | Raba wani abu daga al'adarka… |
+| `audience.aiUnavailable` | AI drafts are temporarily unavailable. Write the translation yourself; readers can still use Read in my language. | AI daftarin aiki ba su da samuwa na ɗan lokaci. Rubuta fassarar da kanka; masu karatu har yanzu suna iya amfani da Karatu a cikin yarena. |
 | `ui.home` | Home | Gida |
 | `ui.write` | Write | Rubuta |
 | `ui.saved` | Saved | An adana |
@@ -391,19 +395,33 @@ Everything that is not in a language file is shown in English.
 
 | Key | English | Draft |
 |---|---|---|
+| `nav.discover` | Discover | ያግኙ |
+| `nav.share` | Share | ያጋሩ |
+| `nav.signOut` | Sign out | ዘግተው ይውጡ |
+| `nav.openProfileMenu` | Open profile menu | የመገለጫ ሜኑ ይክፈቱ |
+| `nav.openAccountMenu` | Open account menu | የመለያ ምናሌን ይክፈቱ |
+| `nav.close` | Close | ይዝጉ |
+| `showOriginal` | Hide translation | ዋናውን ያሳዩ |
+| `openInGoogleTranslate` | Open in Google Translate ({language}) | በጉግል ትርጉም ({language}) ይክፈቱ |
+| `feed.composerPlaceholder` | Share something from your culture… | ከባህልዎ የሆነ ነገር ያጋሩ… |
+| `feed.read` | Read | ያንብቡ |
+| `feed.share` | Share | ያጋሩ |
+| `feed.shareStory` | Share story | ታሪክን ያጋሩ |
+| `feed.exploreCultures` | Explore cultures | ባህሎችን ያስሱ |
+| `signin.dismiss` | Dismiss | ይዝጉ |
 | `ui.home` | Home | መነሻ |
-| `ui.write` | Write | ጻፍ |
+| `ui.write` | Write | ይጻፉ |
 | `ui.saved` | Saved | የተቀመጡ |
-| `ui.save` | Save | አስቀምጥ |
-| `ui.back` | Back | ተመለስ |
-| `ui.skip` | Skip to content | ወደ ይዘቱ ዝለል |
-| `ui.react` | React | ምላሽ ስጥ |
+| `ui.save` | Save | ያስቀምጡ |
+| `ui.back` | Back | ይመለሱ |
+| `ui.skip` | Skip to content | ወደ ይዘቱ ይዝለሉ |
+| `ui.react` | React | ምላሽ ይስጡ |
 | `ui.comment` | Comment | አስተያየት |
 | `ui.more` | More | ተጨማሪ |
-| `ui.join` | Join | ተቀላቀል |
-| `ui.showMore` | Show more stories | ተጨማሪ ታሪኮችን አሳይ |
+| `ui.join` | Join | ይቀላቀሉ |
+| `ui.showMore` | Show more stories | ተጨማሪ ታሪኮችን ያሳዩ |
 | `ui.loading` | Loading… | በመጫን ላይ… |
-| `ui.retry` | Try again | እንደገና ሞክር |
+| `ui.retry` | Try again | እንደገና ይሞክሩ |
 | `ui.loadFailed` | This could not be loaded. | መጫን አልተቻለም። |
 | `ui.savedEmpty` | Nothing saved yet | እስካሁን ምንም አላስቀመጡም |
 | `ui.savedEmptyHelp` | Press the bookmark on a story to find it again here. | ታሪኩን እዚህ እንደገና ለማግኘት የማስቀመጫ ምልክቱን ይጫኑ። |
@@ -413,13 +431,13 @@ Everything that is not in a language file is shown in English.
 | `ui.proofHelp` | A fingerprint of each version, made when it was saved. It lets anyone check that the text has not changed since. | የእያንዳንዱ ቅጂ አሻራ፣ ሲቀመጥ የተሠራ። ጽሑፉ ከዚያ ወዲህ እንዳልተቀየረ ማንም ሰው እንዲያረጋግጥ ያስችላል። |
 | `ui.copied` | Link copied | አገናኙ ተቀድቷል |
 | `ui.noMatch` | Nothing matches these filters. | ከእነዚህ ማጣሪያዎች ጋር የሚዛመድ ነገር የለም። |
-| `ui.clear` | Clear filters | ማጣሪያዎችን አጽዳ |
+| `ui.clear` | Clear filters | ማጣሪያዎችን ያጽዱ |
 | `ui.end` | You have seen every story. | ሁሉንም ታሪኮች አይተዋል። |
 | `ui.offline` | You are offline. | ከመስመር ውጭ ነዎት። |
 | `ui.photoMissing` | Photo unavailable | ፎቶው አይገኝም |
 | `ui.photos` | {count} photos | {count} ፎቶዎች |
 | `ui.translationHelp` | The free translation service is refusing requests at the moment. Try again later, or open the story in Google Translate. | ነፃው የትርጉም አገልግሎት አሁን ጥያቄዎችን እየተቀበለ አይደለም። ቆይተው ይሞክሩ፣ ወይም ታሪኩን በGoogle ትርጉም ይክፈቱ። |
-| `ui.report` | Report | ሪፖርት አድርግ |
+| `ui.report` | Report | ሪፖርት ያድርጉ |
 | `ui.reported` | Thanks. A moderator will review this. | እናመሰግናለን። አወያይ ይመለከተዋል። |
 | `ui.notChecked` | not checked by a speaker | በተናጋሪ አልተረጋገጠም |
 | `ui.byTeller` | Written by the storyteller | በተራኪው የተጻፈ |
@@ -435,18 +453,29 @@ Everything that is not in a language file is shown in English.
 | `messages.title` | Comments | አስተያየቶች |
 | `messages.none` | No comments yet. | እስካሁን አስተያየት የለም። |
 | `messages.write` | Write a comment | አስተያየት ይጻፉ |
-| `messages.send` | Send | ላክ |
+| `messages.send` | Send | ይላኩ |
 | `messages.signIn` | Sign in to comment | አስተያየት ለመስጠት ይግቡ |
 | `messages.reply` | Reply | መልስ |
 | `messages.author` | Author | ደራሲ |
 | `notify.open` | Notifications | ማሳወቂያዎች |
 | `dm.title` | Messages | መልእክቶች |
-| `ui.readIn` | Read in | አንብብ በ |
+| `ui.readIn` | Read in | ያንብቡ በ |
 
 ### Oromo (om)
 
 | Key | English | Draft |
 |---|---|---|
+| `nav.share` | Share | Qoodi |
+| `nav.openProfileMenu` | Open profile menu | Meenuu piroofaayilii bani |
+| `nav.openAccountMenu` | Open account menu | Meenuu herregaa bani |
+| `openInGoogleTranslate` | Open in Google Translate ({language}) | Hiikkaa Google keessatti bani ({language}) . |
+| `feed.listen` | Listen | Dhaggeeffadhu |
+| `feed.composerPlaceholder` | Share something from your culture… | Aadaa kee keessaa waan tokko qoodi... |
+| `feed.share` | Share | Qoodi |
+| `feed.shareStory` | Share story | Seenaa qoodi |
+| `feed.joinStoryBridge` | Join Story Bridge | Riqicha Seenaatti makami |
+| `signin.welcome` | Welcome to Story Bridge | Baga Story Bridge dhufte |
+| `signin.notConfigured` | Sign-in is not configured. Contact the Story Bridge administrator. | Seenni hin qindaa’in. Bulchaa Story Bridge quunnami. |
 | `ui.home` | Home | Mana |
 | `ui.write` | Write | Barreessi |
 | `ui.saved` | Saved | Kan ol kaa'aman |
@@ -727,6 +756,7 @@ Everything that is not in a language file is shown in English.
 
 | Key | English | Draft |
 |---|---|---|
+| `explainer.title` | New here? Three things to try | Uri mutsva pano? Zvinhu zvitatu zvekuedza |
 | `ui.home` | Home | Kumba |
 | `ui.write` | Write | Nyora |
 | `ui.saved` | Saved | Zvakachengetwa |
@@ -951,6 +981,7 @@ Everything that is not in a language file is shown in English.
 
 | Key | English | Draft |
 |---|---|---|
+| `feed.composerPlaceholder` | Share something from your culture… | Séddoo dara ci sa cosaan ak aada... |
 | `ui.home` | Home | Kër |
 | `ui.write` | Write | Bind |
 | `ui.saved` | Saved | Yi ñu denc |
