@@ -3,34 +3,41 @@
   "note": "Not yet checked against the live list on 2026-12-31: the public price pages (nebius.com/token-factory/prices, tokenfactory.nebius.com) refuse automated readers (HTTP 403), and the models list with prices needs the API key. Run node scripts/nebius-prices.mjs once the key is in .env; it fills in, per model, listed, in, out, source and checked.",
   "models": {
     "Qwen/Qwen3-30B-A3B-Instruct-2507": {
+      "listed": true,
       "in": 0.1,
       "out": 0.3,
-      "source": "docs/nebius/nebius-plan.md, listed prices",
-      "checked": ""
+      "source": "https://api.tokenfactory.nebius.com/v1/models?verbose=true",
+      "checked": "2026-12-31"
     },
     "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
-      "in": null,
-      "out": null,
-      "source": "",
-      "checked": ""
+      "listed": true,
+      "in": 0.3,
+      "out": 1.2,
+      "fastIn": 0.6,
+      "fastOut": 2.4,
+      "source": "https://api.tokenfactory.nebius.com/v1/models?verbose=true",
+      "checked": "2026-12-31"
     },
     "zai-org/GLM-5.3-Flash": {
-      "in": null,
-      "out": null,
-      "source": "",
-      "checked": ""
+      "listed": true,
+      "in": 0.15,
+      "out": 0.5,
+      "source": "https://api.tokenfactory.nebius.com/v1/models?verbose=true",
+      "checked": "2026-12-31"
     },
     "nvidia/Nemotron-3.5-Super-VL": {
-      "in": null,
-      "out": null,
-      "source": "",
-      "checked": ""
+      "listed": true,
+      "in": 0.3,
+      "out": 0.9,
+      "source": "https://api.tokenfactory.nebius.com/v1/models?verbose=true",
+      "checked": "2026-12-31"
     },
     "Qwen/Qwen3-Embedding-8B": {
-      "in": null,
+      "listed": true,
+      "in": 0.01,
       "out": 0,
-      "source": "",
-      "checked": ""
+      "source": "https://api.tokenfactory.nebius.com/v1/models?verbose=true",
+      "checked": "2026-12-31"
     }
   }
 }
