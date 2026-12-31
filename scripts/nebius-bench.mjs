@@ -70,7 +70,7 @@ async function perform(job) {
   const nebius = createNebius({ env, budget, model: job.model, log: text => { line = JSON.parse(text); } }), passage = passages.get(job.passage), result = {};
   try {
     if (job.type === 'translate') {
-      const ai = createAi({ env, nebius, legacy: { translate: async () => { throw new Error('The bench uses Nebius only.'); } }, warn: () => {} });
+      const ai = createAi({ env, nebius });
       const payload = { text: passage.text, source: languageCode(passage.language) || 'auto', language: passage.language, target: job.target, nebiusOnly: true, ...(job.mode === 'locked' ? { keeps: passage.terms.map(term => ({ term, note: '' })) } : {}) };
       result.translation = (await ai.complete('translate', payload)).translation;
     } else if (job.type === 'gist') {

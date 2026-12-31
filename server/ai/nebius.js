@@ -39,9 +39,9 @@ function fromProvider(error) {
 function createClient({ apiKey, baseURL, fetchImpl }) {
   return new OpenAI({
     apiKey, baseURL,
-    // The SDK would otherwise pick these up from OPENAI_* variables and send them to Nebius.
+    // The SDK would otherwise pick these up from variables meant for its maker's own service and send them to Nebius.
     organization: null, project: null,
-    // One attempt: the caller already has a fallback, and the visitor is waiting.
+    // One attempt: the visitor is waiting.
     maxRetries: 0,
     logLevel: 'off',
     ...(fetchImpl ? { fetch: fetchImpl } : {}),

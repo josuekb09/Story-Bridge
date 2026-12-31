@@ -15,7 +15,7 @@ const schema = { name: 'translation', schema: { type: 'object', properties: { tr
 const answer = (content, extra = {}) => Response.json({ id: 'x', object: 'chat.completion', choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content }, ...extra }] });
 const code = expected => error => error instanceof AppError && error.code === expected;
 const payload = { text: 'Synthetic story.', source: 'en', target: 'fr' };
-const legacy = { translate: async () => ({ translation: 'legacy', provider: 'google', detected: '' }), draft: async () => ({ translation: 'legacy draft', provider: 'openai' }) };
+const env = { NEBIUS_API_KEY: KEY };
 
 const EMBED_MODEL = 'Qwen/Qwen3-Embedding-8B';
 
@@ -32,12 +32,12 @@ test('registry maps translate and draft to Nebius, with an overridable address',
   assert.equal(getTask('toString', {}), null);
 });
 
-test('the provider is legacy unless nebius is requested and has a key', () => {
-  assert.equal(activeProvider({}), 'legacy');
-  assert.equal(activeProvider({ NEBIUS_API_KEY: KEY }), 'legacy');
-  assert.equal(activeProvider({ AI_PROVIDER: 'nebius' }), 'legacy');
-  assert.equal(activeProvider({ AI_PROVIDER: 'nebuis', NEBIUS_API_KEY: KEY }), 'legacy');
-  assert.equal(activeProvider({ AI_PROVIDER: 'nebius', NEBIUS_API_KEY: KEY }), 'nebius');
+test('Nebius is on with a key, and any other AI_PROVIDER switches it off', () => {
+  assert.equal(activeProvider({}), 'off');
+  assert.equal(activeProvider({ AI_PROVIDER: 'nebius' }), 'off');
+  assert.equal(activeProvider({ NEBIUS_API_KEY: ' ' }), 'off');
+  for (const value of ['legacy', 'off', 'nebuis']) assert.equal(activeProvider({ AI_PROVIDER: value, NEBIUS_API_KEY: KEY }), 'off');
+  for (const value of [undefined, '', ' Nebius ']) assert.equal(activeProvider({ AI_PROVIDER: value, NEBIUS_API_KEY: KEY }), 'nebius');
 });
 
 test('wrapper calls Token Factory with the model and schema, and returns parsed JSON', async () => {
@@ -98,52 +98,42 @@ test('unusable answers are rejected: bad JSON, missing field, empty, cut off, re
   }
 });
 
-test('legacy is the default and never touches Nebius, even with a key', async () => {
-  const nebius = { complete: async () => { throw new Error('must not be called'); } };
-  const ai = createAi({ env: { NEBIUS_API_KEY: KEY }, nebius, legacy });
-  assert.equal((await ai.complete('translate', payload)).provider, 'google');
-  assert.equal((await ai.complete('draft', payload)).translation, 'legacy draft');
-  await assert.rejects(ai.complete('unknown', payload), code('AI_UNKNOWN_TASK'));
+test('switched off, nothing is sent, even with a key', async () => {
+  const nebius = { complete: async () => { throw new Error('must not be called'); }, embed: async () => { throw new Error('must not be called'); } };
+  for (const settings of [{ ...env, AI_PROVIDER: 'off' }, {}]) {
+    const ai = createAi({ env: settings, nebius });
+    for (const run of [() => ai.complete('translate', payload), () => ai.complete('draft', payload), () => ai.ask('suggest', {}), () => ai.embed(['x'])]) await assert.rejects(run(), code('AI_OFF'));
+  }
+  await assert.rejects(createAi({ env, nebius }).complete('unknown', payload), code('AI_UNKNOWN_TASK'));
 });
 
 test('nebius answers when requested, with full language names in the request', async () => {
   let sent;
   const nebius = { complete: async request => { sent = request; return { translation: ' Histoire ' }; } };
-  const ai = createAi({ env: { AI_PROVIDER: 'nebius', NEBIUS_API_KEY: KEY }, nebius, legacy });
+  const ai = createAi({ env, nebius });
   assert.deepEqual(await ai.complete('translate', payload), { translation: 'Histoire', provider: 'nebius', detected: '', model: MODEL });
   assert.match(sent.messages[1].content, /Original language: English\nTarget language: French/);
   assert.match(sent.messages[1].content, /Synthetic story\./);
 });
 
-test('without a key the app falls back to legacy and warns once, without story text', async () => {
-  const warnings = [];
-  const ai = createAi({ env: { AI_PROVIDER: 'nebius' }, legacy, warn: line => warnings.push(line) });
-  assert.equal((await ai.complete('translate', payload)).provider, 'google');
-  assert.equal((await ai.complete('draft', payload)).provider, 'openai');
-  assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /AI_KEY_MISSING/);
-  assert.doesNotMatch(warnings[0], /Synthetic/);
-});
-
-test('any Nebius failure falls back, and an unconfigured fallback does not hide the cause', async () => {
-  const nebius = createNebius({ env: { NEBIUS_API_KEY: KEY }, fetchImpl: async () => new Response('x', { status: 429 }) });
-  const env = { AI_PROVIDER: 'nebius', NEBIUS_API_KEY: KEY };
-  const ai = createAi({ env, nebius, legacy, warn: () => {} });
-  assert.equal((await ai.complete('translate', payload)).provider, 'google');
-  const unset = createAi({ env, nebius, warn: () => {}, legacy: { draft: async () => { throw new TranslationDraftError('AI_NOT_CONFIGURED', 503, 'not configured'); } } });
-  await assert.rejects(unset.complete('draft', payload), code('AI_RATE_LIMITED'));
-  await assert.rejects(createDraftTranslation(unset.complete)({ text: 'x', originalLanguage: 'English', targetLanguage: 'French' }), error => error instanceof TranslationDraftError && error.status === 503 && /temporarily unavailable/.test(error.publicMessage));
+test('when Nebius fails the task fails, and the author is told what to do', async () => {
+  let calls = 0;
+  const ai = createAi({ env, nebius: createNebius({ env, log: () => {}, fetchImpl: async () => { calls++; return new Response('x', { status: 429 }); } }) });
+  await assert.rejects(ai.complete('translate', payload), code('AI_RATE_LIMITED'));
+  assert.equal(calls, 1, 'nothing else is tried');
+  const ask = run => createDraftTranslation(run)({ text: 'x', originalLanguage: 'English', targetLanguage: 'French' });
+  await assert.rejects(ask(ai.complete), error => error instanceof TranslationDraftError && error.status === 503 && /temporarily unavailable/.test(error.publicMessage));
+  await assert.rejects(ask(createAi({ env: {} }).complete), error => error instanceof TranslationDraftError && error.status === 503 && /write the translation yourself/.test(error.publicMessage));
 });
 
 test('status says what is running and contains no key', () => {
-  const on = createAi({ env: { AI_PROVIDER: 'nebius', NEBIUS_API_KEY: KEY }, legacy }).status();
+  const on = createAi({ env }).status();
   assert.equal(on.active, 'nebius');
   assert.deepEqual(on.tasks.map(item => [item.task, item.provider, item.model]), [['translate', 'Nebius Token Factory', MODEL], ['draft', 'Nebius Token Factory', MODEL], ['suggest', 'Nebius Token Factory', MODEL], ['embed', 'Nebius Token Factory', EMBED_MODEL], ['bridge', 'Nebius Token Factory', MODEL]]);
   assert.doesNotMatch(JSON.stringify(on), new RegExp(KEY));
-  const off = createAi({ env: { AI_PROVIDER: 'nebius' }, legacy }).status();
-  assert.equal(off.active, 'legacy');
-  assert.equal(off.tasks[1].available, false);
-  assert.equal(off.tasks[2].available, false, 'there is no older provider for suggestions');
+  const off = createAi({ env: {} }).status();
+  assert.equal(off.active, 'off');
+  assert.ok(off.tasks.every(task => !task.available));
 });
 
 test('no browser file imports server code or the openai package', () => {
@@ -153,7 +143,7 @@ test('no browser file imports server code or the openai package', () => {
 });
 
 test('integration: Nebius Token Factory translates a sentence', { skip: process.env.NEBIUS_API_KEY ? false : 'NEBIUS_API_KEY is not set' }, async () => {
-  const ai = createAi({ env: { ...process.env, AI_PROVIDER: 'nebius' }, legacy: { translate: async () => { throw new Error('Nebius did not answer, so the fallback was used.'); } } });
+  const ai = createAi({ env: { ...process.env, AI_PROVIDER: 'nebius' } });
   const result = await ai.complete('translate', { text: 'My grandmother told this story by the fire.', source: 'en', target: 'fr' });
   assert.equal(result.provider, 'nebius');
   assert.match(result.translation, /grand-mère/i);

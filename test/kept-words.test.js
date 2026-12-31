@@ -14,12 +14,11 @@ const KEY = ['not', 'a', 'real', 'key'].join('-');
 const env = { AI_PROVIDER: 'nebius', NEBIUS_API_KEY: KEY };
 const reply = value => Response.json({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: JSON.stringify(value) } }], usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 } });
 const TEXT = 'We brought zorali to Mirefu.';
-const legacyDown = { translate: async () => { throw new Error('legacy was called'); }, draft: async () => { throw new Error('legacy was called'); } };
 
 function fake(answers, options = {}) {
   const sent = [];
   const fetchImpl = async (_url, request) => { const body = JSON.parse(request.body); sent.push(body); const next = answers[Math.min(sent.length - 1, answers.length - 1)]; return typeof next === 'number' ? new Response('x', { status: next }) : reply(next); };
-  const ai = createAi({ env: options.env || env, legacy: options.legacy || legacyDown, warn: () => {}, nebius: createNebius({ env: options.env || env, fetchImpl, log: () => {} }) });
+  const ai = createAi({ env: options.env || env, nebius: createNebius({ env: options.env || env, fetchImpl, log: () => {} }) });
   return { ai, sent, lastUser: () => sent.at(-1).messages.at(-1).content };
 }
 async function site(t, answers, options) {
@@ -119,14 +118,6 @@ test('readers get the author\'s words and notes, and new words make a new transl
   assert.notEqual(sourceHash({ text: TEXT, keeps: [{ term: 'a' }] }), sourceHash({ text: TEXT }));
   store.listKeeps = async () => { throw new Error('storage-unavailable'); };
   await assert.rejects(translate({ story, field: 'text', target: 'es' }), /storage-unavailable/, 'kept words are never silently dropped');
-});
-
-test('an older provider\'s answer is checked for kept words too', async () => {
-  const store = nebiusTables(), it = fake([500], { legacy: { translate: async () => ({ translation: 'Du pain à Mirefu.', provider: 'google', detected: '' }) } });
-  await store.replaceKeeps('s', [{ term: 'zorali', kind: 'food', note: 'N' }, { term: 'Mirefu', kind: 'place', note: '' }]);
-  const answer = await createStoryTranslator({ ai: it.ai, store })({ story: { id: 's', originalLanguage: 'English', text: TEXT }, field: 'text', target: 'fr' });
-  assert.deepEqual([answer.provider, answer.kept], ['google', [{ term: 'zorali', ok: false }, { term: 'Mirefu', ok: true }]]);
-  assert.equal(store.nebius.translations.size, 0);
 });
 
 test('Draft with AI keeps the same words and says which were lost', async () => {

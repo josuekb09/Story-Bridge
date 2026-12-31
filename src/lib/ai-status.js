@@ -1,5 +1,5 @@
-// Asks the server which AI provider answers right now. Asked once per page load.
-// Any failure counts as legacy, so nothing on the page waits for or depends on this.
+// Asks the server whether AI is switched on, and with which models. Asked once per page load.
+// Any failure counts as off, so nothing on the page waits for or depends on this.
 let pending;
 
 export function getAiStatus() {

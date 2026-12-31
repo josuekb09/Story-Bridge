@@ -197,6 +197,7 @@ export function mountBridges(app, { bridges, guards, isAdmin }) {
       return results ? res.json({ results }) : res.status(503).json({ error: 'Search by meaning is not available right now.' });
     } catch (error) {
       console.warn('meaning search failed', error?.code || 'unexpected');
+      if (error?.code === 'AI_BUDGET_SPENT') return res.status(503).json({ error: 'Search by meaning has reached its limit for today. Please try again tomorrow.', code: 'AI_BUDGET_SPENT' });
       return res.status(503).json({ error: 'Search by meaning is not available right now.' });
     }
   });

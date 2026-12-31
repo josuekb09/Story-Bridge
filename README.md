@@ -29,7 +29,7 @@ African cultural knowledge lives in families and communities and is often passed
 | **Answer** | Like or react with your name, comment and reply (at once, or after the author accepts, as the author chooses), visit the storyteller's page and links, ask to contact them (they accept first), answer with your own story, or share it as an image. |
 | **Stay in control** | Public, members-only or private. Withdraw or delete at any time. A first post waits for review, and readers can report. |
 
-Word suggestions, the Bridge and search by meaning need Nebius (`AI_PROVIDER=nebius` and a key). A model may suggest a word to keep; it is told never to explain it. `/try` compares a plain translation with one that keeps the words, and still shows placeholder passages.
+Translation, word suggestions, the Bridge and search by meaning need a Nebius key. A model may suggest a word to keep; it is told never to explain it. `/try` compares a plain translation with one that keeps the words, and still shows placeholder passages.
 
 Some parts also need database migrations that the owner applies; until then they stay hidden. See [docs/LAUNCH.md](docs/LAUNCH.md).
 
@@ -54,13 +54,12 @@ Captured on 11 November 2026, before the newest features. [All screenshots](docs
 flowchart LR
   Browser["React + Vite PWA"] --> API["Express API"]
   API --> Supabase["Supabase Auth, Postgres, Storage"]
-  API -. "author-requested draft, optional" .-> OpenAI["OpenAI API"]
-  Browser -. "on-demand reader translation" .-> Google["Google Translate (browser first, server fallback)"]
+  API -. "translation, kept words, links between stories" .-> Nebius["Nebius Token Factory"]
 ```
 
-The browser displays public stories and sends account requests to Express. The server checks sessions and access before using Supabase. In legacy mode, OpenAI is used only when an author asks for a translation draft and the server has a configured key. Reader translation is requested on demand, leaves the original unchanged and carries a machine-translation label.
+The browser displays public stories and sends account requests to Express. The server checks sessions and access before using Supabase. Reader translation is requested on demand, leaves the original unchanged and carries a machine-translation label.
 
-The server's AI calls go through `server/ai/`. `AI_PROVIDER=nebius` sends them to Nebius Token Factory; the default, `legacy`, keeps the providers in the diagram. If Nebius fails or has no key, the legacy provider answers. The public page [/ai](https://story-bridge.onrender.com/ai) shows which provider is in use.
+The server's AI calls go through `server/ai/`, and only to Nebius Token Factory. No other AI or translation service is called; a test checks this. If Nebius does not answer, readers get a translation checked by a speaker or already saved, if there is one, and otherwise a link that opens Google Translate. The public page [/ai](https://story-bridge.onrender.com/ai) shows the models in use.
 
 A reader's request names a story (`POST /api/read-translate { storyId, field, target }`); the server refuses free text and checks that this reader may see the story. Nebius translations are saved in `story_translations` and made again when the story changes. A daily token budget limits what can be spent.
 
@@ -86,15 +85,12 @@ SUPABASE_URL
 SUPABASE_PUBLISHABLE_KEY
 SUPABASE_SECRET_KEY
 SUPABASE_BUCKET
-AI_PROVIDER               (optional, nebius or legacy, default legacy)
-NEBIUS_API_KEY            (server only)
+NEBIUS_API_KEY            (server only; switches AI on)
+AI_PROVIDER               (optional; off switches all AI off)
 NEBIUS_BASE_URL           (optional, default https://api.tokenfactory.nebius.com/v1/)
-NEBIUS_DAILY_TOKEN_BUDGET (optional, default 1500000 tokens a day)
+NEBIUS_DAILY_TOKEN_BUDGET (optional, default 300000 tokens a day)
 STORY_EMAIL_CODE_SIGN_IN
 STORY_GOOGLE_SIGN_IN
-OPENAI_API_KEY
-OPENAI_TRANSLATION_MODEL
-OPENAI_TRANSLATION_FALLBACK_MODEL
 STORY_BRIDGE_OBJECT_ADMIN_ID
 STORY_BRIDGE_ADMIN_IDS    (optional, comma-separated extra admin user ids)
 RESEND_API_KEY
@@ -149,7 +145,7 @@ STORY_WRITE_RATE_WINDOW_MS
 - Phone notifications, emails to members and WhatsApp previews were tested with fakes only. [TESTING.md](TESTING.md) is the checklist for a real phone.
 - Saved stories stay on the device where they were saved; they do not follow a member to another phone.
 - Video posts and sharing with selected people or groups are not available yet.
-- AI translation drafts require OpenAI configuration and available API credit.
+- Without a Nebius key there is no translation, except those already saved or checked.
 - Reader-side translations are machine output and can be wrong; the live French and Tshiluba examples have not been checked by a speaker.
 - Interface text in 18 languages is machine-drafted and still needs review by speakers. Microphone capture still needs testing on real devices.
 

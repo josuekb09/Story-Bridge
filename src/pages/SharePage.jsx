@@ -9,7 +9,6 @@ import { useUiLanguage } from '../lib/i18n.js';
 import UnsavedAudioPreview from '../components/UnsavedAudioPreview.jsx';
 import { createImageDetails, languagesMatch, mapShareSubmissionError, shareFieldId, validateShareStep } from '../share-validation.js';
 import { AUDIENCE_CHOICES, audienceLabelKey } from '../audience.js';
-import { getAiStatus, usesNebius } from '../lib/ai-status.js';
 import { checkKept, keepsInText } from '../lib/keeps.js';
 import ElderQuestions from '../components/ElderQuestions.jsx';
 import { KINDS, SECTIONS } from '../data/story-kinds.js';
@@ -21,8 +20,6 @@ export default function SharePage({ elder = null, answerContext = null, onForget
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [authorNameInput, setAuthorNameInput] = useState(profileName);
-  const [nebius, setNebius] = useState(false);
-  useEffect(() => { let mounted = true; getAiStatus().then(value => { if (mounted) setNebius(usesNebius(value)); }); return () => { mounted = false; }; }, []);
   const lostWords = requireAuthorName && form.translationOrigin === 'ai_draft' && form.translation ? checkKept(form.translation, keepsInText(form.text, form.keeps).map(keep => keep.term)).filter(item => !item.ok).map(item => item.term) : [];
   const translationDefaulted = useRef(false);
   const languageSuggestions = [...new Set(LANGUAGES.flatMap(({ name, nativeName }) => [name, nativeName]))];
@@ -221,7 +218,7 @@ export default function SharePage({ elder = null, answerContext = null, onForget
         {lostWords.length > 0 && <p className="notice" role="status">{t('nebius.keep.lost').replace('{words}', () => lostWords.join(', '))}</p>}
         {form.translationOrigin === 'ai_draft' && <><p className="notice" role="status">{say(form.translationApproved ? 'AI draft: approved by you' : 'AI draft: not yet approved by you')}</p><div className="actions"><button id="share-translation-approve" type="button" className="primary" disabled={!form.translation.trim()} onClick={() => { clearFieldError('translationApproval'); setForm(previous => ({ ...previous, translationApproved:true })); }}>{say('Approve translation')}</button><button type="button" className="secondary" onClick={() => { clearFieldError('translationApproval'); setForm(previous => ({ ...previous, translationOrigin:'storyteller', translationApproved:false })); }}>{say('Write this translation yourself')}</button></div>{fieldError('translationApproval')}</>}
         {form.translation && form.translationOrigin === 'storyteller' && <p className="notice">{say('Written by the storyteller.')}</p>}
-        <p className="muted ai-consent">{say(requireAuthorName && form.keeps?.length ? 'If enabled, this sends the original text, your words to keep and your explanations to {service} to draft a translation. It is not saved by Story Bridge until you approve it and save your story.' : 'If enabled, this sends the original text to {service} to draft a translation. It is not saved by Story Bridge until you approve it and save your story.', { service: nebius ? say('Nebius Token Factory (or OpenAI if Nebius does not answer)') : 'OpenAI' })}</p>
+        <p className="muted ai-consent">{say(requireAuthorName && form.keeps?.length ? 'If enabled, this sends the original text, your words to keep and your explanations to {service} to draft a translation. It is not saved by Story Bridge until you approve it and save your story.' : 'If enabled, this sends the original text to {service} to draft a translation. It is not saved by Story Bridge until you approve it and save your story.', { service: 'Nebius Token Factory' })}</p>
         <button type="button" className="secondary" disabled={translationBusy || !form.text.trim() || !form.originalLanguage.trim() || !form.translationLanguage.trim()} onClick={requestTranslationDraft}>{translationBusy ? say('Drafting translation…') : say('Draft with AI')}</button>
         <p className="muted ai-unavailable">{t('audience.aiUnavailable')}</p>
         {translationError && <div className="field-error" role="alert">{translationError}</div>}

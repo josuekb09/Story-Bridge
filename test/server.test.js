@@ -57,14 +57,14 @@ test('explicit draft transition hides a formerly public legacy story and audio, 
 });
 test('translation checked label only changes for owner and edits reset status',async()=>{const [,s]=await create(owner,{translation:'A translation',translationLanguage:'Language B'});assert.equal((await put(s.id,other,{checkTranslation:true,checkedBy:'Speaker'})).status,403);await put(s.id,owner,{checkTranslation:true,checkedBy:'Speaker'});let x=await (await fetch(`${base}/api/stories/${s.id}`,{headers:{'x-owner-token':owner}})).json();assert.equal(x.translationChecked,true);assert.equal(x.checkedBy,'Speaker');await put(s.id,owner,{translation:'Changed'});x=await (await fetch(`${base}/api/stories/${s.id}`,{headers:{'x-owner-token':owner}})).json();assert.equal(x.translationChecked,false);});
 
-test('legacy translation draft is optional when unconfigured and saving an AI draft requires approval',async()=>{
-  const prior=process.env.OPENAI_API_KEY;delete process.env.OPENAI_API_KEY;
+test('a translation draft is optional when unconfigured and saving an AI draft requires approval',async()=>{
+  const prior=process.env.NEBIUS_API_KEY;delete process.env.NEBIUS_API_KEY;
   try {
     const unauth=await fetch(`${base}/api/translation-draft`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:'Synthetic story',originalLanguage:'A',targetLanguage:'B'})});assert.equal(unauth.status,401);
-    const unavailable=await fetch(`${base}/api/translation-draft`,{method:'POST',headers:{'x-owner-token':owner,'content-type':'application/json'},body:JSON.stringify({text:'Synthetic story',originalLanguage:'A',targetLanguage:'B'})});const error=await unavailable.json();assert.equal(unavailable.status,503);assert.match(error.error,/write the translation yourself/);assert.doesNotMatch(JSON.stringify(error),/OPENAI_API_KEY/);
+    const unavailable=await fetch(`${base}/api/translation-draft`,{method:'POST',headers:{'x-owner-token':owner,'content-type':'application/json'},body:JSON.stringify({text:'Synthetic story',originalLanguage:'A',targetLanguage:'B'})});const error=await unavailable.json();assert.equal(unavailable.status,503);assert.match(error.error,/write the translation yourself/);assert.doesNotMatch(JSON.stringify(error),/API_KEY/);
     const denied=await create(owner,{translationLanguage:'Language B',translation:'Synthetic AI translation',translationOrigin:'ai_approved',translationApproved:'false'});assert.equal(denied[0].status,400);
     const accepted=await create(owner,{translationLanguage:'Language B',translation:'Synthetic AI translation',translationOrigin:'ai_approved',translationApproved:'true'});assert.equal(accepted[0].status,201);assert.equal(accepted[1].translationOrigin,'ai_approved');
-  } finally { if(prior===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=prior; }
+  } finally { if(prior!==undefined)process.env.NEBIUS_API_KEY=prior; }
 });
 test('audio upload rejects non-audio and oversized files; text length limited',async()=>{let fd=addPostFields(new FormData());fd.append('originalLanguage','A');fd.append('audio',new Blob(['x'],{type:'text/plain'}),'bad.txt');assert.equal((await fetch(`${base}/api/stories`,{method:'POST',headers:{'x-owner-token':owner},body:fd})).status,400);fd=addPostFields(new FormData());fd.append('originalLanguage','A');fd.append('audio',new Blob([new Uint8Array(10*1024*1024+1)],{type:'audio/wav'}),'big.wav');assert.equal((await fetch(`${base}/api/stories`,{method:'POST',headers:{'x-owner-token':owner},body:fd})).status,413);assert.equal((await create(owner,{text:'x'.repeat(12001)}))[0].status,413);});
 

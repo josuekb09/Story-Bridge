@@ -64,6 +64,7 @@ export function mountKeepSuggestions(app, { ai, guards }) {
     try { return res.json({ suggestions: await suggestKeeps(ai, { text, originalLanguage }) }); }
     catch (error) {
       console.warn('keep suggestions failed', error?.code || 'unexpected');
+      if (error?.code === 'AI_BUDGET_SPENT') return res.status(503).json({ error: 'AI has reached its limit for today. You can add words yourself, or try again tomorrow.', code: 'AI_BUDGET_SPENT' });
       return res.status(error instanceof AppError ? error.status : 502).json({ error: 'Suggestions are not available right now. You can add words yourself.' });
     }
   });

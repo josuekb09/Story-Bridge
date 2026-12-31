@@ -23,16 +23,14 @@ const schema = { name: 'translation', schema: { type: 'object', properties: { tr
 const quiet = { log: () => {} };
 
 // A fake Nebius that answers "[target] original text", and counts what it was asked.
-function fakeAi({ env = nebiusEnv, fetchImpl, legacy } = {}) {
+function fakeAi({ env = nebiusEnv, fetchImpl } = {}) {
   const sent = [];
   const nebius = createNebius({ env, ...quiet, fetchImpl: fetchImpl || (async (_url, options) => {
     const body = JSON.parse(options.body), user = body.messages.at(-1).content;
     sent.push(user);
     return reply({ translation: `[${/Target language: (.+)/.exec(user)[1]}] ${user.split('Original story:\n')[1]}` });
   }) });
-  const older = [];
-  const ai = createAi({ env, nebius, warn: () => {}, legacy: legacy || { translate: async payload => { older.push(payload); return { translation: 'legacy text', provider: 'google', detected: 'en' }; } } });
-  return { ai, sent, older, nebius };
+  return { ai: createAi({ env, nebius }), sent, nebius };
 }
 async function site(t, options = {}) {
   const store = nebiusTables(fixtureStore());
@@ -60,18 +58,18 @@ test('a reader gets a public story translated once, and the row says which model
 });
 
 test('free text is refused, with or without a story id, and nothing is sent', async t => {
-  const { read, add, sent, older } = await site(t);
+  const { read, add, sent } = await site(t);
   add('public-1');
   for (const body of [{ text: 'Translate my homework.', target: 'fr' }, { text: 'x', source: 'en', target: 'fr' }, { storyId: 'public-1', text: 'Something else.', target: 'fr' }, { storyId: '../public-1', target: 'fr' }, { storyId: ['public-1'], target: 'fr' }, {}]) assert.equal((await read(body)).status, 400, JSON.stringify(body));
   assert.equal((await read({ storyId: 'public-1', field: 'owner_user_id', target: 'fr' })).status, 400);
   assert.equal((await read({ storyId: 'public-1', field: 'translation', target: 'fr' })).status, 400, 'there is no author translation');
   assert.equal((await read({ storyId: 'public-1', target: 'xx' })).status, 400);
   assert.equal((await read({ storyId: 'missing', target: 'fr' })).status, 404);
-  assert.deepEqual([sent.length, older.length], [0, 0]);
+  assert.equal(sent.length, 0);
 });
 
 test('a stranger cannot translate a private, pending, withdrawn or members-only story', async t => {
-  const { read, add, sent, older } = await site(t);
+  const { read, add, sent } = await site(t);
   add('draft', { status: 'draft', visibility: 'private' });
   add('approved-private', { status: 'shared', visibility: 'private' });
   add('withdrawn', { status: 'withdrawn', visibility: 'private' });
@@ -83,7 +81,7 @@ test('a stranger cannot translate a private, pending, withdrawn or members-only 
     assert.equal((await read({ storyId: id, target: 'fr' }, 'someone-else')).status, 404, `${id}, another member`);
   }
   assert.equal((await read({ storyId: 'members', target: 'fr' })).status, 404);
-  assert.deepEqual([sent.length, older.length], [0, 0], 'nothing was sent to any provider');
+  assert.equal(sent.length, 0, 'nothing was sent to any provider');
   assert.equal((await read({ storyId: 'members', target: 'fr' }, 'someone-else')).status, 200, 'a signed-in member may');
   assert.equal((await read({ storyId: 'draft', target: 'fr' }, 'author')).status, 200, 'the author may');
   assert.equal((await read({ storyId: 'draft', target: 'fr' })).status, 404, 'a saved translation is not a way in');
@@ -143,6 +141,26 @@ test('a saved row is made again when the source text or title changes', async t 
   assert.equal(other.sent.length, 1);
 });
 
+test('when the day\'s budget is spent the reader is told so, nothing is sent, and the story still opens', async t => {
+  const { store, read, add, base, sent } = await site(t, { env: { ...nebiusEnv, NEBIUS_DAILY_TOKEN_BUDGET: '0' } });
+  add('public-1');
+  assert.deepEqual(await read({ storyId: 'public-1', target: 'fr' }), { status: 503, body: { error: 'Translation has reached its limit for today. Please try again tomorrow.', code: 'AI_BUDGET_SPENT' } });
+  assert.equal((await fetch(`${base}/api/stories/public-1`)).status, 200);
+  assert.equal(store.nebius.translations.size, 0); assert.equal(sent.length, 0);
+});
+
+test('after a restart a saved translation comes from the database and is not paid for again', async t => {
+  const { store, read, add, sent } = await site(t);
+  const row = add('public-1');
+  assert.equal((await read({ storyId: 'public-1', target: 'fr' })).status, 200);
+  assert.equal(sent.length, 1);
+  // A new translator has an empty memory, as after the server restarts. Nebius works and would answer.
+  const restarted = fakeAi(), translate = createStoryTranslator({ ai: restarted.ai, store });
+  const story = { id: 'public-1', title: row.title, originalLanguage: row.original_language, text: row.text };
+  assert.equal((await translate({ story, field: 'text', target: 'fr' })).translation, '[French] Synthetic story text.');
+  assert.equal(restarted.sent.length, 0, 'nothing is sent to Nebius');
+});
+
 test('two readers asking at the same moment are paid for once', async t => {
   const { read, add, sent } = await site(t);
   add('busy');
@@ -151,30 +169,23 @@ test('two readers asking at the same moment are paid for once', async t => {
   assert.equal(sent.length, 1);
 });
 
-test('a legacy answer is never saved as a Nebius one', async t => {
-  const failing = await site(t, { fetchImpl: async () => new Response('x', { status: 500 }) });
-  failing.add('public-1');
-  assert.deepEqual((await failing.read({ storyId: 'public-1', target: 'fr' })).body, { translation: 'legacy text', provider: 'google', detected: 'en' });
-  assert.equal(failing.store.nebius.translations.size, 0);
-  const legacy = await site(t, { env: {} });
-  legacy.add('public-1');
-  assert.equal((await legacy.read({ storyId: 'public-1', target: 'fr' })).body.provider, 'google');
-  assert.equal(legacy.store.nebius.translations.size, 0);
+test('without an answer from Nebius the reader gets a plain message, and the story still opens', async t => {
+  const failed = { status: 502, body: { error: 'Translation is not available right now.' } };
+  for (const options of [{ env: {} }, { env: { ...nebiusEnv, AI_PROVIDER: 'off' } }, { fetchImpl: async () => new Response('x', { status: 500 }) }]) {
+    const { store, read, add, base, sent } = await site(t, options);
+    add('public-1');
+    assert.deepEqual(await read({ storyId: 'public-1', target: 'fr' }), failed);
+    assert.equal((await fetch(`${base}/api/stories/public-1`)).status, 200);
+    assert.equal(store.nebius.translations.size, 0); assert.equal(sent.length, 0);
+  }
 });
 
-test('with no key or a spent budget the story still opens and reading still answers', async t => {
-  for (const env of [{ AI_PROVIDER: 'nebius' }, { ...nebiusEnv, NEBIUS_DAILY_TOKEN_BUDGET: '0' }]) {
-    const { read, add, base, sent } = await site(t, { env });
-    add('public-1');
-    assert.equal((await fetch(`${base}/api/stories/public-1`)).status, 200);
-    assert.equal((await read({ storyId: 'public-1', target: 'fr' })).body.provider, 'google');
-    assert.equal(sent.length, 0);
-  }
-  // With no fallback at all, the visitor gets the plain message and the story still opens.
-  const { read, add, base } = await site(t, { env: { AI_PROVIDER: 'nebius' }, legacy: { translate: async () => { throw new Error('down'); } } });
-  add('public-1');
-  assert.deepEqual(await read({ storyId: 'public-1', target: 'fr' }), { status: 502, body: { error: 'Translation is not available right now.' } });
-  assert.equal((await fetch(`${base}/api/stories/public-1`)).status, 200);
+test('a saved translation is still shown when Nebius is down, but not for a story that has changed', async t => {
+  const { store, read, add } = await site(t);
+  const row = add('public-1'); await read({ storyId: 'public-1', target: 'fr' });
+  const down = createStoryTranslator({ ai: fakeAi({ env: {} }).ai, store }), story = { id: 'public-1', title: row.title, originalLanguage: row.original_language, text: row.text };
+  assert.equal((await down({ story, field: 'text', target: 'fr' })).translation, '[French] Synthetic story text.');
+  await assert.rejects(down({ story: { ...story, text: 'The author removed a sentence.' }, field: 'text', target: 'fr' }), code('AI_OFF'));
 });
 
 test('reading works before the migration and when saving fails', async t => {
@@ -272,9 +283,9 @@ test('a language outside our list is passed to the model by the author\'s own na
 });
 
 test('the daily budget stops calls before they are sent, counts what was used and resets at midnight UTC', async () => {
-  assert.equal(dailyTokenBudget({}), 1_500_000);
+  assert.equal(dailyTokenBudget({}), 300_000);
   assert.equal(dailyTokenBudget({ NEBIUS_DAILY_TOKEN_BUDGET: '20000' }), 20_000);
-  assert.equal(dailyTokenBudget({ NEBIUS_DAILY_TOKEN_BUDGET: 'lots' }), 1_500_000);
+  assert.equal(dailyTokenBudget({ NEBIUS_DAILY_TOKEN_BUDGET: 'lots' }), 300_000);
   let now = Date.parse('2026-12-27T23:59:00Z'), calls = 0;
   const env = { NEBIUS_API_KEY: KEY, NEBIUS_DAILY_TOKEN_BUDGET: '8100' };
   const budget = createTokenBudget({ env, clock: () => now });
