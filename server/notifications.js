@@ -1,5 +1,8 @@
 // Notifications: a bell in the app, web push, and email. Three rules hold everywhere:
-// 1. Nobody learns who did something. actor_id is used to count people and never leaves the server.
+// 1. actor_id is used to count people and never leaves the server. A name is given only where the
+//    person was told it would be shown (comments, answers, checked translations, and reactions made
+//    after 202701110006_named_reactions.sql): see NAMED and createNames. A reaction made before that
+//    stays anonymous for ever.
 // 2. Only stories that a signed-out visitor can open are named. This is checked again when a
 //    message is sent, because a story can become private in between.
 // 3. A person gets at most one push and one email a day, never at night, and nothing they have
@@ -10,6 +13,7 @@ import * as webpush from 'web-push';
 import en from '../src/locales/en.json' with { type: 'json' };
 import fr from '../src/locales/fr.json' with { type: 'json' };
 import { notificationText } from '../src/lib/notification-text.js';
+import { cleanMessage, messageProblem } from '../src/lib/message-text.js';
 import { createAdminEmail, sendEmail } from './admin-notify.js';
 import { SITE_ORIGIN } from './seo.js';
 import { isNotMigrated } from './tables.js';
@@ -44,17 +48,60 @@ export function validSubscription(value) {
   return { endpoint, p256dh, auth };
 }
 
-export const pushConfigured = env => !!(env.VAPID_PUBLIC_KEY?.trim() && env.VAPID_PRIVATE_KEY?.trim());
+// Why phone notifications are off, or '' when they can be used. A key that is only half copied is
+// found here, at start, and not when the first message fails.
+export function pushProblem(env) {
+  const publicKey = env.VAPID_PUBLIC_KEY?.trim(), privateKey = env.VAPID_PRIVATE_KEY?.trim();
+  if (!publicKey && !privateKey) return 'VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are not set';
+  if (!publicKey || !privateKey) return `${publicKey ? 'VAPID_PRIVATE_KEY' : 'VAPID_PUBLIC_KEY'} is not set`;
+  // The library's message can quote the value, so it is never logged.
+  try { webpush.getVapidHeaders('https://fcm.googleapis.com', vapidSubject(env), publicKey, privateKey, 'aes128gcm'); return ''; }
+  catch { return 'VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY or VAPID_SUBJECT is not valid'; }
+}
+const vapidSubject = env => env.VAPID_SUBJECT?.trim() || SITE_ORIGIN;
+export const pushConfigured = env => !pushProblem(env);
 const fromAddress = env => env.USER_NOTIFY_FROM?.trim() || env.NOTIFY_FROM?.trim() || '';
 export const emailConfigured = env => !!(env.RESEND_API_KEY?.trim() && fromAddress(env));
+// For the /ai page. Says on or off, never why.
+export const channelState = env => ({ phone: pushConfigured(env), email: emailConfigured(env) });
+// One line for the server log at start.
+export function channelReport(env) {
+  const problem = pushProblem(env);
+  const email = !env.RESEND_API_KEY?.trim() ? 'off (RESEND_API_KEY is not set)' : !fromAddress(env) ? 'off (USER_NOTIFY_FROM and NOTIFY_FROM are not set)'
+    : /@resend\.dev\b/i.test(fromAddress(env)) ? 'on, but the sender is a resend.dev test address: only the owner of the Resend account gets these emails' : 'on';
+  return `notifications: phone ${problem ? `off (${problem})` : 'on'}; email ${email}`;
+}
+
+// "iPhone", "Android" and so on. Enough to recognise a dead subscription in the log.
+export const deviceKind = agent => /iPhone|iPad|iPod/.exec(agent)?.[0] || /Android|Windows|Macintosh|Linux/.exec(agent)?.[0] || 'unknown device';
+
+// A name that is safe on a lock screen and in an email: short, one line and never an address.
+export const safeName = value => { const name = cleanMessage(value); return !name || name === 'Community member' || messageProblem(name) === 'link' ? '' : Array.from(name).slice(0, 40).join(''); };
+// The only events that may carry a name. For a reaction, its own row must also say that it is named.
+export const NAMED = ['message', 'comment', 'reply', 'reaction', 'answer', 'checked', 'contact_asked', 'contact_accepted', 'contact_message'];
+// Answers the name to show for one notification row, or ''. Each kind follows the same rule as the
+// page where that name is already shown.
+export function createNames({ tables, publicPosts, profiles }) {
+  const profileName = async id => (await profiles([id])).find(row => row.user_id === id)?.display_name || '';
+  return async row => {
+    if (!row.actor_id || !NAMED.includes(row.type)) return '';
+    if (row.type === 'reaction' && !await tables.count('reactions', { post_id: row.post_id, user_id: row.actor_id, kind: row.detail, named: true })) return '';
+    if (['message', 'comment', 'reply', 'reaction'].includes(row.type) || row.type.startsWith('contact_')) return safeName(await profileName(row.actor_id));
+    const key = String(row.event_key || '').split(':');
+    // The author chose whether that story shows their name, so the public story is asked.
+    if (row.type === 'answer') return safeName((await publicPosts()).find(post => post.id === key[1])?.author?.name);
+    const [version] = await tables.find('checked_translations', { story_id: row.post_id, target: key[2] || '', user_id: row.actor_id });
+    return version?.show_name ? safeName(await profileName(row.actor_id)) : '';
+  };
+}
 
 const sendWebPush = env => (device, payload) => webpush.sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, payload, {
-  TTL: DAY / 1000, timeout: 10_000, vapidDetails: { subject: env.VAPID_SUBJECT?.trim() || SITE_ORIGIN, publicKey: env.VAPID_PUBLIC_KEY.trim(), privateKey: env.VAPID_PRIVATE_KEY.trim() },
+  TTL: DAY / 1000, timeout: 10_000, vapidDetails: { subject: vapidSubject(env), publicKey: env.VAPID_PUBLIC_KEY.trim(), privateKey: env.VAPID_PRIVATE_KEY.trim() },
 });
 
 // publicStories(ids) answers a Map of id -> { id, title, owner_user_id }, public stories only.
 // emailOf(userId) answers a confirmed address or ''. secret signs the unsubscribe links.
-export function createNotifier({ tables, publicStories, emailOf = async () => '', secret = '', env = process.env, clock = () => Date.now(), sendPush, email = message => sendEmail(message, { env }) }) {
+export function createNotifier({ tables, publicStories, emailOf = async () => '', nameOf = async () => '', secret = '', env = process.env, clock = () => Date.now(), sendPush, email = message => sendEmail(message, { env }) }) {
   const push = sendPush || (pushConfigured(env) ? sendWebPush(env) : null);
   const iso = (offset = 0) => new Date(clock() + offset).toISOString();
   const sign = userId => crypto.createHmac('sha256', secret).update(`story-bridge unsubscribe ${userId}`).digest('base64url');
@@ -63,9 +110,10 @@ export function createNotifier({ tables, publicStories, emailOf = async () => ''
 
   // Something happened to userId's story. Never throws and never makes the caller wait: what the
   // person did (reacting, publishing) must work even when this does not.
-  // key: the same event is stored once. story: false for an event that names no story.
-  async function event({ userId, type, actorId = null, storyId = null, commentId = null, detail = '', key }) {
-    if (!tables || !userId || userId === actorId) return false;
+  // key: the same event is stored once. by: who did it, when that is not counted or stored (an
+  // administrator). Nobody is told about something they did themselves.
+  async function event({ userId, type, actorId = null, by = actorId, storyId = null, commentId = null, detail = '', key }) {
+    if (!tables || !userId || userId === actorId || userId === by) return false;
     try {
       if (storyId && !(await publicStories([storyId])).has(storyId)) return false;
       return !!await tables.upsert('notifications', { user_id: userId, type, actor_id: actorId, post_id: storyId, comment_id: commentId, detail, event_key: key, created_at: iso() }, ['user_id', 'event_key'], { keep: true });
@@ -90,10 +138,12 @@ export function createNotifier({ tables, publicStories, emailOf = async () => ''
       if (row.created_at > item.at) item.at = row.created_at;
       if (!row.read_at) item.unread = true;
     }
-    return [...groups.values()].sort((a, b) => a.at < b.at ? 1 : -1).map(({ all, ...item }) => {
-      const counted = item.unread ? all.filter(row => !row.read_at) : all;
-      return { ...item, count: new Set(counted.map(row => row.actor_id || row.id)).size };
-    });
+    return Promise.all([...groups.values()].sort((a, b) => a.at < b.at ? 1 : -1).map(async ({ all, ...item }) => {
+      const counted = item.unread ? all.filter(row => !row.read_at) : all, count = new Set(counted.map(row => row.actor_id || row.id)).size;
+      // One person: say who, where that is allowed. Several: say how many. No name is not an error.
+      const name = count === 1 && NAMED.includes(item.type) ? await Promise.resolve(nameOf(counted[0])).catch(() => '') : '';
+      return { ...item, count, ...(name ? { name } : {}) };
+    }));
   }
   async function list(userId) {
     const items = await group(await tables.find('notifications', { user_id: userId }, { desc: true }));
@@ -109,8 +159,11 @@ export function createNotifier({ tables, publicStories, emailOf = async () => ''
   const settingsOf = async userId => (await tables.find('notification_settings', { user_id: userId }))[0] || null;
   async function saveSettings(userId, changes) { return tables.upsert('notification_settings', { user_id: userId, ...changes }, ['user_id']); }
 
-  async function subscribe(userId, subscription, lang) {
-    await tables.upsert('push_subscriptions', { user_id: userId, ...subscription, lang: langOf(lang) }, ['endpoint']);
+  async function subscribe(userId, subscription, lang, userAgent = '') {
+    const row = { user_id: userId, ...subscription, lang: langOf(lang) };
+    try { await tables.upsert('push_subscriptions', { ...row, user_agent: cleanMessage(userAgent).slice(0, 300) }, ['endpoint']); }
+    // 202701110005_push_user_agent.sql is not applied yet: the phone is connected all the same.
+    catch (error) { if (!isNotMigrated(error)) throw error; await tables.upsert('push_subscriptions', row, ['endpoint']); }
     const devices = await tables.find('push_subscriptions', { user_id: userId }, { desc: true });
     if (devices.length > MAX_DEVICES) await tables.remove('push_subscriptions', { id: { in: devices.slice(MAX_DEVICES).map(device => device.id) } });
   }
@@ -134,10 +187,13 @@ export function createNotifier({ tables, publicStories, emailOf = async () => ''
     for (const device of devices) {
       const t = translator(device.lang), only = items.length === 1 ? items[0] : null;
       const body = only ? notificationText(t, only) : t('notify.several').replace('{count}', String(items.length));
-      try { await push(device, JSON.stringify({ title: 'Story Bridge', body, url: only?.storyId ? `/stories/${only.storyId}` : '/notifications' })); }
+      try { await push(device, JSON.stringify({ title: 'Story Bridge', body, url: only?.storyId ? `/stories/${only.storyId}` : only?.type.startsWith('contact_') ? `/messages/${only.detail}` : '/notifications' })); }
       catch (error) {
         // The person removed the permission or the browser: this address will never work again.
-        if ([404, 410].includes(error?.statusCode)) await tables.remove('push_subscriptions', { id: device.id });
+        if ([404, 410].includes(error?.statusCode)) {
+          await tables.remove('push_subscriptions', { id: device.id });
+          console.log(`push subscription removed: ${error.statusCode}, ${deviceKind(device.user_agent || '')}, added ${String(device.created_at).slice(0, 10)}`);
+        }
         else console.warn('push failed', Number(error?.statusCode) || 'network');
       }
     }
@@ -195,6 +251,7 @@ export function createNotifier({ tables, publicStories, emailOf = async () => ''
   }
   // Runs even when nothing can be sent: it also deletes notifications after 90 days, as we promise.
   function start(everyMs) {
+    console.log(channelReport(env));
     setTimeout(dispatch, 30_000).unref?.();
     setInterval(dispatch, everyMs).unref?.();
   }
@@ -226,7 +283,7 @@ export function mountNotifications(app, { notifier, tables, guards }) {
   app.post('/api/notifications/devices', guards.write, async (req, res) => {
     const subscription = validSubscription(req.body?.subscription);
     if (!subscription) return res.status(400).json({ error: 'This browser cannot receive notifications.' });
-    try { await notifier.subscribe(req.account.id, subscription, req.body.lang); return res.sendStatus(204); } catch (error) { return failed(res, error); }
+    try { await notifier.subscribe(req.account.id, subscription, req.body.lang, req.get('user-agent') || ''); return res.sendStatus(204); } catch (error) { return failed(res, error); }
   });
   // Without an endpoint: every device of this person, for "sign out of all devices".
   app.delete('/api/notifications/devices', guards.write, async (req, res) => {

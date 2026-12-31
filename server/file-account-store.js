@@ -67,18 +67,24 @@ export function createFileAccountStore(directory) {
     }
     await dropTableRows('stories', ids);
   }
-  const tableFile = table => table === 'reports' ? reportsFile : path.join(directory, `table-${table}.json`);
+  const tableFile = table => table === 'reports' ? reportsFile : table === 'reactions' ? reactionsFile : path.join(directory, `table-${table}.json`);
   const tables = fileTables({ read: table => read(tableFile(table)), write: (table, rows) => write(tableFile(table), rows), change: serialize });
-  // The same cascade for the extra tables: by story ("stories") or by person ("people").
+  // The same cascade for the extra tables: by story ("stories") or by person ("people"). A conversation
+  // outlives its story: only the link to the story is emptied.
   async function dropTableRows(kind, ids) {
+    for (const [table, { keepsWithoutStory = [] }] of Object.entries(LOCAL_TABLES)) {
+      if (kind !== 'stories' || !keepsWithoutStory.length) continue;
+      const rows = await read(tableFile(table)), emptied = rows.map(row => ({ ...row, ...Object.fromEntries(keepsWithoutStory.filter(column => ids.has(row[column])).map(column => [column, null])) }));
+      if (rows.some((row, at) => keepsWithoutStory.some(column => row[column] !== emptied[at][column]))) await write(tableFile(table), emptied);
+    }
     for (const [table, links] of Object.entries(LOCAL_TABLES)) {
       if (!links[kind]) continue;
       const rows = await read(tableFile(table)), kept = rows.filter(row => !links[kind].some(column => ids.has(row[column])));
       if (kept.length !== rows.length) await write(tableFile(table), kept);
     }
     // What pointed to a message that is now gone.
-    const messages = new Set((await read(tableFile('comments'))).map(row => row.id));
-    for (const [table, isOrphan] of [['notifications', row => row.comment_id && !messages.has(row.comment_id)], ['reports', row => row.target_type === 'comment' && !messages.has(row.target_id)]]) {
+    const messages = new Set((await read(tableFile('comments'))).map(row => row.id)), talks = new Set((await read(tableFile('conversations'))).map(row => row.id));
+    for (const [table, isOrphan] of [['conversation_messages', row => !talks.has(row.conversation_id)], ['notifications', row => row.comment_id && !messages.has(row.comment_id) || row.type.startsWith('contact_') && !talks.has(row.detail)], ['reports', row => row.target_type === 'comment' && !messages.has(row.target_id) || row.target_type === 'conversation' && !talks.has(row.target_id)]]) {
       const rows = await read(tableFile(table)), kept = rows.filter(row => !isOrphan(row));
       if (kept.length !== rows.length) await write(tableFile(table), kept);
     }
@@ -87,6 +93,8 @@ export function createFileAccountStore(directory) {
     tables,
     // Local accounts have no address, so a local server can never write to anyone.
     async contactEmail() { return ''; },
+    // When this account was made, or null. Local accounts have no date of their own.
+    async accountSince(userId) { return (await read(profilesFile)).find(row => row.user_id === userId)?.created_at || null; },
     async getStoryTranslation(storyId, field, target) { return (await read(translationsFile)).find(row => row.story_id === storyId && row.field === field && row.target === target) || null; },
     async saveStoryTranslation(row) { return upsert(translationsFile, row, item => item.story_id === row.story_id && item.field === row.field && item.target === row.target); },
     async listKeeps(storyIds) { const wanted = new Set(storyIds); return (await read(keepsFile)).filter(row => wanted.has(row.story_id)).sort((a, b) => a.sort - b.sort); },
@@ -102,7 +110,8 @@ export function createFileAccountStore(directory) {
     async listPending() { return (await read(storiesFile)).filter(row=>row.moderation_status==='pending_review'); },
     async listAccess(ids) { return (await read(storiesFile)).filter(row => ids.includes(row.id)); },
     async listReactions(storyIds) { return (await read(reactionsFile)).filter(row => storyIds.includes(row.post_id)); },
-    async addReaction(storyId, userId, kind) { return upsert(reactionsFile, { post_id: storyId, user_id: userId, kind }, row => row.post_id === storyId && row.user_id === userId && row.kind === kind); },
+    // One that exists stays as it is: an anonymous reaction never becomes a named one.
+    async addReaction(storyId, userId, kind, named = false) { await tables.upsert('reactions', { post_id: storyId, user_id: userId, kind, named }, ['post_id', 'user_id', 'kind'], { keep: true }); return true; },
     async removeReaction(storyId, userId, kind) { return serialize(async () => { await write(reactionsFile, (await read(reactionsFile)).filter(row => !(row.post_id === storyId && row.user_id === userId && row.kind === kind))); return true; }); },
     async get(id) { return (await read(storiesFile)).find(row=>row.id===id)||null; },
     async updateAdminStory(id,changes) { return serialize(async()=>{const rows=await read(storiesFile);const row=rows.find(item=>item.id===id);if(!row)return null;Object.assign(row,changes);await write(storiesFile,rows);return row;}); },
@@ -127,7 +136,7 @@ export function createFileAccountStore(directory) {
     async getPostImage(key) { const buffer=await fs.readFile(path.join(postMediaDir,`${key}.webp`));return {buffer,mime:'image/webp'}; },
     async profile(userId) { return (await read(profilesFile)).find(row=>row.user_id===userId)||null; },
     async profilesByUserIds(userIds) { const wanted=new Set(userIds);return (await read(profilesFile)).filter(row=>wanted.has(row.user_id)); },
-    async saveProfile(userId,profile) { return serialize(async()=>{const rows=await read(profilesFile);let row=rows.find(item=>item.user_id===userId);if(row)Object.assign(row,profile);else{row={user_id:userId,...profile};rows.push(row);}await write(profilesFile,rows);return {...row};}); },
+    async saveProfile(userId,profile) { return serialize(async()=>{const rows=await read(profilesFile);let row=rows.find(item=>item.user_id===userId);if(row)Object.assign(row,profile);else{row={user_id:userId,created_at:new Date().toISOString(),...profile};rows.push(row);}await write(profilesFile,rows);return {...row};}); },
     async putProfileAvatar(key,buffer) { await fs.mkdir(avatarDir,{recursive:true});await fs.writeFile(path.join(avatarDir,`${key}.webp`),buffer,{flag:'wx'});return {key,mime:'image/webp'}; },
     async getProfileAvatar(key) { const buffer=await fs.readFile(path.join(avatarDir,`${key}.webp`));return {buffer,mime:'image/webp'}; },
     async removeProfileAvatar(key) { await fs.rm(path.join(avatarDir,`${key}.webp`),{force:true}); },

@@ -1,7 +1,7 @@
 // A daily ceiling on Nebius tokens, so a bug or a busy day cannot spend the whole credit.
 // The counter is in memory: it starts again at midnight UTC and when the server restarts.
 // That is accepted, because there is one server and each restart can add at most one more budget.
-export const DEFAULT_DAILY_TOKEN_BUDGET = 1_500_000;
+export const DEFAULT_DAILY_TOKEN_BUDGET = 300_000;
 
 export function dailyTokenBudget(env = process.env) {
   const raw = env.NEBIUS_DAILY_TOKEN_BUDGET?.trim();

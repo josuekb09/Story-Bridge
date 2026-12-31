@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import { onBoth, openSite, openStore, until } from './helpers/both-stores.js';
 import { fixtureStore, serverFor, auth, storyRow } from './helpers/account-fixture.js';
 import { sendEmail } from '../server/admin-notify.js';
-import { createNotifier, isQuiet, johannesburg, MAX_EMAILS_PER_DAY, validSubscription, WAIT_MS } from '../server/notifications.js';
+import { channelReport, channelState, createNames, createNotifier, deviceKind, isQuiet, johannesburg, MAX_EMAILS_PER_DAY, pushProblem, safeName, validSubscription, WAIT_MS } from '../server/notifications.js';
 import { createSupabaseStore } from '../server/supabase-store.js';
 import { database, supabaseClient } from './helpers/postgres.js';
 import { notificationText } from '../src/lib/notification-text.js';
@@ -25,11 +25,11 @@ async function setup(t, kind, start) {
   const box = channels(start), site = await openSite(t, kind, { notifierOptions: box.options });
   const notifier = createNotifier({ tables: site.store.tables, publicStories: async ids => new Map((await site.store.listAccess(ids)).filter(row => row.status === 'shared' && row.visibility === 'public' && row.access !== 'Community only').map(row => [row.id, row])), emailOf: id => site.store.contactEmail(id), secret: 'test', ...box.options });
   const rows = user => site.store.tables.find('notifications', { user_id: user });
-  const react = async (story, kind_, user, on = true) => { assert.equal((await site.call(on ? 'PUT' : 'DELETE', `/api/stories/${story}/reactions/${kind_}`, user)).status, 204); };
+  const react = async (story, kind_, user, on = true) => { assert.equal((await site.call(on ? 'PUT' : 'DELETE', `/api/stories/${story}/reactions/${kind_}`, user, on ? { namesSeen: true } : undefined)).status, 204); };
   return { ...site, box, notifier, rows, react };
 }
 
-onBoth('reactions are grouped, count people, and never say who', async (t, kind) => {
+onBoth('reactions are grouped, count people, and never send an account id', async (t, kind) => {
   const { call, person, story, react, rows, box } = await setup(t, kind);
   const [author, ana, ben, cleo] = [await person(), await person(), await person(), await person()], id = await story(author);
   for (const user of [ana, ben, author]) await react(id, 'learned', user);
@@ -38,7 +38,7 @@ onBoth('reactions are grouped, count people, and never say who', async (t, kind)
   const { body, text } = await call('GET', '/api/notifications', author);
   assert.deepEqual(body.items.map(({ detail, count, unread, title, storyId }) => [detail, count, unread, title, storyId]).sort(), [['learned', 2, true, 'Synthetic title', id], ['thanks', 1, true, 'Synthetic title', id]]);
   assert.equal(body.unread, 2);
-  for (const user of [ana, ben]) assert.ok(!text.includes(user), 'no trace of who reacted');
+  for (const user of [ana, ben]) assert.ok(!text.includes(user), 'no account ids');
   assert.deepEqual((await call('GET', '/api/notifications', ana)).body.items, [], 'each person sees their own');
   assert.equal((await call('GET', '/api/notifications')).status, 401);
   // Undone before it was read: corrected. Undone and repeated after it was read: no second message.
@@ -216,6 +216,87 @@ async function bridgeSite(t) {
     return lists;
   } };
 }
+
+onBoth('a comment says who wrote it; a reaction does only when its own row is named', async (t, kind) => {
+  const { store, call, person, story, react, rows, box, notifier } = await setup(t, kind);
+  const [author, ana, ben] = [await person(), await person(), await person()], id = await story(author, { title: 'The well' });
+  for (const [user, name] of [[ana, 'Ana {count} Test'], [ben, 'Ben Test']]) await store.saveProfile(user, { display_name: name });
+  await react(id, 'thanks', ana);
+  assert.equal((await call('POST', `/api/stories/${id}/messages`, ana, { text: 'Lovely.' })).status, 201);
+  await until(async () => (await rows(author)).length === 2);
+  const t_ = key => en[key] ?? key, sentences = async () => Object.fromEntries((await call('GET', '/api/notifications', author)).body.items.map(item => [item.type, notificationText(t_, item)]));
+  assert.deepEqual(await sentences(), { comment: 'Ana {count} Test commented on “The well”.', reaction: 'Ana {count} Test thanked you for “The well”.' });
+  // The same reaction, made before names existed.
+  await store.tables.update('reactions', { user_id: ana }, { named: false });
+  assert.equal((await sentences()).reaction, 'Someone thanked you for “The well”.');
+  // Without a name source, or when it fails, the sentence is still complete.
+  await notifier.subscribe(author, validSubscription(device('one')), 'en');
+  await call('POST', `/api/stories/${id}/messages`, ben, { text: 'Me too.' }); await until(async () => (await rows(author)).length === 3);
+  assert.match((await sentences()).comment, /^2 people commented/);
+  assert.equal(box.pushes.length, 0);
+});
+
+test('names: only where the person agreed, and safe on a lock screen', async () => {
+  const tables = { find: async (_table, where) => [{ show_name: where.target === 'fr' }], count: async (_table, where) => where.named && where.kind === 'like' ? 1 : 0 };
+  const nameOf = createNames({ tables, publicPosts: async () => [{ id: 's1', author: { name: 'Ana' } }, { id: 's2', author: { name: 'Community member', anonymous: true } }], profiles: async ([id]) => [{ user_id: id, display_name: 'Real Name' }] });
+  const row = (type, event_key, detail = '') => nameOf({ type, event_key, detail, actor_id: 'u', post_id: 'p' });
+  assert.deepEqual(await Promise.all([row('message', 'message:1'), row('answer', 'answer:s1'), row('answer', 'answer:s2'), row('checked', 'checked:p:fr:u'), row('checked', 'checked:p:zu:u'), row('reaction', 'reaction:p:u:thanks', 'thanks'), row('reaction', 'reaction:p:u:like', 'like'), row('reply_author', 'reply:1'), row('bridge', 'x')]), ['Real Name', 'Ana', '', 'Real Name', '', '', 'Real Name', '', '']);
+  assert.deepEqual(['Win at evil.com', 'a@b.test', '  Ana\n\u202EB ', 'Community member', null, 'n'.repeat(80)].map(safeName), ['', '', 'Ana B', '', '', 'n'.repeat(40)]);
+  const broken = createNotifier({ tables: { find: async () => [{ id: '1', type: 'message', actor_id: 'u', post_id: 'p', detail: '', created_at: '2026-12-28T10:00:00Z', read_at: null }] }, publicStories: async () => new Map([['p', { title: 'T' }]]), nameOf: async () => { throw new Error('down'); }, env: {} });
+  assert.equal((await broken.list('a')).items[0].name, undefined);
+});
+
+test('nobody is told about something they did themselves, also as an administrator', async () => {
+  const saved = [], notifier = createNotifier({ tables: { upsert: async (_table, row) => { saved.push(row); return row; } }, publicStories: async () => new Map(), env: {} });
+  assert.equal(await notifier.event({ userId: 'a', actorId: 'a', type: 'message', key: '1' }), false);
+  assert.equal(await notifier.event({ userId: 'a', by: 'a', type: 'approved', key: '2' }), false);
+  assert.equal(await notifier.event({ userId: 'a', by: 'admin', type: 'approved', key: '3' }), true);
+  assert.equal(saved.length, 1); assert.ok(!JSON.stringify(saved).includes('admin'), 'who approved it is not stored');
+});
+
+test('phone keys: missing, half set or damaged ones turn push off, with one clear line and no key in it', async () => {
+  const { generateVAPIDKeys } = await import('web-push');
+  const { publicKey: VAPID_PUBLIC_KEY, privateKey: VAPID_PRIVATE_KEY } = generateVAPIDKeys(), keys = { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY };
+  assert.equal(pushProblem(keys), '');
+  const bad = [{}, { VAPID_PUBLIC_KEY }, { VAPID_PRIVATE_KEY }, { ...keys, VAPID_PRIVATE_KEY: VAPID_PRIVATE_KEY.slice(0, 20) }, { ...keys, VAPID_PUBLIC_KEY: `"${VAPID_PUBLIC_KEY}"` }, { ...keys, VAPID_SUBJECT: 'someone' }];
+  for (const env_ of bad) {
+    assert.notEqual(pushProblem(env_), '');
+    const notifier = createNotifier({ tables: {}, publicStories: async () => new Map(), env: env_ });
+    assert.deepEqual([notifier.canPush, notifier.publicKey], [false, '']);
+    const line = channelReport(env_);
+    assert.match(line, /^notifications: phone off \(.*VAPID_.*\); email off/); assert.ok(!line.includes('\n') && !line.includes(VAPID_PUBLIC_KEY.slice(0, 15)) && !line.includes(VAPID_PRIVATE_KEY.slice(0, 15)));
+  }
+  assert.equal(channelReport({ ...keys, RESEND_API_KEY: 'x', NOTIFY_FROM: 'A <a@example.test>' }), 'notifications: phone on; email on');
+  assert.match(channelReport({ RESEND_API_KEY: 'x', NOTIFY_FROM: 'A <onboarding@resend.dev>' }), /only the owner of the Resend account/);
+  assert.match(channelReport({ RESEND_API_KEY: 'x', NOTIFY_FROM: 'A <onboarding@resend.dev>', USER_NOTIFY_FROM: 'B <b@example.test>' }), /email on$/, 'USER_NOTIFY_FROM comes first');
+  assert.deepEqual([channelState({}), channelState({ ...keys, RESEND_API_KEY: 'x', NOTIFY_FROM: 'a' })], [{ phone: false, email: false }, { phone: true, email: true }]);
+});
+
+onBoth('the browser of a phone is stored, and named when its subscription is dead', async (t, kind) => {
+  const { store, person, box, notifier, call } = await setup(t, kind), user = await person();
+  const agent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1';
+  await notifier.subscribe(user, validSubscription(device('one')), 'en', `${agent}\n${'x'.repeat(500)}`);
+  const [row] = await store.tables.find('push_subscriptions');
+  assert.ok(row.user_agent.startsWith(agent) && row.user_agent.length === 300 && !row.user_agent.includes('\n'));
+  assert.equal((await call('POST', '/api/notifications/devices', user, { subscription: device('two') })).status, 204);
+  for (const statusCode of [500, 404]) {
+    await store.tables.insert('notifications', { user_id: user, type: 'approved', event_key: String(statusCode), created_at: new Date(box.now).toISOString() });
+    box.now += WAIT_MS; box.pushError = Object.assign(new Error('x'), { statusCode });
+    const lines = [], log = t.mock.method(console, 'log', line => lines.push(line)); await notifier.dispatch(); log.mock.restore();
+    assert.equal(await store.tables.count('push_subscriptions'), statusCode === 500 ? 2 : 0, 'only 404 and 410 mean gone');
+    if (statusCode === 404) { assert.ok(lines.some(line => /^push subscription removed: 404, iPhone, added \d{4}-\d\d-\d\d$/.test(line)), lines.join()); assert.ok(!lines.join().includes('fcm')); }
+    box.now += DAY;
+  }
+  assert.equal(deviceKind(''), 'unknown device');
+});
+
+test('a phone can be connected before the browser column exists', async t => {
+  const db = await database({ until: '202701110004_checked_translations.sql' }); t.after(() => db.close());
+  const store = createSupabaseStore({ url: 'https://example.supabase.co', secretKey: 'fake', bucket: 'b' }, supabaseClient(db)), { person } = await import('./helpers/postgres.js');
+  const user = await person(db), notifier = createNotifier({ tables: store.tables, publicStories: async () => new Map(), ...channels().options });
+  await notifier.subscribe(user, validSubscription(device('one')), 'en', 'Browser');
+  assert.equal(await store.tables.count('push_subscriptions'), 1);
+});
 
 test('small rules: the clock, the sentences, the email request, the key script', async () => {
   assert.deepEqual(johannesburg(Date.parse('2026-12-28T22:30:00Z')), { day: '2026-12-29', hour: 0 });

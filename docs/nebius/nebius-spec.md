@@ -11,7 +11,7 @@ Not yet tested: nothing here has been run against a live Nebius key. Prompt 2 ex
 | `NEBIUS_API_KEY` | none; when missing, AI features show "not available" and the app works |
 | `NEBIUS_BASE_URL` | `https://api.tokenfactory.nebius.com/v1/` |
 | `AI_PROVIDER` | `legacy`; set to `nebius` to switch |
-| `NEBIUS_DAILY_TOKEN_BUDGET` | `1500000` |
+| `NEBIUS_DAILY_TOKEN_BUDGET` | `300000` |
 
 Models are named in `server/ai/providers.js`, one entry per task, starting with `Qwen/Qwen3-30B-A3B-Instruct-2507`. Later entries: `Qwen/Qwen3-Embedding-8B` for the Bridge, `nvidia/Nemotron-3.5-Super-VL` for Photo Questions.
 

@@ -17,6 +17,8 @@ npm run dev                # local API (file backend) + Vite on 127.0.0.1
 npm run build              # production bundle in dist/
 npm test                   # node unit/API tests in test/ (file + fake Supabase stores, no network)
 npm run test:browser       # Playwright suite, about a minute (sets its own temporary folders and browser path)
+npm run test:social        # every page at ten widths, then the social flows
+npm run test:buttons       # presses every button of every page
 node scripts/nebius-browser.mjs   # browser checks of the newer features, against a fake Nebius
 npm run check:dist-secrets # fails if a server secret leaked into dist/
 node scripts/lighthouse-run.mjs <origin> <outDir>   # mobile Lighthouse summary
@@ -31,6 +33,10 @@ After every change: `npm run build && npm test && npm run check:dist-secrets` (+
   `server/supabase-store.js` Supabase adapter; `server/file-account-store.js` local adapter with the same interface.
 - `server/resilience.js` Supabase timeouts + circuit breaker; `server/public-snapshot.js` last-good public feed cache.
 - `src/state/StoryBridgeController.jsx` app state and routing; `src/pages/*` screens; `src/locales/*.json` UI text.
+- Long texts (pages, explanations, errors) are written in English where they are used, through `say('…')` or `<Rich text="…"/>`, and translated in `src/locales/words/fr.json` and `sw.json`, where the English sentence is the key. Never call `say()` outside a function. `node scripts/find-english.mjs missing` lists what is left; `test/words.test.js` refuses a sentence without its two translations.
+- `src/styles/tokens.css` every colour, size, corner, shadow and font size; `test/design-system.test.js` refuses them elsewhere.
+  Icons come from `src/components/AppIcon.jsx` (never an emoji); the logo from `scripts/make-icons.mjs`. Yellow alone fails contrast
+  on white: the focus ring keeps its dark inner line.
 - `supabase/migrations/` timestamped, idempotent SQL. The **owner** applies them in the Supabase SQL editor.
 - Temporary files: `_tmp/`; npm cache: `_npm-cache/`. Keep project files in this root.
 
@@ -52,7 +58,14 @@ translation service may be called (`test/nebius-only.test.js`).
 - Every model call made by the server goes through `server/ai/index.js`. Nebius models are named only in
   `server/ai/providers.js`. Never import `server/` from `src/`.
 - Current plan (Nebius hackathon): `docs/nebius/nebius-plan.md`.
-- Reactions (`server/reactions.js`) answer with counts and the caller's own reactions only. Never return who reacted.
+- Reactions (`server/reactions.js`) show a name only when the row has `named = true`. Rows from before
+  `202701110006_named_reactions.sql` were promised anonymity: never set them to true, never name them, only count them.
+- Comments (`server/messages.js`): a row that is `waiting` or `refused` is never published by a change of setting.
+- Conversations (`server/conversations.js`): only the two people, and an administrator while a report is open. Never say why
+  somebody cannot be written to, never tell a declined or blocked person, never put the words in a notification, and never
+  claim end-to-end encryption. Deleting a story keeps its conversations and their reports (`story_id` becomes null);
+  deleting an account deletes them.
+- The author of a story told as "Community member" is never named under it: not in comments, reactions, links or notifications.
 - Never print, log or commit secrets or `.env` values. Logs carry codes, never story text, emails or ids.
 - Never treat a browser-provided filename, MIME type or owner token as trusted data.
 - Never run destructive SQL. New migrations are additive and idempotent; code must keep working before they

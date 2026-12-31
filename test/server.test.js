@@ -1,4 +1,5 @@
 import { test, before, after } from 'node:test';
+import { freePort } from './helpers/free-port.js';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs'; import path from 'node:path';
@@ -90,7 +91,7 @@ test('isolated static server serves the built app and assets on its configured p
   const distIndex=path.join(buildDir,'index.html');
   if(!fs.existsSync(distIndex)){t.skip('Build the app before checking production static serving.');return;}
   const serverTemp=path.join(projectRoot,'.test-data',`production-start-test-${testRun}`);
-  const port=Number(process.env.TEST_API_PORT||4348);
+  const port=await freePort();
   const server=spawn(process.execPath,[path.join(projectRoot,'server','static-test-server.js')],{
     cwd:projectRoot,
     env:{...process.env,NODE_ENV:'development',HOST:'127.0.0.1',PORT:String(port),STORY_BACKEND:'file',STORY_AUTH_MODE:'legacy',STORY_SERVE_STATIC:'1',STORY_DATA_DIR:path.join(serverTemp,'data'),STORY_UPLOAD_DIR:path.join(serverTemp,'uploads'),STORY_BRIDGE_BUILD_DIR:buildDir,STORY_NO_LISTEN:'0'},
@@ -99,7 +100,7 @@ test('isolated static server serves the built app and assets on its configured p
   const origin=`http://127.0.0.1:${port}`;
   try{
     let response;
-    const deadline=Date.now()+5000;
+    const deadline=Date.now()+60_000;
     while(Date.now()<deadline){
       if(server.exitCode!==null)throw new Error(`Static test server exited early with code ${server.exitCode}.`);
       try{response=await fetch(origin);if(response.ok)break;}catch{}

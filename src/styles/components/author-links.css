@@ -1,0 +1,17 @@
+/* Links of a storyteller, on a story and on their page, and the form in the profile. */
+.author-links{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--s1)}
+.author-links a{display:inline-flex;align-items:center;min-height:var(--tap);padding:var(--s1) var(--s2);border:1px solid var(--line);border-radius:var(--r-full);background:var(--surface);color:var(--green);font-weight:600;font-size:var(--t-s)}
+.author-links a:hover{border-color:var(--green);background:var(--mist)}
+.author-links-row{margin:var(--s2) 0}
+.author-links-row h2{margin:0 0 var(--s1);font-size:var(--t-m);overflow-wrap:anywhere}
+.storyteller-link{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.storyteller-head{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s2)}
+.storyteller-head h1{margin:0;overflow-wrap:anywhere;min-width:0}
+.storyteller-avatar{display:grid;place-items:center;width:64px;height:64px;flex:0 0 64px;border-radius:var(--r-full);overflow:hidden;background:var(--mist);color:var(--green);font-size:var(--t-xl);font-weight:700}
+.profile-links-form{margin:var(--s2) 0;padding-top:var(--s2);border-top:1px solid var(--line);display:grid;gap:var(--s1h);text-align:start}
+.profile-links-form h2{margin:0;font-size:var(--t-m)}
+.profile-links-form p{margin:0}
+.profile-links-form label{display:grid;gap:var(--s-half);font-weight:600}
+.profile-links-form small{font-weight:400;color:var(--ink-soft);overflow-wrap:anywhere}
+.profile-links-form button{justify-self:start;min-height:var(--tap)}
+.contact-warning{margin:var(--s-half) 0 0;padding:var(--s1h) var(--s1h);border-radius:var(--r-m);background:var(--mist);border:1px solid var(--green);font-size:var(--t-s)}

@@ -1,6 +1,6 @@
 # Story Bridge
 
-<p align="center"><img src="public/assets/logo/story-bridge-lockup-horizontal.svg" alt="Story Bridge wordmark and bridge icon" width="340"></p>
+<p align="center"><img src="public/assets/logo/story-bridge-mark.svg" alt="Story Bridge logo: a bridge with a small sun" width="160"></p>
 
 <p align="center"><strong>Share your culture. Learn from every other.</strong><br>
 A social network where people share stories from their cultures in their own language, with context, credit and control.</p>
@@ -26,7 +26,7 @@ African cultural knowledge lives in families and communities and is often passed
 | **Kept Words** | Choose the words no translation may replace and explain them yourself. Code checks that each one survived, and tells the reader when one did not. |
 | **Read** | Open any story in your language. Machine text is always labelled. Speakers can check a translation and correct it. |
 | **The Bridge** | A story may find a twin from another language or country, with a quote from each that code checked against the text. |
-| **Answer** | React, leave a short message that the author accepts first, reply with your own story, or share it as an image. |
+| **Answer** | Like or react with your name, comment and reply (at once, or after the author accepts, as the author chooses), visit the storyteller's page and links, ask to contact them (they accept first), answer with your own story, or share it as an image. |
 | **Stay in control** | Public, members-only or private. Withdraw or delete at any time. A first post waits for review, and readers can report. |
 
 Translation, word suggestions, the Bridge and search by meaning need a Nebius key. A model may suggest a word to keep; it is told never to explain it. `/try` compares a plain translation with one that keeps the words, and still shows placeholder passages.
@@ -88,7 +88,7 @@ SUPABASE_BUCKET
 NEBIUS_API_KEY            (server only; switches AI on)
 AI_PROVIDER               (optional; off switches all AI off)
 NEBIUS_BASE_URL           (optional, default https://api.tokenfactory.nebius.com/v1/)
-NEBIUS_DAILY_TOKEN_BUDGET (optional, default 1500000 tokens a day)
+NEBIUS_DAILY_TOKEN_BUDGET (optional, default 300000 tokens a day)
 STORY_EMAIL_CODE_SIGN_IN
 STORY_GOOGLE_SIGN_IN
 STORY_BRIDGE_OBJECT_ADMIN_ID
@@ -124,6 +124,7 @@ STORY_WRITE_RATE_WINDOW_MS
 
 - `npm test`: unit and API tests (no network, synthetic data), including access, rate limits, migration RLS audit and link-preview meta. All migrations run in a real Postgres in memory (PGlite), in order and twice.
 - `node scripts/ci-browser.mjs`: production build with a synthetic saved feed, public routes on desktop and phone plus the new-visitor flow. Runs in GitHub Actions (`ci`) on every push and pull request.
+- `npm run test:social`: every page at ten widths (no sideways scroll, nothing cut off, 44 px targets, names, one heading), then likes, reactions, comments, saving and sign-in. `npm run test:buttons` presses every button of every page. `npm run test:screens` takes pictures of every page.
 - `node scripts/live-smoke.mjs` and `node scripts/new-visitor.mjs`: read-only checks of the live site; run nightly by `nightly-live`, which opens an issue on failure.
 - `node scripts/nebius-go-live.mjs`: asks Nebius six questions with the real key, before the site is switched ([steps, in French](docs/nebius/go-live.md)). It spends a little credit, and asks first.
 - `node scripts/lighthouse-run.mjs <origin> <dir>`: mobile Lighthouse, median of 3 runs. Results and the launch log are in [docs/LAUNCH.md](docs/LAUNCH.md).
@@ -141,7 +142,8 @@ STORY_WRITE_RATE_WINDOW_MS
 ## Known limits
 
 - The Nebius features were tested with a fake server only. No speaker has rated any translation, the similarity threshold for bridges is a guess, and the model bench has not been run.
-- Phone notifications and emails to members were tested with fakes only.
+- Phone notifications, emails to members and WhatsApp previews were tested with fakes only. [TESTING.md](TESTING.md) is the checklist for a real phone.
+- Saved stories stay on the device where they were saved; they do not follow a member to another phone.
 - Video posts and sharing with selected people or groups are not available yet.
 - Without a Nebius key there is no translation, except those already saved or checked.
 - Reader-side translations are machine output and can be wrong; the live French and Tshiluba examples have not been checked by a speaker.

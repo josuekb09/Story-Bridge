@@ -94,6 +94,7 @@ export function createDraftTranslation(run = complete) {
       return list.keeps.length ? { translation, kept } : translation;
     } catch (error) {
       if (error?.code === 'AI_OFF') throw new TranslationDraftError('AI_NOT_CONFIGURED', 503, 'AI translation is not configured. You can write the translation yourself.');
+      if (error?.code === 'AI_BUDGET_SPENT') throw new TranslationDraftError(error.code, error.status, 'AI has reached its limit for today. Your story has not been saved. You can write the translation yourself, or try again tomorrow.');
       if (error instanceof AppError) throw new TranslationDraftError(error.code, error.status, 'AI translation is temporarily unavailable. Your story has not been saved. You can write the translation yourself or retry.');
       throw error;
     }

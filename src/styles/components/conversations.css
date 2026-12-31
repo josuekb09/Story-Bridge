@@ -1,0 +1,16 @@
+/* Messages between two people. */
+.conversation h1{margin:var(--s1) 0 var(--s1);overflow-wrap:anywhere}
+.conversation h1:focus{outline:none}
+.conversation-list{list-style:none;margin:var(--s2) 0;padding:0;display:grid;gap:var(--s1h)}
+.conversation-list li{justify-self:start;max-width:min(86%,520px);padding:var(--s1h) var(--s2);border:1px solid var(--line);border-radius:var(--r-l);border-end-start-radius:0;background:var(--surface);position:relative}
+.conversation-list li.is-mine{justify-self:end;border-radius:var(--r-l);border-end-end-radius:0;background:var(--mist);border-color:var(--green)}
+.conversation-list p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.conversation-list time{display:block;margin-top:var(--s-half);color:var(--ink-soft);font-size:var(--t-xs)}
+.conversation-answer p{margin:0 0 var(--s1)}
+.conversation-tools{margin-top:var(--s2)}
+.conversation-note{margin-top:var(--s2);font-size:var(--t-s)}
+.dm-form textarea{min-height:88px}
+.contact-author{margin:var(--s2) 0}
+.contact-author>button{min-height:var(--tap)}
+.contact-author-open{display:inline-flex;align-items:center;min-height:var(--tap);gap:var(--s1);font-weight:600;color:var(--green)}
+.notifications-messages{display:inline-flex;align-items:center;min-height:var(--tap);gap:var(--s1);font-weight:600;color:var(--green)}

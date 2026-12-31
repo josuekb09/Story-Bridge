@@ -51,8 +51,9 @@ export function createAccountRateLimits(options = {}) {
     suggest: createRateLimit('suggest', { ip: [30, HOUR], account: [15, HOUR] }, { ...options, message: 'You have asked for many suggestions in a short time.' }),
     react: createRateLimit('react', { ip: [300, HOUR], account: [120, HOUR] }, { ...options, message: 'Too many reactions in a short time.' }),
     reactionsRead: createRateLimit('reactions_read', { ip: [600, 10 * MINUTE] }, options),
-    message: createRateLimit('message', { ip: [60, HOUR], account: [30, DAY] }, options),
+    message: createRateLimit('message', { ip: [120, HOUR], account: [80, DAY] }, options),
     messageAct: createRateLimit('message_act', { ip: [600, HOUR], account: [200, HOUR] }, options),
+    write: createRateLimit('direct_message', { ip: [600, HOUR], account: [200, HOUR] }, options),
     messagesRead: createRateLimit('messages_read', { ip: [600, 10 * MINUTE] }, options),
     check: createRateLimit('check', { ip: [120, HOUR], account: [40, DAY] }, options),
     preview: createRateLimit('preview', { ip: [120, 10 * MINUTE] }, options),
@@ -61,6 +62,8 @@ export function createAccountRateLimits(options = {}) {
     link: createRateLimit('link', { ip: [60, HOUR] }, options),
     admin: createRateLimit('admin', { ip: [300, 10 * MINUTE], account: [300, 10 * MINUTE] }, options),
     account: createRateLimit('account', { ip: [60, 10 * MINUTE], account: [30, 10 * MINUTE] }, options),
+    // Apart from "account", which every page load uses once: a busy reader must still be able to save.
+    profile: createRateLimit('profile', { ip: [120, HOUR], account: [30, HOUR] }, { ...options, message: 'Too many profile changes in a short time.' }),
     publicRead: createRateLimit('public_read', { ip: [600, 10 * MINUTE] }, options),
   };
 }

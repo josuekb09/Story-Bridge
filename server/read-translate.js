@@ -44,6 +44,8 @@ export function mountReadTranslate(app, { identify = (_req, _res, next) => next(
       return res.json(await translateStory({ story, field, target }));
     } catch (error) {
       console.warn('read-translate failed', error.code || 'unexpected'); // a code, never the story
+      // The day's token budget is spent: say so, so the reader knows it will work again tomorrow.
+      if (error.code === 'AI_BUDGET_SPENT') return res.status(503).json({ error: 'Translation has reached its limit for today. Please try again tomorrow.', code: 'AI_BUDGET_SPENT' });
       return res.status(502).json({ error: 'Translation is not available right now.' });
     }
   });

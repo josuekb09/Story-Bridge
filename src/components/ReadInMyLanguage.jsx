@@ -3,17 +3,19 @@
 // The server translates (/api/read-translate) and keeps the answer, so the same text is not paid
 // for twice. The output is always labelled as machine translation and never replaces the original.
 // If there is no answer, a link opens Google Translate in a new tab; nothing is sent until it is pressed.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { findLanguage, LANGUAGES } from '../lib/languages.js';
 import { languageCode } from '../lib/language-code.js';
 import { api } from '../lib/api.js';
 import { useUiLanguage } from '../lib/i18n.js';
+import { say } from '../lib/say.js';
 import { keepsInText } from '../lib/keeps.js';
 import { nebiusStatus } from '../lib/nebius-languages.js';
 import { authorName } from './AuthorAvatar.jsx';
-import CheckTranslation from './CheckTranslation.jsx';
+import AppIcon from './AppIcon.jsx';
 import KeptText, { KeptCount } from './KeptText.jsx';
 
+const CheckTranslation = lazy(() => import('./CheckTranslation.jsx'));
 const MAX_LINK_CHARS = 5000;
 
 // The server is told which story and which of its texts, never the text itself. It checks that
@@ -61,6 +63,7 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
   const source = languageCode(sourceLanguage);
   const [target, setTarget] = useState(() => defaultTarget(uiLang, source));
   const [state, setState] = useState('idle'); // idle | translating | done | error
+  const [spent, setSpent] = useState(false); // the server's daily AI budget is used up
   const [output, setOutput] = useState(null); // { translation, provider, model, kept, notes }
   const request = useRef(0); // only the newest answer may be shown, whatever order they arrive in
   const lang = findLanguage(target) || findLanguage('en');
@@ -75,7 +78,7 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
 
   async function translate(code = target) {
     const id = ++request.current;
-    setState('translating');
+    setState('translating'); setSpent(false);
     try {
       let value = field === 'text' && !isPrivate ? await checkedVersion(story, code).catch(() => null) : null;
       if (id !== request.current) return;
@@ -86,6 +89,7 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
     } catch (error) {
       if (id !== request.current) return;
       console.warn('read-in-my-language', error?.message || error);
+      setSpent(error?.data?.code === 'AI_BUDGET_SPENT');
       setState('error');
     }
   }
@@ -98,8 +102,8 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
 
   return <div className={`read-in-language ${className}`.trim()}>
     <div className="read-in-language-bar">
-      {off && state === 'unchecked' ? <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)} ↗</a> : <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput(null)) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
-        🌐 {state === 'done' ? tr('showOriginal', 'Hide translation') : state === 'translating' ? tr('translating', 'Translating…') : tr('readIn', 'Read in')}
+      {off && state === 'unchecked' ? <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)}<AppIcon name="external"/></a> : <button type="button" className="read-in-language-button" onClick={() => state === 'done' ? (setState('idle'), setOutput(null)) : translate()} disabled={state === 'translating'} aria-expanded={state === 'done'}>
+        <AppIcon name="languages"/>{state === 'done' ? tr('showOriginal', 'Hide translation') : state === 'translating' ? tr('translating', 'Translating…') : tr('ui.readIn', 'Read in')}
       </button>}
       {picker}
     </div>
@@ -110,10 +114,10 @@ export default function ReadInMyLanguage({ story, field = 'text', className = ''
       <KeptCount kept={output.kept}/>
     </div>}
     {state === 'error' && <p className="muted read-in-language-fallback" role="status">
-      {tr('translationUnavailable', 'Translation is not available right now.')}{' '}
-      <button type="button" className="text-button" onClick={() => translate()}>{tr('tryAgain', 'Try again')}</button>
-      {' · '}<a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)} ↗</a>
+      {spent ? say('Translation has reached its limit for today. Try again tomorrow, or open the story in Google Translate.') : <>{tr('translationUnavailable', 'Translation is not available right now.')} {t('ui.translationHelp')}</>}{' '}
+      <button type="button" className="text-button" onClick={() => translate()}>{t('ui.retry')}</button>{' '}
+      <a href={googleUrl} target="_blank" rel="noreferrer noopener">{tr('openInGoogleTranslate', 'Open in Google Translate').replace('{language}', () => lang.nativeName)}<AppIcon name="external"/></a>
     </p>}
-    {checker?.offers && checker.languages.includes(lang.code) && !isPrivate && field === 'text' && <CheckTranslation story={story} language={lang} draft={state === 'done' ? output.translation : ''} onSaved={() => translate()}/>}
+    {checker?.offers && checker.languages.includes(lang.code) && !isPrivate && field === 'text' && <Suspense fallback={null}><CheckTranslation story={story} language={lang} draft={state === 'done' ? output.translation : ''} onSaved={() => translate()}/></Suspense>}
   </div>;
 }

@@ -141,6 +141,26 @@ test('a saved row is made again when the source text or title changes', async t 
   assert.equal(other.sent.length, 1);
 });
 
+test('when the day\'s budget is spent the reader is told so, nothing is sent, and the story still opens', async t => {
+  const { store, read, add, base, sent } = await site(t, { env: { ...nebiusEnv, NEBIUS_DAILY_TOKEN_BUDGET: '0' } });
+  add('public-1');
+  assert.deepEqual(await read({ storyId: 'public-1', target: 'fr' }), { status: 503, body: { error: 'Translation has reached its limit for today. Please try again tomorrow.', code: 'AI_BUDGET_SPENT' } });
+  assert.equal((await fetch(`${base}/api/stories/public-1`)).status, 200);
+  assert.equal(store.nebius.translations.size, 0); assert.equal(sent.length, 0);
+});
+
+test('after a restart a saved translation comes from the database and is not paid for again', async t => {
+  const { store, read, add, sent } = await site(t);
+  const row = add('public-1');
+  assert.equal((await read({ storyId: 'public-1', target: 'fr' })).status, 200);
+  assert.equal(sent.length, 1);
+  // A new translator has an empty memory, as after the server restarts. Nebius works and would answer.
+  const restarted = fakeAi(), translate = createStoryTranslator({ ai: restarted.ai, store });
+  const story = { id: 'public-1', title: row.title, originalLanguage: row.original_language, text: row.text };
+  assert.equal((await translate({ story, field: 'text', target: 'fr' })).translation, '[French] Synthetic story text.');
+  assert.equal(restarted.sent.length, 0, 'nothing is sent to Nebius');
+});
+
 test('two readers asking at the same moment are paid for once', async t => {
   const { read, add, sent } = await site(t);
   add('busy');
@@ -151,7 +171,7 @@ test('two readers asking at the same moment are paid for once', async t => {
 
 test('without an answer from Nebius the reader gets a plain message, and the story still opens', async t => {
   const failed = { status: 502, body: { error: 'Translation is not available right now.' } };
-  for (const options of [{ env: {} }, { env: { ...nebiusEnv, AI_PROVIDER: 'off' } }, { env: { ...nebiusEnv, NEBIUS_DAILY_TOKEN_BUDGET: '0' } }, { fetchImpl: async () => new Response('x', { status: 500 }) }]) {
+  for (const options of [{ env: {} }, { env: { ...nebiusEnv, AI_PROVIDER: 'off' } }, { fetchImpl: async () => new Response('x', { status: 500 }) }]) {
     const { store, read, add, base, sent } = await site(t, options);
     add('public-1');
     assert.deepEqual(await read({ storyId: 'public-1', target: 'fr' }), failed);
@@ -227,6 +247,7 @@ test('the file store keeps the same tables and deletes them with the story', asy
 });
 
 test('the file store can save while other requests are reading', async t => {
+  fs.mkdirSync('.test-data', { recursive: true });
   const directory = fs.mkdtempSync(path.join('.test-data', 'store-race-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const store = createFileAccountStore(directory);
@@ -262,9 +283,9 @@ test('a language outside our list is passed to the model by the author\'s own na
 });
 
 test('the daily budget stops calls before they are sent, counts what was used and resets at midnight UTC', async () => {
-  assert.equal(dailyTokenBudget({}), 1_500_000);
+  assert.equal(dailyTokenBudget({}), 300_000);
   assert.equal(dailyTokenBudget({ NEBIUS_DAILY_TOKEN_BUDGET: '20000' }), 20_000);
-  assert.equal(dailyTokenBudget({ NEBIUS_DAILY_TOKEN_BUDGET: 'lots' }), 1_500_000);
+  assert.equal(dailyTokenBudget({ NEBIUS_DAILY_TOKEN_BUDGET: 'lots' }), 300_000);
   let now = Date.parse('2026-12-27T23:59:00Z'), calls = 0;
   const env = { NEBIUS_API_KEY: KEY, NEBIUS_DAILY_TOKEN_BUDGET: '8100' };
   const budget = createTokenBudget({ env, clock: () => now });

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { authorAvatarFallback, authorAvatarSource } from '../lib/author-avatar.js';
+import AppIcon from './AppIcon.jsx';
 import '../styles/components/author-identity.css';
 
 export { authorName } from '../lib/author-avatar.js';
@@ -14,7 +15,7 @@ export default function AuthorAvatar({ story, className = '', avatarUrl, size = 
 
   const fallbackElement = fallback.type === 'initials'
     ? <span className={`${classes} author-avatar-initials`} aria-hidden="true">{fallback.text}</span>
-    : <img className={`${classes} author-avatar-placeholder`} src="/assets/icons/profile.svg" alt="" aria-hidden="true"/>;
+    : <span className={`${classes} author-avatar-placeholder`} aria-hidden="true"><AppIcon name="profile"/></span>;
 
   if (source && !imageUnavailable) return <span className={`${classes} author-avatar-frame`} aria-hidden="true">
     {fallbackElement}

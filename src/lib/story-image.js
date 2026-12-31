@@ -4,14 +4,14 @@
 
 export const FORMATS = { portrait: { width: 1080, height: 1920, top: 210, bottom: 230 }, square: { width: 1080, height: 1080, top: 84, bottom: 76 } };
 const SIDE = 84, GAP = 34;
-const COLORS = { paper: '#FBF8F2', forest: '#1F4D3A', ink: '#1D2B24', soft: '#4B5A52', clay: '#C4663F', gold: '#E9B44C', sand: '#F4EDE0' };
-const DISPLAY = 'Fraunces, "Noto Serif", "Noto Serif Ethiopic", "Noto Naskh Arabic", Nyala, Georgia, serif';
+const COLORS = { paper: '#FFFFFF', green: '#0B5D45', ink: '#0F1F19', soft: '#485A52', sun: '#FFC83D', mist: '#EAF4EF' };
+const DISPLAY = '"Inter Tight Variable", "Noto Serif", "Noto Serif Ethiopic", "Noto Naskh Arabic", Nyala, Georgia, serif';
 const BODY = 'Inter, "Noto Sans", "Noto Sans Ethiopic", "Noto Sans Arabic", Nyala, Arial, sans-serif';
 // Tall letters and marks above or below the line need room: Arabic and Ethiopic more than Latin.
 const STYLES = {
-  title: { font: size => `700 ${size}px ${DISPLAY}`, sizes: [84, 76, 68, 60, 52, 46], lines: 3, height: 1.3, color: COLORS.forest },
+  title: { font: size => `700 ${size}px ${DISPLAY}`, sizes: [84, 76, 68, 60, 52, 46], lines: 3, height: 1.3, color: COLORS.green },
   quote: { font: size => `400 ${size}px ${DISPLAY}`, sizes: [68, 62, 56, 50, 46, 42, 38, 34, 30], lines: 12, height: 1.5, color: COLORS.ink, bar: true },
-  word: { font: size => `700 ${size}px ${BODY}`, sizes: [40, 36, 32], lines: 2, height: 1.45, color: COLORS.forest },
+  word: { font: size => `700 ${size}px ${BODY}`, sizes: [40, 36, 32], lines: 2, height: 1.45, color: COLORS.green },
   note: { font: size => `400 ${size}px ${BODY}`, sizes: [36, 33, 30, 28], lines: 4, height: 1.45, color: COLORS.soft },
   byline: { font: size => `600 ${size}px ${BODY}`, sizes: [34, 30, 27], lines: 2, height: 1.45, color: COLORS.ink },
   address: { font: size => `400 ${size}px ${BODY}`, sizes: [28, 26, 24, 22, 20], lines: 1, height: 1.45, color: COLORS.soft },
@@ -93,17 +93,18 @@ export function layout(measureText, format, blocks) {
 export async function drawStory(canvas, format, blocks) {
   // The canvas does not wait for fonts by itself.
   const text = blocks.map(block => block.text || '').join(' ');
-  await Promise.all(['700 60px Fraunces', '400 60px Fraunces', '400 30px Inter', '700 30px Inter'].map(font => document.fonts?.load(font, `${text} Story Bridge`).catch(() => [])));
+  await Promise.all(['700 60px "Inter Tight Variable"', '400 60px "Inter Tight Variable"', '400 30px "Inter Variable"', '700 30px "Inter Variable"'].map(font => document.fonts?.load(font, `${text} Story Bridge`).catch(() => [])));
   const { width, height, top } = FORMATS[format];
   canvas.width = width; canvas.height = height;
   const pen = canvas.getContext('2d');
   const plan = layout((value, font) => { pen.font = font; return pen.measureText(value).width; }, format, blocks);
   pen.fillStyle = COLORS.paper; pen.fillRect(0, 0, width, height);
-  const band = 34, tiles = [COLORS.forest, COLORS.gold, COLORS.clay, COLORS.sand];
-  for (let x = 0; x < width; x += 45) { pen.fillStyle = tiles[(x / 45) % 4]; pen.fillRect(x, 0, 45, band); pen.fillRect(width - x - 45, height - band, 45, band); }
+  pen.fillStyle = COLORS.green; pen.fillRect(0, height - 24, width, 24);
+  const mark = new Path2D('M5 46V31C19 18 57 18 71 31V46H63A11 11 0 0 0 41 46H35A11 11 0 0 0 13 46Z'), sun = new Path2D('M43 14A5 5 0 1 1 33 14A5 5 0 1 1 43 14Z');
+  pen.save(); pen.translate(SIDE - 6, top - 10); pen.scale(1.2, 1.2); pen.fill(mark); pen.fillStyle = COLORS.sun; pen.fill(sun); pen.restore();
   pen.textBaseline = 'middle'; pen.textAlign = 'left'; pen.direction = 'ltr';
-  pen.fillStyle = COLORS.clay; pen.font = `700 34px ${DISPLAY}`; pen.fillText('Story Bridge', SIDE, top + 20);
-  pen.fillStyle = COLORS.gold;
+  pen.fillStyle = COLORS.ink; pen.font = `700 38px ${DISPLAY}`; pen.fillText('Story Bridge', SIDE + 100, top + 28);
+  pen.fillStyle = COLORS.sun;
   for (const bar of plan.bars) pen.fillRect(bar.x, bar.y + 6, 8, bar.height - 12);
   for (const line of plan.lines) {
     pen.font = line.font; pen.fillStyle = line.color; pen.direction = line.rtl ? 'rtl' : 'ltr'; pen.textAlign = line.rtl ? 'right' : 'left';

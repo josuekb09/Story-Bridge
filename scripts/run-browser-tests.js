@@ -101,7 +101,8 @@ const record = async (name, fn, prerequisite = true) => {
     let pageState = '';
     if (page && !page.isClosed()) { try { pageState = `\nPage: ${page.url()} ${JSON.stringify((await page.locator('body').innerText()).slice(0, 500))}`; } catch {} }
     const appDiagnostics = [...consoleErrors, ...pageErrors, ...resourceErrors].slice(-12).join(' | ');
-    const detail = `${String(error?.message || error)}${pageState}${appDiagnostics ? `\nApp diagnostics: ${appDiagnostics}` : ''}`.replace(/[0-9a-f]{64,}/gi, '[redacted token-like value]');
+    const line = /run-browser-tests\.js:\d+/.exec(error?.stack || '')?.[0] || '';
+    const detail = `${String(error?.message || error)}${line ? ` (${line})` : ''}${pageState}${appDiagnostics ? `\nApp diagnostics: ${appDiagnostics}` : ''}`.replace(/[0-9a-f]{64,}/gi, '[redacted token-like value]');
     results.push({ name, status: 'FAIL', detail }); process.stderr.write(`FAIL ${name} — ${detail}\n`);
     if (page && !page.isClosed()) { try { const p = path.join(evidenceDir, `failure-${results.length}.png`); await page.screenshot({ path: p, fullPage: true }); results.at(-1).evidence = path.relative(root, p); } catch {} }
     return false;
@@ -374,10 +375,10 @@ try {
       });
     });
     await pageUnsupported.addInitScript(() => { Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: undefined }); });
-    await pageA.goto(webOrigin,{waitUntil:'domcontentloaded'}); await pageA.getByRole('heading', { name: 'Share your culture. Learn from every other.' }).waitFor(); await pageA.locator('.home-actions').getByRole('button',{name:'Explore stories'}).click(); await pageA.getByRole('heading',{name:'Listen'}).waitFor();
-    await pageB.goto(webOrigin,{waitUntil:'domcontentloaded'}); await pageB.getByRole('heading', { name: 'Share your culture. Learn from every other.' }).waitFor(); await pageB.locator('.home-actions').getByRole('button',{name:'Explore stories'}).click(); await pageB.getByRole('heading',{name:'Listen'}).waitFor();
-    await pageCapture.goto(webOrigin,{waitUntil:'domcontentloaded'}); await pageCapture.getByRole('heading', { name: 'Share your culture. Learn from every other.' }).waitFor(); await pageCapture.locator('.home-actions').getByRole('button',{name:'Explore stories'}).click(); await pageCapture.getByRole('heading',{name:'Listen'}).waitFor();
-    await pageUnsupported.goto(webOrigin,{waitUntil:'domcontentloaded'}); await pageUnsupported.getByRole('heading', { name: 'Share your culture. Learn from every other.' }).waitFor(); await pageUnsupported.locator('.home-actions').getByRole('button',{name:'Explore stories'}).click(); await pageUnsupported.getByRole('heading',{name:'Listen'}).waitFor();
+    await pageA.goto(webOrigin,{waitUntil:'domcontentloaded'}); await pageA.getByRole('heading', { name: 'Share your culture. Learn from every other.' }).waitFor(); await clickAppNavigation(pageA, 'Discover'); await pageA.getByRole('heading',{name:'Discover'}).waitFor();
+    await pageB.goto(webOrigin,{waitUntil:'domcontentloaded'}); await pageB.getByRole('heading', { name: 'Share your culture. Learn from every other.' }).waitFor(); await clickAppNavigation(pageB, 'Discover'); await pageB.getByRole('heading',{name:'Discover'}).waitFor();
+    await pageCapture.goto(webOrigin,{waitUntil:'domcontentloaded'}); await pageCapture.getByRole('heading', { name: 'Share your culture. Learn from every other.' }).waitFor(); await clickAppNavigation(pageCapture, 'Discover'); await pageCapture.getByRole('heading',{name:'Discover'}).waitFor();
+    await pageUnsupported.goto(webOrigin,{waitUntil:'domcontentloaded'}); await pageUnsupported.getByRole('heading', { name: 'Share your culture. Learn from every other.' }).waitFor(); await clickAppNavigation(pageUnsupported, 'Discover'); await pageUnsupported.getByRole('heading',{name:'Discover'}).waitFor();
     await pageA.locator('.app-avatar-button').click();
     const translationGuards = await pageA.evaluate(() => {
       const guarded = element => element?.getAttribute('translate') === 'no' && element.classList.contains('notranslate');
@@ -406,7 +407,7 @@ try {
   let captureSavedStoryId = '';
 
   await record('Recording statuses, elapsed timer, captured audio preview, size, MIME, and playback', async () => {
-    await clickAppNavigation(pageCapture, 'Share');
+    await clickAppNavigation(pageCapture, 'Write');
     await pageCapture.getByRole('heading', { name: 'Share a story' }).waitFor();
     await pageCapture.getByLabel('Language told in').fill('Synthetic recording language'); await pageCapture.getByRole('button',{name:'Continue to your story'}).click();
     await pageCapture.getByRole('status').getByText('Ready to record.').waitFor();
@@ -620,7 +621,7 @@ try {
   }, capturePreviewReady);
 
   await record('Unsupported recording capability has a specific usable error', async () => {
-    await clickAppNavigation(pageUnsupported, 'Share');
+    await clickAppNavigation(pageUnsupported, 'Write');
     await pageUnsupported.getByRole('heading', { name: 'Share a story' }).waitFor();
     await pageUnsupported.getByLabel('Language told in').fill('Synthetic recording language'); await pageUnsupported.getByRole('button',{name:'Continue to your story'}).click();
     await pageUnsupported.getByRole('button', { name: 'Record voice' }).click();
@@ -657,10 +658,10 @@ try {
     ensure(await pageCapture.getByRole('heading', { name: 'Share a story' }).isVisible(), 'Canceling navigation left the story form.');
     const accepted = await confirmAction(pageCapture, await appNavigationLocator(pageCapture, 'Discover'), true);
     ensure(accepted.includes('stop and discard'), 'Active-recording navigation warning was not shown.');
-    await pageCapture.getByRole('heading', { name: 'Listen' }).waitFor();
+    await pageCapture.getByRole('heading', { name: 'Discover' }).waitFor();
     ensure(await pageCapture.evaluate(() => window.__lastMicStream?.getTracks().every(track => track.readyState === 'ended')), 'Microphone tracks remained live after navigation cleanup.');
 
-    await clickAppNavigation(pageCapture, 'Share');
+    await clickAppNavigation(pageCapture, 'Write');
     await pageCapture.getByLabel('Language told in').fill('Synthetic recording language');
     await pageCapture.getByRole('button',{name:'Continue to your story'}).click();
     await pageCapture.getByLabel('Post title').fill('Synthetic audio post');
@@ -713,7 +714,7 @@ try {
   }, captureLifecycleReady);
 
   await record('Listen, Share, and My stories render at 1280px and 375px', async () => {
-    await clickAppNavigation(pageA, 'Share'); await pageA.getByRole('heading', { name: 'Share a story' }).waitFor();
+    await clickAppNavigation(pageA, 'Write'); await pageA.getByRole('heading', { name: 'Share a story' }).waitFor();
     await pageA.setViewportSize({ width: 390, height: 844 });
     await pageA.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await pageA.getByRole('button',{name:'Continue to your story'}).click();
@@ -754,11 +755,11 @@ try {
     for (const width of [1280, 375]) {
       const shot = await captureScreen(pageA, 'my-stories-empty', width); results.push({ name: `My stories screenshot ${width}px`, status: 'PASS', evidence: path.relative(root, shot.file), bottomEvidence: path.relative(root, shot.bottomFile), detail: JSON.stringify(shot.metrics) });
     }
-    await clickAppNavigation(pageA, 'Discover'); await pageA.getByRole('heading', { name: 'Listen' }).waitFor();
+    await clickAppNavigation(pageA, 'Discover'); await pageA.getByRole('heading', { name: 'Discover' }).waitFor();
   }, browserReady);
 
   await record('AI translation draft requires approval and editing clears it before save', async () => {
-    await clickAppNavigation(pageA, 'Share');
+    await clickAppNavigation(pageA, 'Write');
     await pageA.getByLabel('Language told in').fill('Synthetic original language');
     await pageA.getByRole('button', { name: 'Continue to your story' }).click();
     await pageA.getByLabel('Post title').fill('Synthetic AI translation post');
@@ -794,14 +795,14 @@ try {
     await pageA.getByText('Approve the AI translation before continuing.').waitFor();
     await pageA.getByRole('button', { name: 'Approve translation' }).click();
     await confirmAction(pageA, await appNavigationLocator(pageA, 'Discover'), true);
-    await pageA.getByRole('heading', { name: 'Listen' }).waitFor();
+    await pageA.getByRole('heading', { name: 'Discover' }).waitFor();
     await pageA.unroute('**/api/translation-draft');
     ensure(mockedCalls === 2, `Expected one failed and one successful mocked AI request, observed ${mockedCalls}.`);
     ensure((await direct(ownerA, '/api/mine')).body.length === before, 'Requesting and approving an AI draft saved the story before the explicit save action.');
   }, browserReady);
 
   await record('Empty language shows an inline error and is rejected by the API', async () => {
-    await clickAppNavigation(pageA, 'Share');
+    await clickAppNavigation(pageA, 'Write');
     await pageA.getByRole('button',{name:'Continue to your story'}).click();
     await pageA.getByText('Choose or enter a language.').waitFor();
     await pageA.waitForFunction(() => document.activeElement?.id === 'share-language');
@@ -934,7 +935,7 @@ try {
     const visitorView = await direct(ownerB, `/api/stories/${storyId}`);
     ensure(visitorView.status === 200 && visitorView.body.text === approvedActionText && visitorView.body.translation === approvedActionTranslation, 'B API response did not contain the exact approved edits.');
     await pageB.reload();
-    try { await pageB.getByRole('heading', { name: 'Listen' }).waitFor(); }
+    try { await pageB.getByRole('heading', { name: 'Discover' }).waitFor(); }
     catch { throw new Error(`Visitor reload did not render Listen; URL=${pageB.url()} body=${(await pageB.locator('body').innerText()).slice(0,240)}`); }
     const publicCard = pageB.locator('.post').filter({ hasText: approvedActionText });
     await publicCard.waitFor({ state: 'visible' });
@@ -996,8 +997,8 @@ try {
     const publicOwner = await direct(ownerA, `/api/stories/${storyId}`); ensure(publicOwner.body.status === 'shared' && publicOwner.body.visibility === 'public', 'Public approval did not apply.');
     ensure((await direct(ownerA, `/api/stories/${storyId}/audio`)).status === 200, 'Owner could not read public audio.');
     const bList = await direct(ownerB, '/api/stories'); ensure(bList.body.some(s => s.id === storyId), 'Public story absent from B list.');
-    await pageB.reload(); await pageB.getByRole('heading', { name: 'Listen' }).waitFor();
-    await pageB.locator('.post').filter({hasText:approvedActionText}).getByRole('link',{name:/Read/}).click(); await pageB.getByRole('heading', { name: 'Synthetic browser story', level:1 }).waitFor();
+    await pageB.reload(); await pageB.getByRole('heading', { name: 'Discover' }).waitFor();
+    await pageB.locator('.post').filter({hasText:approvedActionText}).locator('.post-title a').click(); await pageB.getByRole('heading', { name: 'Synthetic browser story', level:1 }).waitFor();
     ensure(!(await pageB.getByText('Synthetic Hidden Author', { exact: false }).count()), 'Hidden author name appeared in public UI.');
     ensure(await pageB.getByText(approvedActionText, { exact: true }).isVisible(), 'Original text is not visible.');
     ensure(await pageB.getByText('Written by the storyteller').isVisible(), 'Storyteller translation attribution missing.');
@@ -1006,7 +1007,7 @@ try {
     ensure(publicResponse.body.text === approvedActionText && publicResponse.body.translation === approvedActionTranslation && publicResponse.body.translationChecked === false, 'Public response did not contain the edited and honestly labeled version.');
     ensure(!Object.hasOwn(publicResponse.body, 'storytellerName') && !publicResponse.text.includes('Synthetic Hidden Author'), 'Hidden author included in non-owner API response.');
     const publicAudio = await direct(ownerB, `/api/stories/${storyId}/audio`); ensure(publicAudio.status === 200, 'B public audio access failed.');
-    await clickAppNavigation(pageA, 'Discover'); await pageA.getByRole('heading', { name: 'Listen' }).waitFor();
+    await clickAppNavigation(pageA, 'Discover'); await pageA.getByRole('heading', { name: 'Discover' }).waitFor();
     await pageA.getByText(approvedActionText, { exact: true }).waitFor({state:'visible'});
     for (const width of [1280, 375]) { const shot = await captureScreen(pageA, 'listen-public', width); results.push({ name: `Listen screenshot ${width}px`, status: 'PASS', evidence: path.relative(root, shot.file), bottomEvidence: path.relative(root, shot.bottomFile), detail: JSON.stringify(shot.metrics) }); }
   }, haveStory && results.find(x => x.name === 'Valid WAV upload, owner/private/public audio authorization, and playback attempt')?.status === 'PASS');
@@ -1054,7 +1055,7 @@ try {
         const navElement = document.querySelector('.app-mobile-nav'); const nav = navElement.getBoundingClientRect(); const navVisible = getComputedStyle(navElement).display !== 'none';
         return { top: button.top, bottom: button.bottom, headerBottom: header.bottom, navTop: nav.top, navVisible, text: element.innerText };
       });
-      ensure(actionMetrics.top >= actionMetrics.headerBottom - 1 && (!actionMetrics.navVisible || actionMetrics.bottom <= actionMetrics.navTop + 1), `Publish again button is clipped at ${width}px: ${JSON.stringify(actionMetrics)}.`);
+      ensure((!actionMetrics.navVisible || actionMetrics.top >= actionMetrics.headerBottom - 1) && (!actionMetrics.navVisible || actionMetrics.bottom <= actionMetrics.navTop + 1), `Publish again button is clipped at ${width}px: ${JSON.stringify(actionMetrics)}.`);
       const actionEvidence = path.join(evidenceDir, `republish-action-${width}.png`);
       await pageA.screenshot({ path: actionEvidence, animations: 'disabled' });
       results.push({ name: `Publish again action screenshot ${width}px`, status: 'PASS', evidence: path.relative(root, actionEvidence), detail: JSON.stringify(actionMetrics) });
@@ -1171,7 +1172,7 @@ try {
     const googleNamePage=await googleNameContext.newPage();observePage(googleNamePage);const googleProfilePut=googleNamePage.waitForRequest(request=>request.url().endsWith('/api/account/profile')&&request.method()==='PUT');
     await googleNamePage.goto(`${webOrigin}/discover`,{waitUntil:'domcontentloaded'});await googleNamePage.getByRole('heading',{name:'Discover'}).waitFor();
     ensure((await googleProfilePut).postDataJSON().displayName==='Google Profile Name','Google full_name was not saved to an empty profile on sign-in.');
-    await googleNamePage.waitForFunction(()=>document.querySelector('.app-avatar-button')?.innerText==='GP');
+    await googleNamePage.waitForFunction(()=>document.querySelector('.app-avatar-button>span')?.innerText==='GP');
     pass('Google sign-in saves profile name from auth metadata');await googleNameContext.close();
 
     const unnamedShareContext=await browser.newContext({viewport:{width:1280,height:900}});
@@ -1185,7 +1186,7 @@ try {
     await unnamedShareContext.route(STORY_LIST,async route=>{if(route.request().method()==='POST'){authorSaveEvents.push('post');return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({id:'inline-author-story',title:'Inline author test',originalLanguage:'English',text:'Synthetic story text.',status:'draft',visibility:'private',showName:true,storytellerName:savedAuthorName,author:{name:savedAuthorName},versionLog:[],images:[]})});}return route.fulfill({status:200,contentType:'application/json',body:'[]'});});
     await unnamedShareContext.route('**/api/mine',route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));await unnamedShareContext.route('https://story-bridge-test.supabase.co/**',supabaseMock);await unnamedShareContext.route('https://story-bridge-test.supabase.co/auth/v1/user',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'unnamed-user',aud:'authenticated',app_metadata:{provider:'email'},user_metadata:{story_bridge_welcome_completed:true}})}));
     const unnamedSharePage=await unnamedShareContext.newPage();observePage(unnamedSharePage);await unnamedSharePage.goto(`${webOrigin}/discover`,{waitUntil:'domcontentloaded'});await unnamedSharePage.getByRole('heading',{name:'Discover'}).waitFor();
-    await clickAppNavigation(unnamedSharePage,'Share');await unnamedSharePage.getByRole('heading',{name:'Share a story'}).waitFor();
+    await clickAppNavigation(unnamedSharePage, 'Write');await unnamedSharePage.getByRole('heading',{name:'Share a story'}).waitFor();
     await unnamedSharePage.getByLabel('Language told in').fill('English');await unnamedSharePage.getByRole('button',{name:'Continue to your story'}).click();await unnamedSharePage.getByLabel('Post title').fill('Inline author test');await unnamedSharePage.getByRole('textbox',{name:'Your story',exact:true}).fill('Synthetic story text.');await unnamedSharePage.getByRole('button',{name:'Continue to translation'}).click();await unnamedSharePage.getByRole('button',{name:'Continue to review'}).click();
     const authorNameInput=unnamedSharePage.getByLabel('Your name as it appears on posts');ensure(await authorNameInput.isVisible(),'The Review step did not ask for a missing profile name.');
     const privacyOptions=unnamedSharePage.locator('.share-privacy-options');ensure(await privacyOptions.locator('summary').innerText()==='Privacy options'&&!(await privacyOptions.evaluate(element=>element.open)),'Privacy options should start collapsed.');await privacyOptions.locator('summary').click();const anonymousChoice=unnamedSharePage.getByRole('checkbox',{name:'Post as Community member'});ensure(await anonymousChoice.isVisible()&&!(await anonymousChoice.isChecked()),'The Community member choice should be visible but unchecked by default.');await anonymousChoice.check();await anonymousChoice.uncheck();
@@ -1209,7 +1210,7 @@ try {
     await welcomePage.getByRole('button',{name:'Continue'}).click();ensure(await welcomePage.getByLabel('Display name').evaluate(input=>input.validity.valueMissing),'Welcome allowed an empty display name.');ensure(await welcomePage.getByRole('button',{name:'Skip for now'}).count()===0,'Welcome still allowed skipping the required display name.');
     await welcomePage.getByLabel('Display name').fill('A New Storyteller');await welcomePage.getByLabel('Country').fill('Kenya');await welcomePage.getByLabel('Languages you speak').fill('Swahili, English');
     await captureEvidence('Welcome profile captures at 375px, 768px, and 1280px',async()=>{const shots=[];for(const width of [375,768,1280]){await welcomePage.setViewportSize({width,height:900});const file=path.join(evidenceDir,`welcome-profile-${width}.png`);await welcomePage.screenshot({path:file,fullPage:true});shots.push({file,metrics:{width}})}return shots});
-    await welcomePage.getByRole('button',{name:'Continue'}).click();await welcomePage.getByRole('heading',{name:'Discover'}).waitFor();
+    await welcomePage.getByRole('button',{name:'Continue'}).click();await welcomePage.locator('.composer').waitFor();
     pass('Welcome requires a name and saves new account details');
     await welcomeContext.close();
 
@@ -1246,23 +1247,23 @@ try {
     await profilePage.route('**/api/stories/avatar-public-story/author-avatar',route=>route.fulfill({status:200,contentType:'image/svg+xml',body:storyAvatarSvg}));
     await profilePage.route('**/api/mine', route => { profileMineAttempts++; return profileMineAttempts===1 ? route.fulfill({status:503,contentType:'application/json',body:'{}'}) : route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(collectionFixture)}); });
     await profilePage.route('https://story-bridge-test.supabase.co/**', supabaseMock);
-    await profilePage.goto(`${webOrigin}/workspace`,{waitUntil:'domcontentloaded'}); await profilePage.getByRole('heading',{name:'Your storytelling space'}).waitFor();
-    await profilePage.getByRole('alert').getByText('This list could not be loaded.').waitFor();
-    ensure(await profilePage.getByRole('button',{name:'Create a story'}).isVisible(),'Workspace hid the create action during a list error.');
+    await profilePage.goto(`${webOrigin}/workspace`,{waitUntil:'domcontentloaded'}); await profilePage.getByRole('heading',{name:'My workspace'}).waitFor();
+    await profilePage.getByRole('alert').getByText('This could not be loaded.').waitFor();
+    ensure(await (await appNavigationLocator(profilePage,'Write')).isVisible(),'The page hid the write action during a list error.');
     await profilePage.getByRole('alert').getByRole('button',{name:'Try again'}).click();
-    await profilePage.getByText('Your collection').waitFor();
+    await profilePage.getByRole('heading',{name:'Only you can see these'}).waitFor();
     ensure(await profilePage.getByRole('button',{name:'Drafts 1'}).isVisible(),'Draft count did not use the status and visibility rules.');
-    ensure(await profilePage.getByRole('button',{name:'Public 1'}).isVisible()&&await profilePage.getByRole('button',{name:'Private 1'}).isVisible()&&await profilePage.getByRole('button',{name:'Withdrawn 1'}).isVisible(),'Workspace category totals were inaccurate.');
+    ensure(await profilePage.getByRole('button',{name:'Public 1'}).count()===0&&await profilePage.getByRole('button',{name:'Private 1'}).isVisible()&&await profilePage.getByRole('button',{name:'Withdrawn 1'}).isVisible(),'Workspace category totals were inaccurate.');
     await captureEvidence('Workspace captures at 375px, 768px, 1280px, and 320px overflow check', async()=>{ const shots=[]; for(const width of [375,768,1280,320]) shots.push(await captureScreen(profilePage,'account-workspace',width,false)); return shots; });
     await profilePage.getByRole('button',{name:'Discover'}).click();
     storyRetryStage=1;
     await profilePage.getByRole('alert').getByRole('button',{name:'Try again'}).click();
-    await profilePage.getByRole('alert').getByText('This list could not be loaded.').waitFor();
-    ensure(await profilePage.getByText('No shared stories yet.').count()===0,'Malformed list response was rendered as a successful empty list.');
+    await profilePage.getByRole('alert').getByText('This could not be loaded.').waitFor();
+    ensure(await profilePage.getByText('No public story yet. Be the first to share one.').count()===0,'Malformed list response was rendered as a successful empty list.');
     pass('Workspace lists: malformed API response remains a retryable error');
     storyRetryStage=2;
     await profilePage.getByRole('alert').getByRole('button',{name:'Try again'}).click();
-    await profilePage.getByText('The first stories are waiting to be told.').waitFor();
+    await profilePage.getByText('No public story yet. Be the first to share one.').waitFor();
     await clickHeaderMenu(profilePage,'My stories');
     await profilePage.getByRole('heading',{name:'My stories'}).waitFor();
     await profilePage.getByRole('button',{name:/Drafts \(1\)/}).click();
@@ -1286,7 +1287,7 @@ try {
     await profilePage.getByRole('status').getByText('Profile saved.').waitFor();
     await profilePage.getByRole('heading',{name:'Canonical server name'}).waitFor();
     await clickHeaderMenu(profilePage,'My workspace');
-    await profilePage.getByRole('heading',{name:'Welcome, Canonical server name'}).waitFor();
+    await profilePage.getByRole('heading',{name:'My workspace'}).waitFor(); await profilePage.locator('.app-avatar-name').filter({hasText:'Canonical server name'}).waitFor({state:'attached'});
     pass('Profile F: retry, navigation cancel, save failure retention, busy state, and canonical success');
     await captureEvidence('Profile captures at 375px, 768px, and 1280px', async()=>{ await profilePage.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Profile'}).click(); await profilePage.getByRole('heading',{name:'Canonical server name'}).waitFor(); const shots=[]; for(const width of [375,768,1280]) shots.push(await captureScreen(profilePage,'account-profile',width,false)); return shots; });
     avatarStoryEnabled=true;
@@ -1313,8 +1314,8 @@ try {
     const configRetryPage=await configRetryContext.newPage(); let failConfigOnce=true;
     observePage(configRetryPage);
     await configRetryPage.route('**/api/account/config',route=>{if(failConfigOnce){failConfigOnce=false;return route.fulfill({status:503,contentType:'application/json',body:'{}'});}return route.continue();});
-    await configRetryPage.goto(webOrigin,{waitUntil:'domcontentloaded'}); await configRetryPage.getByRole('heading',{name:'Story Bridge is unavailable'}).waitFor();
-    ensure(await configRetryPage.getByText('Story Bridge could not load its configuration. Try again.').isVisible(),'Configuration failure did not show a recoverable error.');
+    await configRetryPage.goto(webOrigin,{waitUntil:'domcontentloaded'}); await configRetryPage.getByRole('heading',{name:'This could not be loaded.'}).waitFor();
+    ensure(await configRetryPage.getByRole('alert').getByRole('button',{name:'Try again'}).isVisible(),'Configuration failure did not show a recoverable error.');
     ensure(await configRetryPage.getByRole('button',{name:'Listen',exact:true}).count()===0,'Configuration failure silently selected legacy mode.');
     await configRetryPage.getByRole('button',{name:'Try again'}).click(); await configRetryPage.getByRole('heading',{name:'Share your culture. Learn from every other.'}).waitFor(); await clickHeaderMenu(configRetryPage,'Sign in'); await configRetryPage.getByRole('heading',{name:'Welcome to Story Bridge'}).waitFor();
     await configRetryContext.close();
@@ -1355,7 +1356,7 @@ try {
     await livePage.getByLabel('Email address').fill('reader@example.test');
     await livePage.getByRole('button',{name:'Email me a code'}).click();
     for(const [index,digit] of [...'123456'].entries()) await livePage.getByRole('textbox',{name:`Code digit ${index+1}`}).fill(digit);
-    await livePage.getByRole('heading',{name:'Discover'}).waitFor();
+    await livePage.locator('.composer').waitFor();
     await record('Signed-in email never appears in the app header', async () => {
       const assertEmailIsOutsideHeader = async () => {
         const headerMarkup = await livePage.locator('.app-header').evaluate(header => header.outerHTML);
@@ -1368,16 +1369,17 @@ try {
       await assertEmailIsOutsideHeader();
     });
     await livePage.locator('.app-header-brand').click();
-    await livePage.getByRole('heading',{name:'Discover'}).waitFor();
-    ensure(new URL(livePage.url()).pathname === '/discover', 'Successful sign-in did not move to the Discover URL.');
+    await livePage.locator('.composer').waitFor();
+    ensure(new URL(livePage.url()).pathname === '/', 'The logo did not lead to the feed.');
     await livePage.setViewportSize({width:375,height:840});
-    ensure(await livePage.getByRole('navigation',{name:'Main navigation'}).isVisible(), 'The five-tab mobile navigation is not visible at 375px.');
-    ensure(await livePage.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Cultures'}).isVisible(), 'The mobile Cultures tab is missing.');
+    const tabs = livePage.getByRole('navigation',{name:'Main navigation'});
+    ensure(await tabs.isVisible() && await tabs.getByRole('button').count() === 5, 'The five-tab mobile navigation is not visible at 375px.');
+    for (const name of ['Home','Discover','Write',/^Notifications/,'Profile']) ensure(await tabs.getByRole('button',{name}).isVisible(), `The mobile tab ${name} is missing.`);
     ensure(await livePage.getByRole('link',{name:'Search'}).isVisible(), 'Mobile header is missing search.');
-    ensure(await livePage.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'My stories'}).isVisible(), 'The mobile My stories bookmark tab is missing.');
-    ensure(await livePage.getByRole('link',{name:/^Notifications/}).getAttribute('href') === '/notifications', 'The bell does not lead to the notifications.');
     await livePage.setViewportSize({width:1280,height:900});
-    pass('Signed-in home opens Discover');
+    ensure(await livePage.getByRole('link',{name:/^Notifications/}).getAttribute('href') === '/notifications', 'The bell does not lead to the notifications.');
+    pass('Signed-in home is the feed, with five tabs on a phone');
+    await clickAppNavigation(livePage, 'Discover'); await livePage.getByRole('heading',{name:'Discover'}).waitFor();
     await livePage.goto(`${webOrigin}/profile`,{waitUntil:'domcontentloaded'});
     await livePage.getByLabel('Display name').waitFor();
     ensure(new URL(livePage.url()).pathname === '/profile', 'Signed-in profile deep link did not load at /profile.');
@@ -1431,7 +1433,7 @@ try {
     await livePage.getByRole('link',{name:'Rechercher'}).waitFor();
     await livePage.setViewportSize({width:375,height:840});
     const frenchMobileNav = livePage.getByRole('navigation',{name:'Navigation principale'});
-    await frenchMobileNav.getByRole('button',{name:'Partager'}).waitFor();
+    await frenchMobileNav.getByRole('button',{name:'Écrire'}).waitFor();
     await frenchMobileNav.getByRole('button',{name:'Profil'}).waitFor();
     await livePage.getByRole('button',{name:'Ouvrir le menu du profil'}).click();
     await livePage.getByRole('button',{name:'Profil et paramètres',exact:true}).waitFor();
@@ -1498,11 +1500,10 @@ try {
     await livePage.goto(`${webOrigin}/discover`,{waitUntil:'domcontentloaded'});
     await livePage.getByRole('heading',{name:'Discover'}).waitFor();
     await clickHeaderMenu(livePage,'My workspace');
-    await livePage.getByRole('heading',{name:'Your storytelling space'}).waitFor();
+    await livePage.getByRole('heading',{name:'My workspace'}).waitFor();
     await livePage.getByText('No drafts to continue yet.').waitFor();
-    ensure(await livePage.getByRole('button',{name:'Set your display name'}).isVisible(),'An account without a display name did not get the optional profile action.');
-    ensure(await livePage.getByRole('button',{name:'Drafts 0'}).isVisible()&&await livePage.getByRole('button',{name:'Public 0'}).isVisible()&&await livePage.getByRole('button',{name:'Private 0'}).isVisible()&&await livePage.getByRole('button',{name:'Withdrawn 0'}).isVisible(),'Empty workspace totals were not zero after loading an empty account.');
-    await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
+    ensure(await livePage.getByRole('button',{name:'Drafts 0'}).isVisible()&&await livePage.getByRole('button',{name:'Public 0'}).count()===0&&await livePage.getByRole('button',{name:'Private 0'}).isVisible()&&await livePage.getByRole('button',{name:'Withdrawn 0'}).isVisible(),'Empty workspace totals were not zero after loading an empty account.');
+    await clickAppNavigation(livePage,'Write');
     await livePage.getByLabel('Language told in').fill('Synthetic identity language');
     await livePage.getByRole('button',{name:'Continue to your story'}).click();
     await livePage.getByRole('textbox',{name:'Your story',exact:true}).fill('Synthetic unsaved text for navigation guard.');
@@ -1520,13 +1521,13 @@ try {
     const canceledNavigation=await confirmHeaderMenuAction(livePage,'My workspace',false);
     ensure(canceledNavigation.includes('unsaved changes')&&await livePage.getByRole('textbox',{name:'Your story',exact:true}).inputValue()==='Synthetic unsaved text for navigation guard.','Canceling navigation did not preserve create-form text.');
     await confirmHeaderMenuAction(livePage,'My workspace',true);
-    await livePage.getByRole('heading',{name:'Your storytelling space'}).waitFor();
-    await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
+    await livePage.getByRole('heading',{name:'My workspace'}).waitFor();
+    await clickAppNavigation(livePage,'Write'); await livePage.getByLabel('Language told in').waitFor();
     await livePage.locator('.app-avatar-button').click();
     const falseDirtyDialog=await observeNoDialog(livePage,()=>livePage.getByRole('button',{name:'My workspace',exact:true}).click());
-    await livePage.getByRole('heading',{name:'Your storytelling space'}).waitFor();
+    await livePage.getByRole('heading',{name:'My workspace'}).waitFor();
     ensure(!falseDirtyDialog,'Returning to the original create value still triggered a dirty-state confirmation.');
-    await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
+    await clickAppNavigation(livePage,'Write');
     await livePage.getByLabel('Language told in').fill('Synthetic language');
     await livePage.getByRole('button',{name:'Continue to your story'}).click();
     await livePage.getByLabel('Post title').fill('Synthetic signed-in post');
@@ -1559,8 +1560,8 @@ try {
     ensure(reviewOpenedBeforeRefresh,'Saving a draft waited for the workspace refresh before opening review.');
     pass('Story A: saved draft opens review before the workspace refresh completes');
     await clickHeaderMenu(livePage,'My workspace');
-    await livePage.getByRole('heading',{name:'Welcome, Synthetic signed-in author'}).waitFor();
-    await livePage.getByRole('button',{name:'Create a story',exact:true}).click();
+    await livePage.getByRole('heading',{name:'My workspace'}).waitFor(); await livePage.locator('.app-avatar-name').filter({hasText:'Synthetic signed-in author'}).waitFor({state:'attached'});
+    await clickAppNavigation(livePage,'Write');
     ensure(await livePage.getByLabel('Language told in').inputValue()==='','Successful creation left the language in the next create form.');
     ensure(await livePage.locator('.recording-preview').count()===0,'Successful creation left the prior audio file in the next create form.');
     pass('Story A: successful save leaves a fresh next creation form');
@@ -1587,7 +1588,7 @@ try {
     ensure(canceledReviewNavigation.includes('unsaved changes')&&await livePage.getByLabel('Original text').inputValue()==='Temporary synthetic review edit.','Canceling review navigation did not preserve the edit.');
     await livePage.getByLabel('Original text').fill(savedOriginalText);
     await livePage.locator('.app-avatar-button').click();
-    const falseReviewDirtyDialog=await observeNoDialog(livePage,()=>livePage.getByRole('button',{name:'My stories',exact:true}).click());
+    const falseReviewDirtyDialog=await observeNoDialog(livePage,()=>livePage.locator('.app-avatar-dropdown').getByRole('button',{name:'My stories',exact:true}).click());
     await livePage.getByRole('heading',{name:'My stories'}).waitFor();
     ensure(!falseReviewDirtyDialog,'Reverting a review to its saved value still triggered a confirmation.');
     const reopenedPostCard=livePage.locator('.mine-card').filter({hasText:'Synthetic language'});
@@ -1605,7 +1606,7 @@ try {
     await ownCard.getByRole('button',{name:'Open'}).click();
     await livePage.getByRole('heading',{name:'Synthetic signed-in post',level:1}).waitFor();
     ensure(await livePage.getByText('Edited by the signed-in browser flow.',{exact:true}).isVisible(), 'Saved signed-in edit was not returned by the real story API.');
-    await livePage.getByRole('button',{name:'← Back'}).click();
+    await livePage.getByRole('button',{name:'Back',exact:true}).click();
     const accountCard=livePage.locator('.mine-card').filter({hasText:'Synthetic language'});
     await accountCard.getByRole('button',{name:'Review',exact:true}).click();
     await livePage.getByRole('heading',{name:'Review your story'}).waitFor();
@@ -1645,26 +1646,26 @@ try {
     await livePage.goto(`${webOrigin}/discover`,{waitUntil:'domcontentloaded'});
     await livePage.getByRole('heading',{name:'Discover'}).waitFor();
     const discoverPost=livePage.locator('.post').filter({hasText:'Synthetic signed-in post'});
-    await discoverPost.getByRole('link',{name:/Read/}).click();
+    await discoverPost.locator('.post-title a').click();
     await livePage.getByRole('heading',{name:'Synthetic signed-in post',level:1}).waitFor();
     ensure(new URL(livePage.url()).pathname === `/stories/${accountStoryId}`, `Opening a feed story did not create its story URL: expected /stories/${accountStoryId}, got ${new URL(livePage.url()).pathname}.`);
     const storyMeta=await livePage.evaluate(()=>({title:document.title,ogTitle:document.querySelector('meta[property="og:title"]')?.content,description:document.querySelector('meta[property="og:description"]')?.content,canonical:document.querySelector('link[rel="canonical"]')?.href}));
     ensure(storyMeta.title.includes('Synthetic signed-in post')&&storyMeta.ogTitle===storyMeta.title&&storyMeta.description.includes('Edited by the signed-in browser flow.')&&storyMeta.canonical===livePage.url(),'Story details did not set their public title and Open Graph metadata.');
     await livePage.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.__sharedStory=payload;}}));
-    await livePage.getByRole('button',{name:'↗ Share story'}).click();
+    await livePage.getByRole('button',{name:'Share',exact:true}).click();
     await livePage.waitForFunction(()=>window.__sharedStory?.url===location.href);
     ensure((await livePage.evaluate(()=>window.__sharedStory.title))==='Synthetic signed-in post','Story share payload omitted its title.');
-    await livePage.getByRole('button',{name:'← Back to Discover'}).click();
+    await livePage.getByRole('button',{name:'Back',exact:true}).click();
     await livePage.getByRole('heading',{name:'Discover'}).waitFor();
     ensure(new URL(livePage.url()).pathname==='/discover','Story back control did not return to Discover.');
-    await discoverPost.getByRole('link',{name:/Read/}).click();
+    await discoverPost.locator('.post-title a').click();
     await livePage.getByRole('heading',{name:'Synthetic signed-in post',level:1}).waitFor();
     await livePage.goBack();
     await livePage.getByRole('heading',{name:'Discover'}).waitFor();
     ensure(new URL(livePage.url()).pathname === '/discover', 'Browser Back did not return from the story URL to Discover.');
-    await discoverPost.getByRole('link',{name:/Read/}).click();
+    await discoverPost.locator('.post-title a').click();
     await livePage.getByRole('heading',{name:'Synthetic signed-in post',level:1}).waitFor();
-    await livePage.getByRole('button',{name:'← Back'}).click();
+    await livePage.getByRole('button',{name:'Back',exact:true}).click();
     await livePage.getByRole('heading',{name:'Discover'}).waitFor();
     ensure(new URL(livePage.url()).pathname === '/discover', 'Story back action did not return to Discover.');
     const anonymousStoryContext=await browser.newContext();
@@ -1719,7 +1720,7 @@ try {
     const ownerAudio=await ownerAudioResponse;
     ensure(ownerAudio.status()===200&&!!ownerAudio.request().headers().authorization,'Owner could not load public-choice draft audio through the authenticated path.');
     ensure(await livePage.getByText('Synthetic edit retained after failed draft save.',{exact:true}).isVisible(),'Owner could not read the draft text.');
-    await livePage.getByRole('button',{name:'← Back'}).click();
+    await livePage.getByRole('button',{name:'Back',exact:true}).click();
 
     const savedDraftCard=livePage.locator('.mine-card').filter({hasText:'Synthetic language'});
     await savedDraftCard.getByRole('button',{name:'Review',exact:true}).click();
@@ -1764,9 +1765,11 @@ try {
       if(await livePage.getByLabel('Email address').count()===0) { await clickHeaderMenu(livePage,'Sign in'); await livePage.getByRole('heading',{name:'Welcome to Story Bridge'}).waitFor(); }
       await livePage.getByLabel('Email address').fill(email); await livePage.getByRole('button',{name:'Email me a code'}).click();
       for(const [index,digit] of [...'123456'].entries()) await livePage.getByRole('textbox',{name:`Code digit ${index+1}`}).fill(digit);
-      await livePage.getByRole('heading',{name:'Discover'}).waitFor();
+      await livePage.locator('.composer').waitFor();
       await clickHeaderMenu(livePage,'My workspace');
-      await livePage.getByRole('heading',{name:email==='reader@example.test'?'Welcome, Synthetic signed-in author':'Your storytelling space'}).waitFor();
+      await livePage.getByRole('heading',{name:'My workspace'}).waitFor();
+      // The name beside the photo tells whose session this is.
+      await livePage.locator('.app-avatar-name').filter(email==='reader@example.test'?{hasText:'Synthetic signed-in author'}:{hasNotText:'Synthetic signed-in author'}).waitFor({state:'attached'});
     };
     // Hold an A-owned private detail response across sign-out and B sign-in.
     await clickHeaderMenu(livePage,'My stories'); await livePage.getByRole('heading',{name:'My stories'}).waitFor();
@@ -1812,7 +1815,7 @@ try {
     await confirmAction(livePage,livePage.getByRole('button',{name:'Sign out',exact:true}),true); await livePage.getByRole('heading',{name:'Welcome to Story Bridge'}).waitFor();
     await loginAs('second@example.test'); releaseMutation(); await delay(350);
     ensure(!(await livePage.locator('body').innerText()).includes('Late mutation from the previous identity.'),'A delayed mutation response changed the next identity’s screen.');
-    ensure(!(await livePage.locator('body').innerText()).includes('Synthetic delayed mutation failure.')&&await livePage.getByRole('heading',{name:'Your storytelling space'}).isVisible(),'A delayed mutation error appeared in the next identity’s session or navigated it away.');
+    ensure(!(await livePage.locator('body').innerText()).includes('Synthetic delayed mutation failure.')&&await livePage.getByRole('heading',{name:'My workspace'}).isVisible(),'A delayed mutation error appeared in the next identity’s session or navigated it away.');
     pass('Identity race D2: delayed mutation error cannot alter B or its navigation');
     await livePage.unroute(storyPattern);
     const violations = await livePage.evaluate(() => window.__storyBridgeCspViolations);

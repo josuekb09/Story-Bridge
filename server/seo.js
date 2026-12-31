@@ -13,6 +13,15 @@ const SITE_NAME = 'Story Bridge';
 
 const escapeHtml = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const clip = (value, length) => { const text = String(value || '').replace(/\s+/g, ' ').trim(); return text.length > length ? `${text.slice(0, length - 1).replace(/\s+\S*$/, '')}…` : text; };
+// Link previews are copied to other people's phones, so an email address in a story is never in one.
+const withoutEmails = value => String(value || '').replace(/[^\s@<>()"'“”]+@[^\s@<>()"'“”]+\.[^\s@<>()"'“”,;:]+/g, '…');
+const oneLine = value => String(value || '').replace(/\s+/g, ' ').trim();
+// The first two lines, and never the whole story: a very short one is cut as well.
+export function excerpt(text) {
+  const whole = oneLine(withoutEmails(text));
+  const lines = clip(withoutEmails(text).split(/\r?\n/).map(oneLine).filter(Boolean).slice(0, 2).join(' '), 160);
+  return lines.length < whole.length ? lines.endsWith('…') ? lines : `${lines} …` : clip(whole, Math.max(2, Math.ceil(whole.length * 2 / 3)));
+}
 const jsonForHtml = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 
 function languageCode(label) {
@@ -38,9 +47,9 @@ const STATIC_PAGES = {
   '/privacy': { title: 'Privacy notice — Story Bridge', description: 'What Story Bridge collects, why, and what you can do about it.' },
 };
 // Routes the app knows; anything else gets HTTP 404 (the app still shows its own "Page not found").
-const APP_ROUTES = new Set([...Object.keys(STATIC_PAGES), '/listen', '/share', '/mine', '/notifications', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review']);
+const APP_ROUTES = new Set([...Object.keys(STATIC_PAGES), '/listen', '/share', '/mine', '/saved', '/notifications', '/messages', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review']);
 // /try stays out of search engines while it still shows placeholder passages.
-const NOINDEX = new Set(['/share', '/mine', '/notifications', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(ELDER_QUESTIONS_REVIEWED ? [] : ['/ask']), ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
+const NOINDEX = new Set(['/share', '/mine', '/saved', '/notifications', '/messages', '/checkers', '/workspace', '/profile', '/admin', '/welcome', '/review', '/search', ...(ELDER_QUESTIONS_REVIEWED ? [] : ['/ask']), ...(hasPlaceholders(loadPassages()) ? ['/try'] : [])]);
 
 export function cultureMeta(id, images = {}) {
   const item = SHOWCASE.find(entry => entry.id === id);
@@ -55,17 +64,23 @@ export function cultureMeta(id, images = {}) {
   };
 }
 
+// The same card for a private story, a members-only one, a deleted one and an address that never
+// existed, so the card does not tell which it is.
+const UNKNOWN_STORY = 'Stories from African cultures, told by the people who live them. Open the link to see whether you can read this one.';
+
 export function storyMeta(post) {
   if (!post) return null;
   const code = languageCode(post.originalLanguage);
   const image = post.images?.[0];
-  const author = post.author?.name || post.storytellerName || 'Community member';
-  const title = clip(post.title || 'A story', 90);
-  const description = clip(post.text || post.translation || `A story in ${post.originalLanguage || 'its original language'} on Story Bridge.`, 200);
+  const author = oneLine(withoutEmails(post.author?.name || post.storytellerName)) || 'Community member';
+  const title = clip(withoutEmails(post.title) || 'A story', 90);
+  const language = LANGUAGES.find(item => item.code === code)?.name || clip(withoutEmails(post.originalLanguage), 40);
+  const start = excerpt(post.text || post.translation) || 'Open it to listen.';
+  const description = language ? `${language} · ${start}` : start;
   return {
     title: `${title} — Story Bridge`, description, type: 'article', locale: ogLocale(code),
     // A JPEG in both cases: WhatsApp and others may show no preview for WebP or SVG.
-    image: image?.url ? `${SITE_ORIGIN}/api/stories/${encodeURIComponent(post.id)}/preview.jpg?v=${encodeURIComponent(String(image.sha256 || image.id || image.url).slice(-12))}` : DEFAULT_IMAGE, imageAlt: image?.altText || title,
+    image: image?.url ? `${SITE_ORIGIN}/api/stories/${encodeURIComponent(post.id)}/preview.jpg?v=${encodeURIComponent(String(image.sha256 || image.id || image.url).slice(-12))}` : DEFAULT_IMAGE, imageAlt: withoutEmails(image?.altText) || title,
     imageWidth: 1200, imageHeight: 630,
     jsonLd: { '@context': 'https://schema.org', '@type': 'Article', headline: title, description, inLanguage: code || undefined, datePublished: post.createdAt || undefined, author: { '@type': 'Person', name: author }, image: image?.url ? [`${SITE_ORIGIN}${image.url}`] : undefined, publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_ORIGIN } },
   };
@@ -80,8 +95,11 @@ export function metaForPath(pathname, { findPost = () => null, images = {} } = {
     try { id = decodeURIComponent(story[1]); } catch { return { status: 404, meta: { title: 'Page not found — Story Bridge', noindex: true } }; }
     const meta = storyMeta(findPost(id));
     // Unknown here can still be a members-only or brand-new post: keep 200 and the generic shell.
-    return { status: 200, meta: meta ? { ...meta, canonical: `/stories/${encodeURIComponent(id)}` } : { noindex: true } };
+    return { status: 200, meta: meta ? { ...meta, canonical: `/stories/${encodeURIComponent(id)}` } : { noindex: true, description: UNKNOWN_STORY } };
   }
+  // A storyteller is found through their stories, not through a search engine.
+  if (/^\/storyteller\/[^/]+$/.test(pathOnly)) return { status: 200, meta: { title: 'A storyteller — Story Bridge', description: 'A person who tells stories on Story Bridge.', noindex: true } };
+  if (/^\/messages\/[^/]+$/.test(pathOnly)) return { status: 200, meta: { title: 'Messages — Story Bridge', noindex: true } };
   const culture = /^\/cultures\/([^/]+)$/.exec(pathOnly);
   if (culture) {
     let id = '';
@@ -99,7 +117,8 @@ export function metaForPath(pathname, { findPost = () => null, images = {} } = {
   return { status: 404, meta: { title: 'Page not found — Story Bridge', noindex: true } };
 }
 
-const replaceTag = (html, pattern, replacement) => pattern.test(html) ? html.replace(pattern, replacement) : html;
+// The replacement is a function: in a plain string, "$&" or "$'" in someone's title would copy parts of the page.
+const replaceTag = (html, pattern, replacement) => html.replace(pattern, () => replacement);
 
 export function renderShell(shell, meta = {}) {
   let html = shell;
@@ -134,5 +153,5 @@ export function renderShell(shell, meta = {}) {
   }
   if (meta.noindex) extra.push('<meta name="robots" content="noindex" />');
   if (meta.jsonLd) extra.push(`<script type="application/ld+json">${jsonForHtml(meta.jsonLd)}</script>`);
-  return extra.length ? html.replace('</head>', `${extra.join('')}</head>`) : html;
+  return extra.length ? html.replace('</head>', () => `${extra.join('')}</head>`) : html;
 }

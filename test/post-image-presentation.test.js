@@ -7,13 +7,11 @@ test('small culture and search thumbnails stay square without a loading label', 
   assert.deepEqual(getPostImagePresentation('thumbnail', { width: 1600, height: 900 }), {
     aspectRatio: '1 / 1', showLoadingLabel: false, showUnavailableText: false,
   });
-  const culturePage = fs.readFileSync(new URL('../src/pages/CulturesPage.jsx', import.meta.url), 'utf8');
-  const searchPage = fs.readFileSync(new URL('../src/pages/SearchPage.jsx', import.meta.url), 'utf8');
-  const styles = fs.readFileSync(new URL('../src/styles/components/cultures.css', import.meta.url), 'utf8');
-  assert.match(culturePage, /className="culture-story-thumb"[^>]*variant="thumbnail" sizes="56px"/);
-  assert.match(searchPage, /className="culture-story-thumb"[^>]*variant="thumbnail" sizes="56px"/);
-  assert.match(styles, /\.culture-story-thumb\{[^}]*aspect-ratio:1 \/ 1/);
-  assert.match(styles, /\.culture-story-thumb>\.post-image-content\{object-fit:cover\}/);
+  // One list draws them for the search, the cultures, a person's page and the related stories.
+  const list = fs.readFileSync(new URL('../src/components/StoryLinks.jsx', import.meta.url), 'utf8');
+  const styles = fs.readFileSync(new URL('../src/styles/components/story-links.css', import.meta.url), 'utf8');
+  assert.match(list, /className="story-link-thumb"[^>]*variant="thumbnail"/);
+  assert.match(styles, /\.story-link-thumb \.post-image-content\{object-fit:cover\}/);
 });
 
 test('full and feed images retain photo dimensions and their loading labels', () => {
@@ -23,6 +21,14 @@ test('full and feed images retain photo dimensions and their loading labels', ()
   assert.deepEqual(getPostImagePresentation('feed', { width: 800, height: 600 }), {
     aspectRatio: '800 / 600', showLoadingLabel: true, showUnavailableText: true,
   });
+});
+
+test('a card shows every photo in the same 4:3 window, cut to fill it; the story shows it whole', () => {
+  for (const image of [{ width: 900, height: 1600 }, { width: 1600, height: 900 }, {}]) assert.equal(getPostImagePresentation('card', image).aspectRatio, '4 / 3');
+  const read = file => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+  assert.match(read('components/StoryCard.jsx'), /className="post-photo" href=\{address\}[\s\S]{0,60}<PostImage variant="card"/);
+  assert.match(read('styles/components/feed.css'), /\.post-photo \.post-image-content\{object-fit:cover\}/);
+  assert.match(read('styles/components/post-media.css'), /\.post-image-content\{[^}]*object-fit:contain\}/);
 });
 
 test('completed cached post images leave the loading state', () => {

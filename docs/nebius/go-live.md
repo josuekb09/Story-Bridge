@@ -22,6 +22,16 @@ node scripts/nebius-go-live.mjs
 
 Tapez `yes` quand il le demande. Il envoie trois petits récits inventés, en anglais. Il utilise d'habitude environ 5 000 jetons et s'arrête à 60 000.
 
+Puis notez les prix du jour (gratuit : aucune histoire envoyée, aucun jeton utilisé) :
+
+```sh
+node scripts/nebius-prices.mjs
+```
+
+**À voir :** `listed` devant chaque modèle marqué `(used by the site)`. Le fichier `docs/nebius/bench/prices.json` reçoit les prix et la date ; ajoutez-le au prochain commit. `MISSING` veut dire que le modèle n'est plus proposé : ne passez pas en ligne, choisissez-en un autre d'abord.
+
+Ce que coûte le budget du jour : avec le modèle de texte à 0,10 $ par million de jetons envoyés et 0,30 $ par million reçus (prix du plan, à confirmer par le script), 300 000 jetons coûtent au plus 0,09 $ par jour, soit moins de 3 $ par mois même si le budget est atteint chaque jour.
+
 **À voir :** six lignes `PASS`, puis `All 6 passed`. Lisez aussi la traduction française affichée à l'étape 3 : l'outil vérifie les mots gardés, pas la qualité de la phrase.
 
 | Ligne en échec | Que faire |
@@ -56,7 +66,7 @@ Render → le service → **Environment**. Ajoutez :
 |---|---|
 | `NEBIUS_API_KEY` | la clé |
 | `AI_PROVIDER` | `nebius` (ou rien : la clé suffit) |
-| `NEBIUS_DAILY_TOKEN_BUDGET` | facultatif ; un nombre de jetons par jour (1 500 000 si elle est absente ; `0` = ne rien dépenser) |
+| `NEBIUS_DAILY_TOKEN_BUDGET` | facultatif ; un nombre de jetons par jour (300 000 si elle est absente ; `0` = ne rien dépenser) |
 
 N'ajoutez pas `NEBIUS_BASE_URL` : la bonne adresse est déjà dans le code. Enregistrez ; Render redémarre le site en quelques minutes.
 
