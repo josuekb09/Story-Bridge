@@ -8,7 +8,6 @@ import { clientIp } from './rate-limit.js';
 import { TRANSLATABLE_FIELDS } from './translate-story.js';
 
 const CODES = new Set(LANGUAGES.map(l => l.code));
-const windows = new Map();        // ip -> { count, until }
 const LIMIT = 80, WINDOW_MS = 10 * 60 * 1000;
 
 // Reader translation of a saved story. The browser names a story; it never sends text, so nobody
@@ -19,6 +18,8 @@ const LIMIT = 80, WINDOW_MS = 10 * 60 * 1000;
 // privateLimit: extra rate limit for a story that only its author can read. Without it, one account
 // could write drafts and translate them until the day's tokens are gone.
 export function mountReadTranslate(app, { identify = (_req, _res, next) => next(), loadStory, translateStory, privateLimit = (_req, _res, next) => next() }) {
+  // Each mounted route counts on its own, so two apps in one process do not share readers' limits.
+  const windows = new Map();        // ip -> { count, until }
   app.post('/api/read-translate', identify, async (req, res) => {
     const ip = clientIp(req);
     const now = Date.now();
